@@ -11,7 +11,13 @@ export default function Home() {
         Compliance scans for AI-built apps. Find the issues in your app before a
         regulator, a lawyer or the app store does.
       </p>
-      <p className="mt-10 text-sm text-zinc-500">
+      <a
+        href="/login"
+        className="mt-10 rounded-lg bg-zinc-900 px-4 py-2 font-medium text-white hover:bg-zinc-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 dark:bg-white dark:text-zinc-900"
+      >
+        Sign in
+      </a>
+      <p className="mt-6 text-sm text-zinc-500">
         Automated checks, not legal advice.
       </p>
     </main>
