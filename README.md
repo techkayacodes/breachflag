@@ -10,6 +10,11 @@ BreachFlag is an automated check, not legal advice.
 - Supabase for the database, sign-in and saved reports
 - A separate scan worker for the headless browser (added later)
 
+## Supabase setup (once)
+
+1. In Supabase, open SQL Editor, paste `supabase/migrations/0001_initial_schema.sql` and run it.
+2. In Authentication > URL Configuration, set the Site URL to the production address and add the Vercel preview addresses to Redirect URLs.
+
 ## Local development
 
 ```bash
