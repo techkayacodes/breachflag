@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+import path from "node:path";
+import { test } from "node:test";
+import { scanRepository } from "../src/scanner";
+
+const fixture = (name: string) => path.join(import.meta.dirname, "fixtures", name);
+const ids = (r: Awaited<ReturnType<typeof scanRepository>>) => new Set(r.findings.map((f) => f.checkId));
+
+test("leaky app: finds the planted issues", async () => {
+  const r = await scanRepository(fixture("leaky-app"));
+  const found = ids(r);
+  for (const id of ["SEC-02", "SEC-01", "SEC-18", "SEC-11", "CKS-02", "CKS-15", "CKS-14", "PRV-01", "LGL-06", "PRV-11", "MKT-03", "ACC-01", "ACC-10", "AIX-01"]) {
+    assert.ok(found.has(id), `expected ${id}, got ${[...found].join(", ")}`);
+  }
+  const titles = r.findings.map((f) => f.title);
+  assert.ok(titles.some((t) => t.includes("Stripe live secret key")));
+  assert.ok(titles.some((t) => t.includes("public variable")));
+  assert.ok(titles.some((t) => t.includes("Environment file")));
+  assert.ok(titles.some((t) => t.includes('"profiles"')));
+  assert.ok(!titles.some((t) => t.includes('"notes" has no')), "notes has RLS enabled");
+  assert.ok(titles.some((t) => t.includes("lets everyone through")));
+  assert.equal(r.findings[0].severity, "high", "sorted with high first");
+});
+
+test("leaky app: never prints a full secret", async () => {
+  const r = await scanRepository(fixture("leaky-app"));
+  for (const f of r.findings) {
+    if (f.evidence) assert.ok(!/sk_live_\w{16,}/.test(f.evidence), f.evidence);
+  }
+});
+
+test("clean app: no issues", async () => {
+  const r = await scanRepository(fixture("clean-app"));
+  assert.deepEqual(r.findings.map((f) => `${f.checkId} ${f.title}`), []);
+});

@@ -30,3 +30,12 @@ Open http://localhost:3000.
 - Every change goes in its own pull request.
 - Secrets live in Vercel environment variables, never in the code.
 - Reports say "issue found", never "compliant" or "in breach".
+
+## Code scanner
+
+`src/scanner` reads a repository and returns findings tagged with baseline check IDs. It has no Next.js imports, so it can run on the scan worker.
+
+- `npm run scan -- path/to/repo` prints a report (`--json` for raw output)
+- `npm test` runs the scanner against `test/fixtures/leaky-app` and `test/fixtures/clean-app`
+
+The fixture keys are fake.
