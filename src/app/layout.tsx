@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "BreachFlag",
   description:
-    "Compliance scans for AI-built apps. Find issues before anyone else does.",
+    "BreachFlag checks apps built with Lovable, Base44, Bolt and Cursor for privacy, cookie, security and accessibility issues, and shows you how to fix them.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
