@@ -5,6 +5,9 @@ import { revalidatePath } from "next/cache";
 import { listInstallationRepos, uninstall } from "@/lib/github/app";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { queueScan } from "@/lib/scans";
+import { verifySite } from "@/lib/site-verify";
+import { hostIsPublic, normaliseSiteUrl } from "@/lib/url-safety";
+import { randomBytes } from "node:crypto";
 import { createClient } from "@/lib/supabase/server";
 
 // Queues a scan of one repository. The scan server on Railway picks it up.
@@ -86,4 +89,87 @@ export async function deleteAccount(formData: FormData) {
   if (error) redirect("/dashboard/settings?error=delete");
   await supabase.auth.signOut();
   redirect("/?deleted=1");
+}
+
+/** True if the repository is shared with BreachFlag on one of the user's GitHub connections. */
+async function ownsRepo(repo: string): Promise<boolean> {
+  const supabase = await createClient();
+  const { data: installations } = await supabase.from("github_installations").select("id").is("suspended_at", null);
+  for (const i of installations ?? []) {
+    const repos = await listInstallationRepos(i.id as number).catch(() => []);
+    if (repos.some((r) => r.full_name === repo)) return true;
+  }
+  return false;
+}
+
+function sitePage(repo: string, status?: string) {
+  return `/dashboard/site?repo=${encodeURIComponent(repo)}${status ? `&status=${status}` : ""}`;
+}
+
+// Saves the live site address for an app and issues a fresh verification code.
+export async function saveSite(formData: FormData) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const repo = String(formData.get("repo") ?? "");
+  if (!(await ownsRepo(repo))) redirect("/dashboard");
+
+  const url = normaliseSiteUrl(String(formData.get("url") ?? ""));
+  if (!url) redirect(sitePage(repo, "badurl"));
+  if (!(await hostIsPublic(url.hostname))) redirect(sitePage(repo, "unreachable"));
+
+  const admin = createAdminClient();
+  const { data: existing } = await admin
+    .from("sites")
+    .select("url, token")
+    .eq("user_id", user.id)
+    .eq("repo", repo)
+    .maybeSingle();
+  const same = existing?.url === url.href;
+  const { error } = await admin.from("sites").upsert(
+    {
+      user_id: user.id,
+      repo,
+      url: url.href,
+      token: same ? existing.token : `bf-${randomBytes(18).toString("base64url")}`,
+      verified_at: same ? undefined : null,
+    },
+    { onConflict: "user_id,repo" },
+  );
+  if (error) redirect(sitePage(repo, "error"));
+  redirect(sitePage(repo));
+}
+
+// Checks the verification file or tag is live on the site.
+export async function checkSite(formData: FormData) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const repo = String(formData.get("repo") ?? "");
+  const { data: site } = await supabase
+    .from("sites")
+    .select("id, url, token")
+    .eq("repo", repo)
+    .maybeSingle();
+  if (!site) redirect(sitePage(repo));
+  const ok = await verifySite(site.url as string, site.token as string);
+  if (!ok) redirect(sitePage(repo, "notfound"));
+  await createAdminClient().from("sites").update({ verified_at: new Date().toISOString() }).eq("id", site.id);
+  redirect(sitePage(repo, "verified"));
+}
+
+// Removes the live site from an app.
+export async function removeSite(formData: FormData) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const repo = String(formData.get("repo") ?? "");
+  await createAdminClient().from("sites").delete().eq("user_id", user.id).eq("repo", repo);
+  redirect("/dashboard");
 }

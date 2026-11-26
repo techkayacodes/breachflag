@@ -25,6 +25,7 @@ type Scan = {
     filesScanned?: number;
     checksRun?: number;
     branch?: string;
+    live?: { url?: string; pages?: string[]; note?: string } | null;
     error?: string;
   } | null;
 };
@@ -213,14 +214,7 @@ async function Report({ params }: { params: Promise<{ id: string }> }) {
         </div>
       )}
 
-      <p className="mt-6 text-sm text-zinc-400">
-        We ran {scan.summary?.checksRun ?? "our"} code checks on {scan.summary?.filesScanned ?? "your"} files.
-        Live site checks and a few questions about your app are coming next,
-        so this isn&apos;t the full picture yet.
-        {scan.summary?.vendors && scan.summary.vendors.length > 0
-          ? ` Services found in your code: ${scan.summary.vendors.join(", ")}.`
-          : ""}
-      </p>
+      <ScopeNote scan={scan} />
 
       {all.length === 0 ? (
         <p className="mt-10 text-zinc-300">
@@ -251,6 +245,35 @@ async function Report({ params }: { params: Promise<{ id: string }> }) {
         to a solicitor.
       </p>
     </section>
+  );
+}
+
+function ScopeNote({ scan }: { scan: Scan }) {
+  const live = scan.summary?.live;
+  const vendors = scan.summary?.vendors ?? [];
+  const host = live?.url ? new URL(live.url).host : null;
+  return (
+    <div className="mt-6 space-y-2 text-sm text-zinc-400">
+      <p>
+        {live?.pages
+          ? `We ran ${scan.summary?.checksRun ?? "our"} checks on your code (${scan.summary?.filesScanned ?? 0} files) and your live site, ${host} (${live.pages.length} page${live.pages.length === 1 ? "" : "s"}).`
+          : `We ran ${scan.summary?.checksRun ?? "our"} code checks on ${scan.summary?.filesScanned ?? 0} files.`}{" "}
+        A few questions about your app are coming next, so this isn&apos;t the full picture yet.
+        {vendors.length > 0 ? ` Services found in your code: ${vendors.join(", ")}.` : ""}
+      </p>
+      {live?.note && <p className="rounded-lg bg-zinc-900 p-3 text-zinc-300">{live.note}</p>}
+      {!live && (
+        <p>
+          <Link
+            href={`/dashboard/site?repo=${encodeURIComponent(scan.target)}`}
+            className="text-zinc-200 underline decoration-red-600 underline-offset-4 hover:text-white"
+          >
+            Add your live site
+          </Link>{" "}
+          to check which cookies and trackers really load, your cookie banner, security settings and accessibility.
+        </p>
+      )}
+    </div>
   );
 }
 

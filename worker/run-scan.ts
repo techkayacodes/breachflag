@@ -9,7 +9,10 @@ import {
   installationToken,
   latestCommit,
 } from "@/lib/github/app";
-import { scanRepository, type ScanResult } from "@/scanner";
+import { CLEARABLE_BY_LIVE, LIVE_CHECK_IDS, runLiveCheck } from "@/live";
+import { verifySite } from "@/lib/site-verify";
+import { CHECK_IDS, scanRepository, type ScanResult } from "@/scanner";
+import type { Finding } from "@/scanner/types";
 
 const exec = promisify(execFile);
 const MAX_DOWNLOAD_BYTES = 150 * 1024 * 1024;
@@ -82,9 +85,22 @@ export async function runScan(
     throw err;
   }
   const result = await scanTarball(archive);
+  let findings: Finding[] = result.findings;
 
-  if (result.findings.length > 0) {
-    const rows = result.findings.map((f) => ({
+  // Live site: only if the user verified they control it, and it still checks out.
+  const live = await liveCheck(db, scan);
+  if (live.result) {
+    const passed = new Set(live.result.passed);
+    findings = [
+      ...findings.filter((f) => !(CLEARABLE_BY_LIVE.includes(f.checkId) && passed.has(f.checkId))),
+      ...live.result.findings,
+    ];
+  }
+  const counts = { high: 0, med: 0, low: 0 };
+  for (const f of findings) counts[f.severity]++;
+
+  if (findings.length > 0) {
+    const rows = findings.map((f) => ({
       scan_id: scan.id,
       check_id: f.checkId,
       severity: f.severity,
@@ -107,9 +123,15 @@ export async function runScan(
       status: "done",
       finished_at: new Date().toISOString(),
       commit_sha: commit.sha,
+      site_url: live.result ? live.url : null,
       summary: {
-        counts: result.counts,
-      checksRun: result.checksRun,
+        counts,
+      checksRun: live.result ? new Set([...CHECK_IDS, ...LIVE_CHECK_IDS]).size : result.checksRun,
+      live: live.result
+        ? { url: live.url, pages: live.result.pages }
+        : live.note
+          ? { url: live.url, note: live.note }
+          : null,
         vendors: result.vendors,
         filesScanned: result.filesScanned,
         branch: commit.branch,
@@ -149,5 +171,30 @@ export async function scanTarball(archive: Buffer): Promise<ScanResult> {
     return await scanRepository(repoDir, { network: true });
   } finally {
     await rm(workDir, { recursive: true, force: true });
+  }
+}
+
+async function liveCheck(
+  db: SupabaseClient,
+  scan: ScanRow,
+): Promise<{ result?: Awaited<ReturnType<typeof runLiveCheck>>; url?: string; note?: string }> {
+  const { data: site } = await db
+    .from("sites")
+    .select("url, token, verified_at")
+    .eq("user_id", scan.user_id)
+    .eq("repo", scan.target)
+    .maybeSingle();
+  if (!site?.verified_at) return {};
+  const url = site.url as string;
+  if (!(await verifySite(url, site.token as string))) {
+    return {
+      url,
+      note: "We couldn't find your verification file on the live site any more, so we skipped the live checks. Put it back and scan again.",
+    };
+  }
+  try {
+    return { url, result: await runLiveCheck(url, { executablePath: process.env.CHROMIUM_PATH || undefined }) };
+  } catch {
+    return { url, note: "The live site check didn't finish this time. Your code checks are below; try scanning again." };
   }
 }
