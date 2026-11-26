@@ -13,6 +13,8 @@ type DashboardSearchParams = Promise<{ github?: string; scan?: string }>;
 
 type InstallationRow = { id: number; account_login: string; suspended_at: string | null };
 
+type SiteRow = { repo: string; url: string; verified_at: string | null };
+
 type ScanRow = {
   id: string;
   target: string;
@@ -88,7 +90,7 @@ async function Apps({ searchParams }: { searchParams: DashboardSearchParams }) {
   const { github, scan } = await searchParams;
   const message = github ? MESSAGES[github] : scan === "error" ? MESSAGES.scanerror : undefined;
 
-  const [{ data: installations }, { data: scans }] = await Promise.all([
+  const [{ data: installations }, { data: scans }, { data: sites }] = await Promise.all([
     supabase
       .from("github_installations")
       .select("id, account_login, suspended_at")
@@ -100,6 +102,7 @@ async function Apps({ searchParams }: { searchParams: DashboardSearchParams }) {
       .order("created_at", { ascending: false })
       .limit(200)
       .returns<ScanRow[]>(),
+    supabase.from("sites").select("repo, url, verified_at").returns<SiteRow[]>(),
   ]);
   const connected = (installations ?? []).filter((i) => !i.suspended_at);
 
@@ -120,7 +123,7 @@ async function Apps({ searchParams }: { searchParams: DashboardSearchParams }) {
       ) : (
         connected.map((installation) => (
           <Suspense key={installation.id} fallback={<p className="text-sm text-zinc-500">Loading your apps…</p>}>
-            <AppList installation={installation} scans={scans ?? []} />
+            <AppList installation={installation} scans={scans ?? []} sites={sites ?? []} />
           </Suspense>
         ))
       )}
@@ -167,7 +170,15 @@ function ConnectGitHub() {
   );
 }
 
-async function AppList({ installation, scans }: { installation: InstallationRow; scans: ScanRow[] }) {
+async function AppList({
+  installation,
+  scans,
+  sites,
+}: {
+  installation: InstallationRow;
+  scans: ScanRow[];
+  sites: SiteRow[];
+}) {
   let repos: Repo[] | null = null;
   try {
     repos = await listInstallationRepos(installation.id);
@@ -221,6 +232,7 @@ async function AppList({ installation, scans }: { installation: InstallationRow;
               repo={repo}
               installationId={installation.id}
               scan={latest.get(repo.full_name)}
+              site={sites.find((x) => x.repo === repo.full_name)}
             />
           ))}
         </ul>
@@ -229,7 +241,17 @@ async function AppList({ installation, scans }: { installation: InstallationRow;
   );
 }
 
-function AppCard({ repo, installationId, scan }: { repo: Repo; installationId: number; scan?: ScanRow }) {
+function AppCard({
+  repo,
+  installationId,
+  scan,
+  site,
+}: {
+  repo: Repo;
+  installationId: number;
+  scan?: ScanRow;
+  site?: SiteRow;
+}) {
   const [owner, name] = repo.full_name.split("/");
   const busy = scan && (scan.status === "queued" || scan.status === "running");
   const counts = scan?.status === "done" ? scan.summary?.counts : undefined;
@@ -278,6 +300,15 @@ function AppCard({ repo, installationId, scan }: { repo: Repo; installationId: n
         {scan?.finished_at && !busy && (
           <p className="mt-2 text-xs text-zinc-500">Scanned {timeAgo(scan.finished_at)}</p>
         )}
+        <p className="mt-3 text-xs">
+          <span className="text-zinc-500">Live site: </span>
+          <Link
+            href={`/dashboard/site?repo=${encodeURIComponent(repo.full_name)}`}
+            className="text-zinc-300 underline decoration-red-600 underline-offset-4 hover:text-white"
+          >
+            {!site ? "Add to check cookies, security and more" : site.verified_at ? new URL(site.url).host : `${new URL(site.url).host} (not verified yet)`}
+          </Link>
+        </p>
       </div>
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
