@@ -5,10 +5,12 @@ import { listInstallationRepos, type Repo } from "@/lib/github/app";
 import { githubLogin } from "@/lib/github/identity";
 import { createClient } from "@/lib/supabase/server";
 import { signOut } from "../login/actions";
+import { startScan } from "./actions";
+import Link from "next/link";
 
 export const metadata: Metadata = { title: "Dashboard | BreachFlag" };
 
-type DashboardSearchParams = Promise<{ github?: string }>;
+type DashboardSearchParams = Promise<{ github?: string; scan?: string }>;
 
 type InstallationRow = {
   id: number;
@@ -31,6 +33,13 @@ const GITHUB_MESSAGES: Record<string, { tone: "good" | "bad"; text: string }> = 
   organisation: { tone: "bad", text: "Organisation accounts aren't supported yet. Please install BreachFlag on your personal GitHub account." },
   taken: { tone: "bad", text: "That GitHub account is already connected to another BreachFlag login." },
   error: { tone: "bad", text: "Something went wrong connecting GitHub. Please try again." },
+};
+
+const STATUS_LABEL: Record<string, string> = {
+  queued: "Waiting",
+  running: "Scanning",
+  done: "Report ready",
+  failed: "Failed",
 };
 
 const BUILDER_GUIDES = [
@@ -73,8 +82,12 @@ async function DashboardContent({ searchParams }: { searchParams: DashboardSearc
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { github } = await searchParams;
-  const message = github ? GITHUB_MESSAGES[github] : undefined;
+  const { github, scan } = await searchParams;
+  const message = github
+    ? GITHUB_MESSAGES[github]
+    : scan === "error"
+      ? { tone: "bad" as const, text: "We couldn't start that scan. Check the repository is still shared with BreachFlag and try again." }
+      : undefined;
 
   const [{ data: installations }, { data: scans }] = await Promise.all([
     supabase
@@ -139,9 +152,21 @@ async function DashboardContent({ searchParams }: { searchParams: DashboardSearc
           <h2 className="text-lg font-semibold tracking-tight">Your scans</h2>
           <ul className="mt-4 divide-y divide-zinc-200 dark:divide-zinc-800">
             {scans.map((scan) => (
-              <li key={scan.id} className="flex items-center justify-between py-3">
-                <span className="truncate">{scan.target}</span>
-                <span className="text-sm text-zinc-500">{scan.status}</span>
+              <li key={scan.id}>
+                <Link
+                  href={`/dashboard/scans/${scan.id}`}
+                  className="flex items-center justify-between gap-4 py-3 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+                >
+                  <span className="min-w-0 truncate">
+                    {scan.target}
+                    <span className="ml-2 text-sm text-zinc-500">
+                      {new Date(scan.created_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}
+                    </span>
+                  </span>
+                  <span className={`shrink-0 text-sm ${scan.status === "failed" ? "text-red-400" : "text-zinc-400"}`}>
+                    {STATUS_LABEL[scan.status] ?? scan.status}
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>
@@ -232,14 +257,16 @@ async function RepoList({ installation }: { installation: InstallationRow }) {
                 <p className="truncate font-medium">{repo.full_name}</p>
                 <p className="text-xs text-zinc-500">{repo.private ? "Private" : "Public"}</p>
               </div>
-              <button
-                type="button"
-                disabled
-                title="Scanning arrives in the next update"
-                className="shrink-0 rounded-lg border border-zinc-300 px-3 py-1.5 text-sm text-zinc-400 dark:border-zinc-700"
-              >
-                Scan (coming soon)
-              </button>
+              <form action={startScan} className="shrink-0">
+                <input type="hidden" name="installation_id" value={installation.id} />
+                <input type="hidden" name="repo" value={repo.full_name} />
+                <button
+                  type="submit"
+                  className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-zinc-900 hover:bg-zinc-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
+                >
+                  Scan
+                </button>
+              </form>
             </li>
           ))}
         </ul>
