@@ -33,3 +33,11 @@ test("clean app: no issues", async () => {
   const r = await scanRepository(fixture("clean-app"));
   assert.deepEqual(r.findings.map((f) => `${f.checkId} ${f.title}`), []);
 });
+
+test("finds legal pages linked the way AI builders do it", async () => {
+  for (const name of ["router-app", "external-legal-app"]) {
+    const found = ids(await scanRepository(fixture(name)));
+    assert.ok(!found.has("PRV-01"), `${name}: privacy policy should be found`);
+    assert.ok(!found.has("LGL-06"), `${name}: terms should be found`);
+  }
+});
