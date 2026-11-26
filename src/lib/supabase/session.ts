@@ -7,6 +7,22 @@ const PROTECTED_PREFIXES = ["/dashboard"];
 // Refreshes the Supabase session cookie on each request and sends signed-out
 // visitors away from protected pages. Called from src/proxy.ts.
 export async function updateSession(request: NextRequest) {
+  // If Supabase sends someone back to the homepage instead of /auth/callback
+  // (it does this when the return address isn't on its allowed list), pass
+  // the one-time sign-in code on so sign-in still completes.
+  const { pathname, searchParams } = request.nextUrl;
+  if (pathname === "/" && (searchParams.has("code") || searchParams.has("error"))) {
+    const url = request.nextUrl.clone();
+    if (searchParams.has("code")) {
+      url.pathname = "/auth/callback";
+      url.search = `?code=${encodeURIComponent(searchParams.get("code") ?? "")}`;
+    } else {
+      url.pathname = "/login";
+      url.search = "?error=link";
+    }
+    return NextResponse.redirect(url);
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(supabaseUrl(), supabasePublishableKey(), {
@@ -37,6 +53,14 @@ export async function updateSession(request: NextRequest) {
   if (!signedIn && PROTECTED_PREFIXES.some((p) => path.startsWith(p))) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
+
+  // Already signed in: skip the sign-in page.
+  if (signedIn && path === "/login") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/dashboard";
     url.search = "";
     return NextResponse.redirect(url);
   }
