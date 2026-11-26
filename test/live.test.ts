@@ -13,6 +13,8 @@ let base = "";
 before(async () => {
   server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://x");
+    // Served from code because .env files are (rightly) never committed.
+    if (url.pathname === "/.env") return res.writeHead(200, { "content-type": "text/plain" }).end("SECRET_KEY=abc\n");
     let p = path.join(root, decodeURIComponent(url.pathname));
     if (!p.startsWith(root)) return res.writeHead(400).end();
     if (p.endsWith("/")) p += "index.html";
