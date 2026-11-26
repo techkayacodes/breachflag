@@ -1,0 +1,118 @@
+import "server-only";
+import { createHmac, createSign, timingSafeEqual } from "node:crypto";
+
+// Talks to GitHub as the BreachFlag GitHub App. No extra packages: the app
+// signs a short-lived token with its private key, then swaps it for a token
+// scoped to one customer's installation.
+
+const API = "https://api.github.com";
+
+function env(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} is not set`);
+  return value;
+}
+
+export function appSlug(): string {
+  return env("GITHUB_APP_SLUG");
+}
+
+function privateKey(): string {
+  // Accept the key pasted with real line breaks or with \n written out.
+  return env("GITHUB_APP_PRIVATE_KEY").replace(/\\n/g, "\n").trim();
+}
+
+function base64url(input: Buffer | string): string {
+  return Buffer.from(input).toString("base64url");
+}
+
+/** A 9-minute token that proves we are the app. */
+export function appJwt(now = Math.floor(Date.now() / 1000)): string {
+  const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const payload = base64url(
+    JSON.stringify({ iat: now - 60, exp: now + 9 * 60, iss: env("GITHUB_APP_ID") }),
+  );
+  const signer = createSign("RSA-SHA256");
+  signer.update(`${header}.${payload}`);
+  return `${header}.${payload}.${base64url(signer.sign(privateKey()))}`;
+}
+
+async function github<T>(path: string, token: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(`${API}${path}`, {
+    ...init,
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${token}`,
+      "X-GitHub-Api-Version": "2022-11-28",
+      "User-Agent": "BreachFlag",
+      ...init.headers,
+    },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new GitHubError(res.status, `GitHub ${init.method ?? "GET"} ${path} failed: ${res.status}`);
+  }
+  return (await res.json()) as T;
+}
+
+export class GitHubError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export type Installation = {
+  id: number;
+  account: { id: number; login: string; type: "User" | "Organization" } | null;
+  suspended_at: string | null;
+};
+
+export function getInstallation(installationId: number): Promise<Installation> {
+  return github<Installation>(`/app/installations/${installationId}`, appJwt());
+}
+
+async function installationToken(installationId: number): Promise<string> {
+  const data = await github<{ token: string }>(
+    `/app/installations/${installationId}/access_tokens`,
+    appJwt(),
+    { method: "POST" },
+  );
+  return data.token;
+}
+
+export type Repo = {
+  id: number;
+  full_name: string;
+  private: boolean;
+  default_branch: string;
+  pushed_at: string | null;
+  html_url: string;
+};
+
+/** Repositories the customer chose to share with BreachFlag. */
+export async function listInstallationRepos(installationId: number): Promise<Repo[]> {
+  const token = await installationToken(installationId);
+  const repos: Repo[] = [];
+  for (let page = 1; page <= 10; page++) {
+    const data = await github<{ repositories: Repo[]; total_count: number }>(
+      `/installation/repositories?per_page=100&page=${page}`,
+      token,
+    );
+    repos.push(...data.repositories);
+    if (repos.length >= data.total_count || data.repositories.length === 0) break;
+  }
+  return repos.sort((a, b) => (b.pushed_at ?? "").localeCompare(a.pushed_at ?? ""));
+}
+
+/** Checks the X-Hub-Signature-256 header GitHub sends with every webhook. */
+export function verifyWebhookSignature(body: string, signature: string | null): boolean {
+  if (!signature?.startsWith("sha256=")) return false;
+  const expected = Buffer.from(
+    `sha256=${createHmac("sha256", env("GITHUB_WEBHOOK_SECRET")).update(body).digest("hex")}`,
+  );
+  const given = Buffer.from(signature);
+  return expected.length === given.length && timingSafeEqual(expected, given);
+}

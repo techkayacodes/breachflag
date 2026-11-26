@@ -29,12 +29,18 @@ export default function PrivacyPage() {
           your IP address, browser type and the pages you request.
         </li>
         <li>
-          <strong>If you sign in:</strong> your email address, used to send you
-          a one-time sign-in link, and the date and time you sign in.
+          <strong>If you sign in:</strong> you sign in with GitHub, which
+          shares your GitHub username, user ID, email address and profile
+          picture with us, and we record the date and time you sign in.
         </li>
         <li>
-          <strong>If you run a scan:</strong> the web address, app store link or
-          code repository you submit, and the results of the scan.
+          <strong>If you connect GitHub:</strong> the GitHub account and the
+          list of repositories you choose to share. We read the code in a
+          repository only when we scan it.
+        </li>
+        <li>
+          <strong>If you run a scan:</strong> the repository and website you
+          scan, and the results of the scan.
         </li>
       </List>
       <p>
@@ -58,6 +64,9 @@ export default function PrivacyPage() {
       <p>We use these providers to run BreachFlag:</p>
       <List>
         <li>Vercel, which hosts the website.</li>
+        <li>
+          GitHub, which you use to sign in and to share your code with us.
+        </li>
         <li>
           Supabase, which provides our database and sign-in. Our database is
           hosted in the UK (London).

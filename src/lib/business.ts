@@ -6,5 +6,5 @@ export const BUSINESS = {
   address:
     "Lytchett House, 13 Freeland Park, Wareham Road, Poole, Dorset, BH16 6FA, United Kingdom",
   icoNumber: "ZC280425",
-  legalUpdated: "25 November 2026",
+  legalUpdated: "26 November 2026",
 } as const;
