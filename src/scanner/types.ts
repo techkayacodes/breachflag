@@ -36,5 +36,7 @@ export type RepoContext = {
 export type Check = {
   /** Short name used in logs and tests. */
   name: string;
+  /** Baseline check IDs this check can report. */
+  ids: string[];
   run(ctx: RepoContext): Finding[];
 };

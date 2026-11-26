@@ -18,6 +18,7 @@ function hasRoute(paths: string[], word: RegExp): boolean {
 
 export const appStructureCheck: Check = {
   name: "app-structure",
+  ids: ["PRV-01", "LGL-06", "PRV-11", "AIX-01"],
   run(ctx) {
     const findings: Finding[] = [];
     const paths = ctx.files.map((f) => f.path.toLowerCase());

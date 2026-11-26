@@ -109,6 +109,7 @@ export async function runScan(
       commit_sha: commit.sha,
       summary: {
         counts: result.counts,
+      checksRun: result.checksRun,
         vendors: result.vendors,
         filesScanned: result.filesScanned,
         branch: commit.branch,

@@ -16,6 +16,7 @@ function isPublic(schema: string | undefined): boolean {
 
 export const databaseRulesCheck: Check = {
   name: "database-rules",
+  ids: ["SEC-01"],
   run(ctx) {
     const findings: Finding[] = [];
     const sqlFiles = ctx.files.filter((f) => f.path.toLowerCase().endsWith(".sql"));

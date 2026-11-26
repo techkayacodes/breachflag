@@ -17,7 +17,11 @@ export const CHECKS: Check[] = [
   appStructureCheck,
 ];
 
+/** Every baseline check ID the code scanner can currently report. */
+export const CHECK_IDS: string[] = [...new Set(CHECKS.flatMap((c) => c.ids))].sort();
+
 export type ScanResult = {
+  checksRun: number;
   findings: Finding[];
   vendors: string[];
   filesScanned: number;
@@ -36,6 +40,7 @@ export function scanContext(ctx: RepoContext): ScanResult {
   const counts = { high: 0, med: 0, low: 0 };
   for (const f of findings) counts[f.severity]++;
   return {
+    checksRun: CHECK_IDS.length,
     findings,
     vendors: detectVendors(ctx).vendors.map((v) => v.name),
     filesScanned: ctx.files.length,
