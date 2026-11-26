@@ -10,6 +10,7 @@ import {
   latestCommit,
 } from "@/lib/github/app";
 import { CLEARABLE_BY_LIVE, LIVE_CHECK_IDS, runLiveCheck } from "@/live";
+import { questionFindings, QUESTION_CHECK_IDS, type Answers } from "@/lib/questions";
 import { verifySite } from "@/lib/site-verify";
 import { CHECK_IDS, scanRepository, type ScanResult } from "@/scanner";
 import type { Finding } from "@/scanner/types";
@@ -85,7 +86,7 @@ export async function runScan(
     throw err;
   }
   const result = await scanTarball(archive);
-  let findings: Finding[] = result.findings;
+  let findings: (Finding & { source: string })[] = result.findings.map((f) => ({ ...f, source: "code" }));
 
   // Live site: only if the user verified they control it, and it still checks out.
   const live = await liveCheck(db, scan);
@@ -93,9 +94,21 @@ export async function runScan(
     const passed = new Set(live.result.passed);
     findings = [
       ...findings.filter((f) => !(CLEARABLE_BY_LIVE.includes(f.checkId) && passed.has(f.checkId))),
-      ...live.result.findings,
+      ...live.result.findings.map((f) => ({ ...f, source: "live" })),
     ];
   }
+  // Owner questionnaire answers for this app.
+  const { data: saved } = await db
+    .from("app_answers")
+    .select("answers")
+    .eq("user_id", scan.user_id)
+    .eq("repo", scan.target)
+    .maybeSingle();
+  const answered = Boolean(saved?.answers && Object.keys(saved.answers as object).length > 0);
+  if (answered) {
+    findings.push(...questionFindings(saved!.answers as Answers).map((f) => ({ ...f, source: "questions" })));
+  }
+
   const counts = { high: 0, med: 0, low: 0 };
   for (const f of findings) counts[f.severity]++;
 
@@ -112,6 +125,7 @@ export async function runScan(
         line: f.line ?? null,
         excerpt: f.evidence ?? null,
       },
+      source: f.source,
     }));
     const { error } = await db.from("findings").insert(rows);
     if (error) throw new Error(`Saving findings failed: ${error.message}`);
@@ -126,7 +140,12 @@ export async function runScan(
       site_url: live.result ? live.url : null,
       summary: {
         counts,
-      checksRun: live.result ? new Set([...CHECK_IDS, ...LIVE_CHECK_IDS]).size : result.checksRun,
+      checksRun: new Set([
+        ...CHECK_IDS,
+        ...(live.result ? LIVE_CHECK_IDS : []),
+        ...(answered ? QUESTION_CHECK_IDS : []),
+      ]).size,
+      questions: answered,
       live: live.result
         ? { url: live.url, pages: live.result.pages }
         : live.note

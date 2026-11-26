@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { areaOf, areaOrder } from "@/lib/areas";
+import { notApplicable, step1Complete, type Answers } from "@/lib/questions";
 import { createClient } from "@/lib/supabase/server";
 import { startScan, toggleResolved } from "../../actions";
 
@@ -26,6 +27,7 @@ type Scan = {
     checksRun?: number;
     branch?: string;
     live?: { url?: string; pages?: string[]; note?: string } | null;
+    questions?: boolean;
     error?: string;
   } | null;
 };
@@ -38,6 +40,7 @@ type Finding = {
   detail: string | null;
   fix: string | null;
   resolved_at: string | null;
+  source: string | null;
   evidence: { file: string | null; line: number | null; excerpt: string | null } | null;
 };
 
@@ -51,14 +54,22 @@ const ORDER: Record<Severity, number> = { high: 0, med: 1, low: 2 };
 const BUTTON =
   "rounded-lg px-3 py-1.5 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 focus-visible:ring-offset-black";
 
-export default function ScanPage({ params }: { params: Promise<{ id: string }> }) {
+type ScanSearchParams = Promise<{ answered?: string }>;
+
+export default function ScanPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: ScanSearchParams;
+}) {
   return (
     <div className="max-w-3xl">
       <Link href="/dashboard" className="text-sm text-zinc-400 hover:text-white">
         Back to your apps
       </Link>
       <Suspense fallback={<p className="mt-8 text-sm text-zinc-500">Loading report…</p>}>
-        <Report params={params} />
+        <Report params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );
@@ -77,8 +88,9 @@ function ScanAgain({ scan, label = "Scan again" }: { scan: Scan; label?: string 
   );
 }
 
-async function Report({ params }: { params: Promise<{ id: string }> }) {
+async function Report({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: ScanSearchParams }) {
   const { id } = await params;
+  const { answered: justAnswered } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
   const supabase = await createClient();
@@ -133,13 +145,17 @@ async function Report({ params }: { params: Promise<{ id: string }> }) {
     );
   }
 
-  const { data: findings } = await supabase
-    .from("findings")
-    .select("id, check_id, severity, title, detail, fix, evidence, resolved_at")
-    .eq("scan_id", scan.id)
-    .returns<Finding[]>();
-
-  const all = findings ?? [];
+  const [{ data: findings }, { data: saved }] = await Promise.all([
+    supabase
+      .from("findings")
+      .select("id, check_id, severity, title, detail, fix, evidence, resolved_at, source")
+      .eq("scan_id", scan.id)
+      .returns<Finding[]>(),
+    supabase.from("app_answers").select("answers").eq("repo", scan.target).maybeSingle(),
+  ]);
+  const answers = (saved?.answers as Answers) ?? {};
+  const hidden = notApplicable(answers);
+  const all = (findings ?? []).filter((f) => !hidden.has(f.check_id));
   const fixed = all.filter((f) => f.resolved_at).length;
   const open = all.filter((f) => !f.resolved_at);
   const openCounts = { high: 0, med: 0, low: 0 } as Record<Severity, number>;
@@ -214,7 +230,29 @@ async function Report({ params }: { params: Promise<{ id: string }> }) {
         </div>
       )}
 
-      <ScopeNote scan={scan} />
+      {justAnswered && (
+        <p role="status" className="mt-6 rounded-lg bg-green-950 p-3 text-sm text-green-100">
+          Thanks. Your answers are saved and this report has been updated.
+        </p>
+      )}
+
+      {!step1Complete(answers) && (
+        <div className="mt-6 rounded-xl border border-zinc-700 p-5">
+          <p className="font-medium">Answer a few questions about your app</p>
+          <p className="mt-1 text-sm text-zinc-400">
+            About 2 minutes. It adds checks no scan can see, like data agreements and
+            breach plans, and hides rules that don&apos;t apply to you.
+          </p>
+          <Link
+            href={`/dashboard/questions?repo=${encodeURIComponent(scan.target)}`}
+            className={`${BUTTON} mt-4 inline-block bg-white text-zinc-900 hover:bg-zinc-200`}
+          >
+            Start
+          </Link>
+        </div>
+      )}
+
+      <ScopeNote scan={scan} answered={step1Complete(answers)} hiddenCount={(findings ?? []).length - all.length} />
 
       {all.length === 0 ? (
         <p className="mt-10 text-zinc-300">
@@ -248,7 +286,7 @@ async function Report({ params }: { params: Promise<{ id: string }> }) {
   );
 }
 
-function ScopeNote({ scan }: { scan: Scan }) {
+function ScopeNote({ scan, answered, hiddenCount }: { scan: Scan; answered: boolean; hiddenCount: number }) {
   const live = scan.summary?.live;
   const vendors = scan.summary?.vendors ?? [];
   const host = live?.url ? new URL(live.url).host : null;
@@ -257,8 +295,26 @@ function ScopeNote({ scan }: { scan: Scan }) {
       <p>
         {live?.pages
           ? `We ran ${scan.summary?.checksRun ?? "our"} checks on your code (${scan.summary?.filesScanned ?? 0} files) and your live site, ${host} (${live.pages.length} page${live.pages.length === 1 ? "" : "s"}).`
-          : `We ran ${scan.summary?.checksRun ?? "our"} code checks on ${scan.summary?.filesScanned ?? 0} files.`}{" "}
-        A few questions about your app are coming next, so this isn&apos;t the full picture yet.
+          : `We ran ${scan.summary?.checksRun ?? "our"} checks on your code (${scan.summary?.filesScanned ?? 0} files).`}{" "}
+        {answered ? (
+          <>
+            Your answers about the app are included
+            {hiddenCount > 0
+              ? hiddenCount === 1
+                ? ", and 1 issue that doesn't apply to you is hidden"
+                : `, and ${hiddenCount} issues that don't apply to you are hidden`
+              : ""}
+            .{" "}
+            <Link
+              href={`/dashboard/questions?repo=${encodeURIComponent(scan.target)}`}
+              className="text-zinc-200 underline decoration-red-600 underline-offset-4 hover:text-white"
+            >
+              Edit answers
+            </Link>
+          </>
+        ) : (
+          "Answer a few questions to complete the picture."
+        )}
         {vendors.length > 0 ? ` Services found in your code: ${vendors.join(", ")}.` : ""}
       </p>
       {live?.note && <p className="rounded-lg bg-zinc-900 p-3 text-zinc-300">{live.note}</p>}
@@ -286,7 +342,9 @@ function FindingCard({ finding: f, scanId }: { finding: Finding; scanId: string 
           <p className="text-sm">
             <span className={`font-semibold ${SEVERITY[f.severity].className}`}>{SEVERITY[f.severity].label}</span>
             <span className="px-2 text-zinc-600" aria-hidden="true">/</span>
-            <span className="text-zinc-500">{done ? "Marked as fixed" : "Issue found"}</span>
+            <span className="text-zinc-500">
+              {done ? "Marked as fixed" : f.source === "questions" ? "From your answers" : f.source === "live" ? "Found on your live site" : "Issue found"}
+            </span>
           </p>
           <h3 className={`mt-1 text-lg font-semibold ${done ? "line-through decoration-zinc-500" : ""}`}>
             {f.title}
