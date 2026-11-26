@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CONTAINER } from "@/components/container";
 import { signInWithGitHub } from "./login/actions";
 
 // Black, white and greys, with red kept for high-severity issues and small accents.
@@ -19,6 +20,25 @@ const FLAG_COLOUR: Record<Severity, string> = {
   Medium: "#71717a",
   Low: "#d4d4d8",
 };
+
+const RISKS = [
+  {
+    name: "Fines",
+    text: "UK and EU privacy law applies from your first user, whatever your size. Since February 2026, UK fines for cookie and marketing breaches can reach \u00a317.5 million or 4% of turnover.",
+  },
+  {
+    name: "Claims and lawsuits",
+    text: "Accessibility and tracking claims are now routine in the US. Over 3,000 website accessibility lawsuits were filed in federal courts in 2025, and small apps are not exempt.",
+  },
+  {
+    name: "Removal from the app stores",
+    text: "Apple and Google pull apps that have no privacy policy or no way to delete an account. Store rules are not law, but a takedown stops your revenue the same day.",
+  },
+  {
+    name: "Data breaches",
+    text: "An open database or a leaked key is a security problem and a legal one. Once personal data leaks, you have 72 hours to report it under UK and EU law.",
+  },
+];
 
 const CHECK_GROUPS = [
   {
@@ -159,7 +179,7 @@ export default function Home() {
   return (
     <main className="flex-1 font-sans">
       <section>
-        <div className="mx-auto max-w-6xl px-6 pb-20 pt-6 sm:pb-28">
+        <div className={`${CONTAINER} pb-20 pt-6 sm:pb-28`}>
           <nav className="flex items-center justify-between" aria-label="Main">
             <Link href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
               <svg aria-hidden="true" viewBox="0 0 20 24" width="16" height="20">
@@ -176,9 +196,9 @@ export default function Home() {
             </Link>
           </nav>
 
-          <div className="mt-16 grid items-center gap-14 lg:mt-24 lg:grid-cols-[1.3fr_1fr]">
+          <div className="mt-16 grid grid-cols-1 items-center gap-14 lg:mt-24 lg:grid-cols-[1.3fr_1fr]">
             <div>
-              <h1 className="text-5xl leading-[1.02] font-semibold tracking-tight sm:text-6xl xl:text-[4rem]">
+              <h1 className="text-[2.6rem] leading-[1.02] font-semibold min-[380px]:text-5xl tracking-tight sm:text-6xl xl:text-[4rem]">
                 Your app works.
                 <span className="block text-zinc-400 xl:whitespace-nowrap dark:text-zinc-500">Now check it&rsquo;s legal.</span>
               </h1>
@@ -202,8 +222,43 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="border-t border-zinc-200 dark:border-zinc-800">
+        <div className={`${CONTAINER} py-20 sm:py-28`}>
+          <div className="grid gap-12 lg:grid-cols-[1fr_1.2fr] lg:gap-20">
+            <div>
+              <h2 className={H2}>Why this matters</h2>
+              <div className="mt-5 max-w-xl space-y-4 text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
+                <p>
+                  AI builders make it easy to ship an app in a weekend. They
+                  add sign-ups, analytics and payments in seconds, but not the
+                  privacy policy, cookie consent or database rules those
+                  features legally need.
+                </p>
+                <p>
+                  The good news: most of what we find takes minutes to fix
+                  once you know it&rsquo;s there. Getting it right early also
+                  makes your app easier to trust, easier to get approved on the
+                  app stores, and easier to sell or raise money for later.
+                </p>
+              </div>
+            </div>
+            <dl className="grid gap-x-10 gap-y-10 sm:grid-cols-2">
+              {RISKS.map((risk) => (
+                <div key={risk.name}>
+                  <dt className="flex items-start gap-2.5 text-lg font-semibold">
+                    <span aria-hidden="true" className="mt-[0.6rem] h-2 w-2 shrink-0 rounded-full bg-red-600" />
+                    {risk.name}
+                  </dt>
+                  <dd className="mt-2 leading-relaxed text-zinc-600 dark:text-zinc-400">{risk.text}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
+      </section>
+
       <section id="what-we-check" className="border-t border-zinc-200 dark:border-zinc-800">
-        <div className="mx-auto max-w-6xl px-6 py-20 sm:py-28">
+        <div className={`${CONTAINER} py-20 sm:py-28`}>
           <h2 className={`max-w-2xl ${H2}`}>The rules AI builders don&rsquo;t warn you about</h2>
           <p className="mt-4 max-w-2xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
             UK and EU privacy law, cookie rules, consumer law, accessibility and
@@ -230,7 +285,7 @@ export default function Home() {
       </section>
 
       <section className="border-t border-zinc-200 dark:border-zinc-800">
-        <div className="mx-auto max-w-6xl px-6 py-20 sm:py-28">
+        <div className={`${CONTAINER} py-20 sm:py-28`}>
           <h2 className={H2}>How it works</h2>
           <ol className="mt-12 grid gap-10 md:grid-cols-3">
             {STEPS.map((step, i) => (
@@ -254,7 +309,7 @@ export default function Home() {
       </section>
 
       <section className="border-t border-zinc-200 dark:border-zinc-800">
-        <div className="mx-auto grid max-w-6xl gap-14 px-6 py-20 sm:py-28 lg:grid-cols-2">
+        <div className={`${CONTAINER} grid gap-14 py-20 sm:py-28 lg:grid-cols-2`}>
           <div>
             <h2 className={H2}>Straight answers, no false comfort</h2>
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
@@ -276,7 +331,7 @@ export default function Home() {
       </section>
 
       <section className="border-t border-zinc-200 dark:border-zinc-800">
-        <div className="mx-auto flex max-w-6xl flex-col items-start gap-8 px-6 py-20 sm:flex-row sm:items-center sm:justify-between">
+        <div className={`${CONTAINER} flex flex-col items-start gap-8 py-20 sm:flex-row sm:items-center sm:justify-between`}>
           <h2 className={`max-w-xl ${H2}`}>Find the problems before a regulator does.</h2>
           <GitHubButton />
         </div>
