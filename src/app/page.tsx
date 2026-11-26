@@ -202,7 +202,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section id="what-we-check" className="border-t border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950">
+      <section id="what-we-check" className="border-t border-zinc-200 dark:border-zinc-800">
         <div className="mx-auto max-w-6xl px-6 py-20 sm:py-28">
           <h2 className={`max-w-2xl ${H2}`}>The rules AI builders don&rsquo;t warn you about</h2>
           <p className="mt-4 max-w-2xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
@@ -253,7 +253,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="border-t border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950">
+      <section className="border-t border-zinc-200 dark:border-zinc-800">
         <div className="mx-auto grid max-w-6xl gap-14 px-6 py-20 sm:py-28 lg:grid-cols-2">
           <div>
             <h2 className={H2}>Straight answers, no false comfort</h2>
