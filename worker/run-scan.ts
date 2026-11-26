@@ -146,6 +146,7 @@ export async function runScan(
         ...(answered ? QUESTION_CHECK_IDS : []),
       ]).size,
       questions: answered,
+      mobile: result.mobile,
       live: live.result
         ? { url: live.url, pages: live.result.pages }
         : live.note

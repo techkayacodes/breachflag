@@ -5,6 +5,8 @@ import { Suspense } from "react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { areaOf, areaOrder } from "@/lib/areas";
 import { notApplicable, step1Complete, type Answers } from "@/lib/questions";
+import { toConfirm } from "@/lib/checklist";
+import { ConfirmList } from "./confirm-list";
 import { createClient } from "@/lib/supabase/server";
 import { startScan, toggleResolved } from "../../actions";
 
@@ -28,6 +30,7 @@ type Scan = {
     branch?: string;
     live?: { url?: string; pages?: string[]; note?: string } | null;
     questions?: boolean;
+    mobile?: boolean;
     error?: string;
   } | null;
 };
@@ -151,9 +154,11 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
       .select("id, check_id, severity, title, detail, fix, evidence, resolved_at, source")
       .eq("scan_id", scan.id)
       .returns<Finding[]>(),
-    supabase.from("app_answers").select("answers").eq("repo", scan.target).maybeSingle(),
+    supabase.from("app_answers").select("answers, confirmations").eq("repo", scan.target).maybeSingle(),
   ]);
   const answers = (saved?.answers as Answers) ?? {};
+  const confirmations = (saved?.confirmations as Record<string, string>) ?? {};
+  const checklist = toConfirm(answers, { mobile: scan.summary?.mobile });
   const hidden = notApplicable(answers);
   const all = (findings ?? []).filter((f) => !hidden.has(f.check_id));
   const fixed = all.filter((f) => f.resolved_at).length;
@@ -252,7 +257,12 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
         </div>
       )}
 
-      <ScopeNote scan={scan} answered={step1Complete(answers)} hiddenCount={(findings ?? []).length - all.length} />
+      <ScopeNote
+        scan={scan}
+        answered={step1Complete(answers)}
+        hiddenCount={(findings ?? []).length - all.length}
+        toConfirm={checklist.length}
+      />
 
       {all.length === 0 ? (
         <p className="mt-10 text-zinc-300">
@@ -277,6 +287,8 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
         ))
       )}
 
+      <ConfirmList items={checklist} confirmations={confirmations} repo={scan.target} scanId={scan.id} />
+
       <p className="mt-14 border-t border-zinc-800 pt-6 text-sm text-zinc-500">
         BreachFlag runs automated checks. It is not legal advice, and a clean
         result does not mean your app is compliant. For full assurance, speak
@@ -286,7 +298,17 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
   );
 }
 
-function ScopeNote({ scan, answered, hiddenCount }: { scan: Scan; answered: boolean; hiddenCount: number }) {
+function ScopeNote({
+  scan,
+  answered,
+  hiddenCount,
+  toConfirm,
+}: {
+  scan: Scan;
+  answered: boolean;
+  hiddenCount: number;
+  toConfirm: number;
+}) {
   const live = scan.summary?.live;
   const vendors = scan.summary?.vendors ?? [];
   const host = live?.url ? new URL(live.url).host : null;
@@ -311,10 +333,14 @@ function ScopeNote({ scan, answered, hiddenCount }: { scan: Scan; answered: bool
             >
               Edit answers
             </Link>
+            .
           </>
         ) : (
           "Answer a few questions to complete the picture."
         )}
+        {toConfirm > 0
+          ? ` Below the issues is a checklist of ${toConfirm} things only you can confirm, covering the rest of our 323-point baseline.`
+          : ""}
         {vendors.length > 0 ? ` Services found in your code: ${vendors.join(", ")}.` : ""}
       </p>
       {live?.note && <p className="rounded-lg bg-zinc-900 p-3 text-zinc-300">{live.note}</p>}

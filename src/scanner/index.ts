@@ -3,6 +3,7 @@ import { appStructureCheck } from "./checks/app-structure";
 import { codePatternsCheck } from "./checks/code-patterns";
 import { databaseRulesCheck } from "./checks/database-rules";
 import { detectVendors } from "./checks/detect";
+import { appKind } from "./checks/helpers";
 import { secretsCheck } from "./checks/secrets";
 import { trackingCheck } from "./checks/tracking";
 import { securityExtraCheck } from "./checks/security-extra";
@@ -32,6 +33,8 @@ export const CHECK_IDS: string[] = [...new Set(CHECKS.flatMap((c) => c.ids))].so
 
 export type ScanResult = {
   checksRun: number;
+  /** True when the repository builds a phone app. */
+  mobile: boolean;
   findings: Finding[];
   vendors: string[];
   filesScanned: number;
@@ -61,6 +64,7 @@ export async function scanContext(ctx: RepoContext): Promise<ScanResult> {
   for (const f of findings) counts[f.severity]++;
   return {
     checksRun: CHECK_IDS.length,
+    mobile: appKind(ctx).mobile,
     findings,
     vendors: detectVendors(ctx).vendors.map((v) => v.name),
     filesScanned: ctx.files.length,

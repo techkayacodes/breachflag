@@ -252,3 +252,42 @@ export async function saveAnswers(formData: FormData) {
   }
   redirect(latest ? `/dashboard/scans/${latest.id}?answered=1` : "/dashboard");
 }
+
+// Records an item on the "to confirm" checklist as fine, needing work, or unset.
+export async function setConfirmation(formData: FormData) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const repo = String(formData.get("repo") ?? "");
+  const checkId = String(formData.get("check_id") ?? "");
+  const status = String(formData.get("status") ?? "");
+  const back = String(formData.get("back") ?? "/dashboard");
+  if (!/^[A-Z]{3}-\d{2}$/.test(checkId) || !["ok", "issue", "clear"].includes(status)) redirect(back);
+  if (!/^\/dashboard\/scans\/[0-9a-f-]{36}$/.test(back)) redirect("/dashboard");
+
+  const { data: existing } = await supabase
+    .from("app_answers")
+    .select("answers, confirmations")
+    .eq("repo", repo)
+    .maybeSingle();
+  if (!existing && !(await ownsRepo(repo))) redirect("/dashboard");
+  const confirmations = { ...((existing?.confirmations as Record<string, string>) ?? {}) };
+  if (status === "clear") delete confirmations[checkId];
+  else confirmations[checkId] = status;
+
+  await createAdminClient()
+    .from("app_answers")
+    .upsert(
+      {
+        user_id: user.id,
+        repo,
+        answers: existing?.answers ?? {},
+        confirmations,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "user_id,repo" },
+    );
+  revalidatePath(back);
+}
