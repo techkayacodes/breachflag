@@ -74,7 +74,7 @@ export function getInstallation(installationId: number): Promise<Installation> {
   return github<Installation>(`/app/installations/${installationId}`, appJwt());
 }
 
-async function installationToken(installationId: number): Promise<string> {
+export async function installationToken(installationId: number): Promise<string> {
   const data = await github<{ token: string }>(
     `/app/installations/${installationId}/access_tokens`,
     appJwt(),
@@ -115,4 +115,45 @@ export function verifyWebhookSignature(body: string, signature: string | null): 
   );
   const given = Buffer.from(signature);
   return expected.length === given.length && timingSafeEqual(expected, given);
+}
+
+/** Latest commit on the repository's default branch, using an installation token. */
+export async function latestCommit(
+  token: string,
+  fullName: string,
+): Promise<{ sha: string; branch: string }> {
+  const repo = await github<{ default_branch: string }>(`/repos/${fullName}`, token);
+  const ref = await github<{ sha: string }>(
+    `/repos/${fullName}/commits/${encodeURIComponent(repo.default_branch)}`,
+    token,
+  );
+  return { sha: ref.sha, branch: repo.default_branch };
+}
+
+/** Downloads a gzipped tarball of the repository at one commit. */
+export async function downloadTarball(
+  token: string,
+  fullName: string,
+  sha: string,
+  maxBytes: number,
+): Promise<Buffer> {
+  const res = await fetch(`${API}/repos/${fullName}/tarball/${sha}`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "X-GitHub-Api-Version": "2022-11-28",
+      "User-Agent": "BreachFlag",
+    },
+    redirect: "follow",
+  });
+  if (!res.ok || !res.body) {
+    throw new GitHubError(res.status, `Download of ${fullName} failed: ${res.status}`);
+  }
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) {
+    total += chunk.byteLength;
+    if (total > maxBytes) throw new Error("REPO_TOO_LARGE");
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
 }
