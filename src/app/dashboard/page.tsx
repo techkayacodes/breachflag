@@ -1,45 +1,36 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { listInstallationRepos, type Repo } from "@/lib/github/app";
-import { githubLogin } from "@/lib/github/identity";
 import { createClient } from "@/lib/supabase/server";
-import { signOut } from "../login/actions";
 import { startScan } from "./actions";
-import Link from "next/link";
 
-export const metadata: Metadata = { title: "Dashboard | BreachFlag" };
+export const metadata: Metadata = { title: "Your apps | BreachFlag" };
 
 type DashboardSearchParams = Promise<{ github?: string; scan?: string }>;
 
-type InstallationRow = {
-  id: number;
-  account_login: string;
-  suspended_at: string | null;
-};
+type InstallationRow = { id: number; account_login: string; suspended_at: string | null };
 
 type ScanRow = {
   id: string;
   target: string;
-  status: string;
+  status: "queued" | "running" | "done" | "failed";
   created_at: string;
+  finished_at: string | null;
+  summary: { counts?: { high: number; med: number; low: number } } | null;
 };
 
-const GITHUB_MESSAGES: Record<string, { tone: "good" | "bad"; text: string }> = {
-  connected: { tone: "good", text: "GitHub connected. Your repositories are listed below." },
+const MESSAGES: Record<string, { tone: "good" | "bad"; text: string }> = {
+  connected: { tone: "good", text: "GitHub connected. Pick an app below to scan it." },
   updated: { tone: "good", text: "Repository access updated." },
-  expired: { tone: "bad", text: "That connection took too long or was started elsewhere. Please click Connect GitHub again." },
+  expired: { tone: "bad", text: "That connection took too long or was started elsewhere. Please connect GitHub again." },
   mismatch: { tone: "bad", text: "BreachFlag was installed on a different GitHub account from the one you signed in with. Sign in with that account, or install it on yours." },
   organisation: { tone: "bad", text: "Organisation accounts aren't supported yet. Please install BreachFlag on your personal GitHub account." },
   taken: { tone: "bad", text: "That GitHub account is already connected to another BreachFlag login." },
   error: { tone: "bad", text: "Something went wrong connecting GitHub. Please try again." },
-};
-
-const STATUS_LABEL: Record<string, string> = {
-  queued: "Waiting",
-  running: "Scanning",
-  done: "Report ready",
-  failed: "Failed",
+  scanerror: { tone: "bad", text: "We couldn't start that scan. Check the repository is still shared with BreachFlag and try again." },
 };
 
 const BUILDER_GUIDES = [
@@ -60,22 +51,34 @@ const BUILDER_GUIDES = [
   },
   {
     name: "Cursor, VS Code and others",
-    text: "If your code is already on GitHub, you're ready. Just click Connect GitHub.",
+    text: "If your code is already on GitHub, you're ready.",
     href: null,
   },
 ];
 
+const BUTTON =
+  "rounded-lg px-3 py-1.5 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 focus-visible:ring-offset-black";
+
 export default function DashboardPage({ searchParams }: { searchParams: DashboardSearchParams }) {
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
-      <Suspense fallback={<p className="text-sm text-zinc-500">Loading your dashboard…</p>}>
-        <DashboardContent searchParams={searchParams} />
-      </Suspense>
-    </main>
+    <Suspense fallback={<p className="text-sm text-zinc-500">Loading your apps…</p>}>
+      <Apps searchParams={searchParams} />
+    </Suspense>
   );
 }
 
-async function DashboardContent({ searchParams }: { searchParams: DashboardSearchParams }) {
+function timeAgo(iso: string): string {
+  const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  const days = Math.round(hours / 24);
+  if (days < 30) return `${days} day${days === 1 ? "" : "s"} ago`;
+  return new Date(iso).toLocaleDateString("en-GB", { dateStyle: "medium" });
+}
+
+async function Apps({ searchParams }: { searchParams: DashboardSearchParams }) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -83,11 +86,7 @@ async function DashboardContent({ searchParams }: { searchParams: DashboardSearc
   if (!user) redirect("/login");
 
   const { github, scan } = await searchParams;
-  const message = github
-    ? GITHUB_MESSAGES[github]
-    : scan === "error"
-      ? { tone: "bad" as const, text: "We couldn't start that scan. Check the repository is still shared with BreachFlag and try again." }
-      : undefined;
+  const message = github ? MESSAGES[github] : scan === "error" ? MESSAGES.scanerror : undefined;
 
   const [{ data: installations }, { data: scans }] = await Promise.all([
     supabase
@@ -97,80 +96,33 @@ async function DashboardContent({ searchParams }: { searchParams: DashboardSearc
       .returns<InstallationRow[]>(),
     supabase
       .from("scans")
-      .select("id, target, status, created_at")
+      .select("id, target, status, created_at, finished_at, summary")
       .order("created_at", { ascending: false })
+      .limit(200)
       .returns<ScanRow[]>(),
   ]);
-
   const connected = (installations ?? []).filter((i) => !i.suspended_at);
 
   return (
     <>
-      <header className="flex items-center justify-between gap-4">
-        <div>
-          <p className="text-sm font-semibold tracking-tight">BreachFlag</p>
-          <p className="text-sm text-zinc-500">{githubLogin(user) ?? user.email}</p>
-        </div>
-        <form action={signOut}>
-          <button
-            type="submit"
-            className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 dark:border-zinc-700 dark:hover:bg-zinc-900"
-          >
-            Sign out
-          </button>
-        </form>
-      </header>
-
       {message && (
         <p
           role={message.tone === "bad" ? "alert" : "status"}
-          className={`mt-6 rounded-lg p-3 text-sm ${
-            message.tone === "good"
-              ? "bg-green-50 text-green-900 dark:bg-green-950 dark:text-green-100"
-              : "bg-red-50 text-red-900 dark:bg-red-950 dark:text-red-100"
+          className={`mb-8 rounded-lg p-3 text-sm ${
+            message.tone === "good" ? "bg-green-950 text-green-100" : "bg-red-950 text-red-100"
           }`}
         >
           {message.text}
         </p>
       )}
-
       {connected.length === 0 ? (
         <ConnectGitHub />
       ) : (
         connected.map((installation) => (
-          <Suspense
-            key={installation.id}
-            fallback={<p className="mt-10 text-sm text-zinc-500">Loading repositories…</p>}
-          >
-            <RepoList installation={installation} />
+          <Suspense key={installation.id} fallback={<p className="text-sm text-zinc-500">Loading your apps…</p>}>
+            <AppList installation={installation} scans={scans ?? []} />
           </Suspense>
         ))
-      )}
-
-      {scans && scans.length > 0 && (
-        <section className="mt-12">
-          <h2 className="text-lg font-semibold tracking-tight">Your scans</h2>
-          <ul className="mt-4 divide-y divide-zinc-200 dark:divide-zinc-800">
-            {scans.map((scan) => (
-              <li key={scan.id}>
-                <Link
-                  href={`/dashboard/scans/${scan.id}`}
-                  className="flex items-center justify-between gap-4 py-3 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
-                >
-                  <span className="min-w-0 truncate">
-                    {scan.target}
-                    <span className="ml-2 text-sm text-zinc-500">
-                      {new Date(scan.created_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}
-                    </span>
-                  </span>
-                  <span className={`shrink-0 text-sm ${scan.status === "failed" ? "text-red-400" : "text-zinc-400"}`}>
-                    {STATUS_LABEL[scan.status] ?? scan.status}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
       )}
     </>
   );
@@ -178,34 +130,32 @@ async function DashboardContent({ searchParams }: { searchParams: DashboardSearc
 
 function ConnectGitHub() {
   return (
-    <section className="mt-10">
+    <section>
       <h1 className="text-2xl font-semibold tracking-tight">Connect your code</h1>
-      <p className="mt-2 text-zinc-600 dark:text-zinc-400">
-        Choose which repositories BreachFlag can read. We only ask for read
+      <p className="mt-2 max-w-xl text-zinc-400">
+        Choose the repository your app lives in. BreachFlag only asks for read
         access, and you can remove it at any time from GitHub.
       </p>
       {/* A plain link, not next/link: this route redirects to GitHub. */}
       <a
         href="/dashboard/connect"
-        className="mt-6 inline-block rounded-lg bg-zinc-900 px-4 py-2.5 font-medium text-white hover:bg-zinc-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-200"
+        className="mt-6 inline-block rounded-lg bg-white px-4 py-2.5 font-medium text-zinc-900 hover:bg-zinc-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
       >
         Connect GitHub
       </a>
 
-      <h2 className="mt-12 text-lg font-semibold tracking-tight">
-        Your code isn&apos;t on GitHub yet?
-      </h2>
+      <h2 className="mt-14 text-lg font-semibold tracking-tight">Your code isn&apos;t on GitHub yet?</h2>
       <ul className="mt-4 grid gap-3 sm:grid-cols-2">
         {BUILDER_GUIDES.map((guide) => (
-          <li key={guide.name} className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+          <li key={guide.name} className="rounded-lg border border-zinc-800 p-4">
             <p className="font-medium">{guide.name}</p>
-            <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{guide.text}</p>
+            <p className="mt-1 text-sm text-zinc-400">{guide.text}</p>
             {guide.href && (
               <a
                 href={guide.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-2 inline-block text-sm text-red-700 underline underline-offset-2 dark:text-red-400"
+                className="mt-2 inline-block text-sm text-zinc-300 underline decoration-red-600 underline-offset-4 hover:text-white"
               >
                 {guide.name} guide
               </a>
@@ -217,7 +167,7 @@ function ConnectGitHub() {
   );
 }
 
-async function RepoList({ installation }: { installation: InstallationRow }) {
+async function AppList({ installation, scans }: { installation: InstallationRow; scans: ScanRow[] }) {
   let repos: Repo[] | null = null;
   try {
     repos = await listInstallationRepos(installation.id);
@@ -226,51 +176,136 @@ async function RepoList({ installation }: { installation: InstallationRow }) {
   }
   const manageUrl = `https://github.com/settings/installations/${installation.id}`;
 
+  const latest = new Map<string, ScanRow>();
+  for (const s of scans) if (!latest.has(s.target)) latest.set(s.target, s);
+  const anyRunning = (repos ?? []).some((r) => {
+    const s = latest.get(r.full_name);
+    return s && (s.status === "queued" || s.status === "running");
+  });
+
   return (
-    <section className="mt-10">
-      <div className="flex items-baseline justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Your repositories</h1>
+    <section>
+      {anyRunning && <AutoRefresh every={4000} />}
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Your apps</h1>
+          <p className="mt-1 text-sm text-zinc-500">From GitHub account {installation.account_login}</p>
+        </div>
         <a
           href={manageUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-sm text-red-700 underline underline-offset-2 dark:text-red-400"
+          className="text-sm text-zinc-300 underline decoration-red-600 underline-offset-4 hover:text-white"
         >
-          Add or remove repositories
+          Add or remove apps
         </a>
       </div>
-      <p className="mt-1 text-sm text-zinc-500">GitHub account: {installation.account_login}</p>
 
       {repos === null ? (
-        <p role="alert" className="mt-4 text-sm text-red-700 dark:text-red-400">
+        <p role="alert" className="mt-6 text-sm text-red-400">
           We couldn&apos;t load your repositories from GitHub. Please refresh in a minute.
         </p>
       ) : repos.length === 0 ? (
-        <p className="mt-4 text-zinc-600 dark:text-zinc-400">
-          No repositories shared yet. Use &ldquo;Add or remove repositories&rdquo; to pick one.
-        </p>
+        <div className="mt-6 rounded-lg border border-zinc-800 p-6">
+          <p className="text-zinc-300">No repositories shared with BreachFlag yet.</p>
+          <a
+            href={manageUrl}
+            className={`${BUTTON} mt-4 inline-block bg-white text-zinc-900 hover:bg-zinc-200`}
+          >
+            Choose repositories on GitHub
+          </a>
+        </div>
       ) : (
-        <ul className="mt-6 divide-y divide-zinc-200 dark:divide-zinc-800">
+        <ul className="mt-6 grid gap-4 md:grid-cols-2">
           {repos.map((repo) => (
-            <li key={repo.id} className="flex items-center justify-between gap-4 py-3">
-              <div className="min-w-0">
-                <p className="truncate font-medium">{repo.full_name}</p>
-                <p className="text-xs text-zinc-500">{repo.private ? "Private" : "Public"}</p>
-              </div>
-              <form action={startScan} className="shrink-0">
-                <input type="hidden" name="installation_id" value={installation.id} />
-                <input type="hidden" name="repo" value={repo.full_name} />
-                <button
-                  type="submit"
-                  className="rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-zinc-900 hover:bg-zinc-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
-                >
-                  Scan
-                </button>
-              </form>
-            </li>
+            <AppCard
+              key={repo.id}
+              repo={repo}
+              installationId={installation.id}
+              scan={latest.get(repo.full_name)}
+            />
           ))}
         </ul>
       )}
     </section>
+  );
+}
+
+function AppCard({ repo, installationId, scan }: { repo: Repo; installationId: number; scan?: ScanRow }) {
+  const [owner, name] = repo.full_name.split("/");
+  const busy = scan && (scan.status === "queued" || scan.status === "running");
+  const counts = scan?.status === "done" ? scan.summary?.counts : undefined;
+  const total = counts ? counts.high + counts.med + counts.low : 0;
+
+  return (
+    <li className="flex flex-col rounded-xl border border-zinc-800 p-5">
+      <div className="min-w-0">
+        <p className="truncate text-lg font-semibold">{name}</p>
+        <p className="truncate text-sm text-zinc-500">
+          {owner}
+          {repo.private ? ", private" : ", public"}
+        </p>
+      </div>
+
+      <div className="mt-5 flex-1">
+        {!scan ? (
+          <p className="text-sm text-zinc-400">Not scanned yet.</p>
+        ) : busy ? (
+          <p className="text-sm text-zinc-300" aria-live="polite">
+            {scan.status === "queued" ? "Waiting to start…" : "Scanning…"}
+          </p>
+        ) : scan.status === "failed" ? (
+          <p className="text-sm text-red-400">Last scan didn&apos;t finish.</p>
+        ) : counts ? (
+          <>
+            <p className="text-sm text-zinc-300">
+              {total === 0 ? "No issues found by our checks" : `${total} issue${total === 1 ? "" : "s"} found`}
+            </p>
+            <dl className="mt-2 flex gap-5 text-sm">
+              <div className="flex items-baseline gap-1.5">
+                <dt className="text-zinc-500">High</dt>
+                <dd className={counts.high ? "font-semibold text-red-500" : "text-zinc-400"}>{counts.high}</dd>
+              </div>
+              <div className="flex items-baseline gap-1.5">
+                <dt className="text-zinc-500">Medium</dt>
+                <dd className="font-semibold text-zinc-200">{counts.med}</dd>
+              </div>
+              <div className="flex items-baseline gap-1.5">
+                <dt className="text-zinc-500">Low</dt>
+                <dd className="text-zinc-400">{counts.low}</dd>
+              </div>
+            </dl>
+          </>
+        ) : null}
+        {scan?.finished_at && !busy && (
+          <p className="mt-2 text-xs text-zinc-500">Scanned {timeAgo(scan.finished_at)}</p>
+        )}
+      </div>
+
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        {scan && (scan.status === "done" || busy) && (
+          <Link
+            href={`/dashboard/scans/${scan.id}`}
+            className={`${BUTTON} bg-white text-zinc-900 hover:bg-zinc-200`}
+          >
+            {busy ? "View progress" : "View report"}
+          </Link>
+        )}
+        {!busy && (
+          <form action={startScan}>
+            <input type="hidden" name="installation_id" value={installationId} />
+            <input type="hidden" name="repo" value={repo.full_name} />
+            <button
+              type="submit"
+              className={
+                scan?.status === "done"
+                  ? `${BUTTON} border border-zinc-700 text-zinc-200 hover:bg-zinc-900`
+                  : `${BUTTON} bg-white text-zinc-900 hover:bg-zinc-200`
+              }
+            >
+              {scan ? "Scan again" : "Scan now"}
+            </button>
+          </form>
+        )}
+      </div>
+    </li>
   );
 }

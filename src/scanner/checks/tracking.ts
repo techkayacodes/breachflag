@@ -3,6 +3,7 @@ import { detectVendors, privacyPolicyText } from "./detect";
 
 export const trackingCheck: Check = {
   name: "tracking",
+  ids: ["CKS-02", "CKS-14", "CKS-15", "PRV-03", "PRV-22"],
   run(ctx) {
     const findings: Finding[] = [];
     const { vendors, hasConsentTool } = detectVendors(ctx);

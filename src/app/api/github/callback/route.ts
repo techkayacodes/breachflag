@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getInstallation } from "@/lib/github/app";
+import { getInstallation, listInstallationRepos } from "@/lib/github/app";
 import { githubUserId } from "@/lib/github/identity";
 import { STATE_COOKIE } from "@/lib/github/state";
+import { queueScan } from "@/lib/scans";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -61,6 +62,21 @@ export async function GET(request: NextRequest) {
     suspended_at: installation.suspended_at,
   });
   if (error) return done("error");
+
+  // One repository shared: start scanning it straight away and show the report.
+  const repos = await listInstallationRepos(installation.id).catch(() => []);
+  if (repos.length === 1) {
+    const scanId = await queueScan(admin, {
+      userId: user.id,
+      installationId: installation.id,
+      repo: repos[0].full_name,
+    });
+    if (scanId) {
+      const res = NextResponse.redirect(`${origin}/dashboard/scans/${scanId}`);
+      res.cookies.delete({ name: STATE_COOKIE, path: "/api/github" });
+      return res;
+    }
+  }
 
   return done("connected");
 }

@@ -35,6 +35,7 @@ const FIX_SECRET =
 
 export const secretsCheck: Check = {
   name: "secrets",
+  ids: ["SEC-02"],
   run(ctx) {
     const findings: Finding[] = [];
     const seen = new Set<string>();

@@ -28,6 +28,15 @@ export async function signInWithGitHub() {
   redirect(data.url);
 }
 
+// The homepage button: signed-in people carry on where they left off,
+// everyone else signs in with GitHub first.
+export async function scanMyApp() {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  if (data?.claims) redirect("/dashboard/start");
+  await signInWithGitHub();
+}
+
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();

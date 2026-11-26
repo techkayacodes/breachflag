@@ -157,3 +157,19 @@ export async function downloadTarball(
   }
   return Buffer.concat(chunks);
 }
+
+/** Removes BreachFlag from a customer's GitHub account. */
+export async function uninstall(installationId: number): Promise<void> {
+  const res = await fetch(`${API}/app/installations/${installationId}`, {
+    method: "DELETE",
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${appJwt()}`,
+      "X-GitHub-Api-Version": "2022-11-28",
+      "User-Agent": "BreachFlag",
+    },
+  });
+  if (!res.ok && res.status !== 404) {
+    throw new GitHubError(res.status, `Uninstall failed: ${res.status}`);
+  }
+}

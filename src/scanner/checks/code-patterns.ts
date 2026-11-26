@@ -3,6 +3,7 @@ import type { Check, Finding } from "../types";
 
 export const codePatternsCheck: Check = {
   name: "code-patterns",
+  ids: ["SEC-18", "SEC-06", "SEC-11", "MKT-03", "ACC-01", "ACC-10"],
   run(ctx) {
     const findings: Finding[] = [];
     const code = ctx.files

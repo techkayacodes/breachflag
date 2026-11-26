@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
-import { scanRepository } from "../src/scanner";
+import { CHECK_IDS, scanRepository } from "../src/scanner";
 
 const fixture = (name: string) => path.join(import.meta.dirname, "fixtures", name);
 const ids = (r: Awaited<ReturnType<typeof scanRepository>>) => new Set(r.findings.map((f) => f.checkId));
@@ -40,4 +40,10 @@ test("finds legal pages linked the way AI builders do it", async () => {
     assert.ok(!found.has("PRV-01"), `${name}: privacy policy should be found`);
     assert.ok(!found.has("LGL-06"), `${name}: terms should be found`);
   }
+});
+
+test("every finding uses an ID its check declares", async () => {
+  const r = await scanRepository(fixture("leaky-app"));
+  for (const f of r.findings) assert.ok(CHECK_IDS.includes(f.checkId), f.checkId);
+  assert.equal(r.checksRun, CHECK_IDS.length);
 });
