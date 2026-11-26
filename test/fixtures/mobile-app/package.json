@@ -1,0 +1,1 @@
+{ "name": "mobile-app", "dependencies": { "expo": "52.0.0", "react-native": "0.76.0", "@react-native-google-signin/google-signin": "13.0.0", "react-native-purchases": "8.0.0", "openai": "4.0.0" } }

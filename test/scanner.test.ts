@@ -47,3 +47,34 @@ test("every finding uses an ID its check declares", async () => {
   for (const f of r.findings) assert.ok(CHECK_IDS.includes(f.checkId), f.checkId);
   assert.equal(r.checksRun, CHECK_IDS.length);
 });
+
+test("second leaky web app: finds the new code checks", async () => {
+  const osv = (async () =>
+    new Response(JSON.stringify({ results: [{}, { vulns: [{ id: "GHSA-test" }] }, {}] }))) as unknown as typeof fetch;
+  const r = await scanRepository(fixture("leaky-web-2"), { network: true, fetch: osv });
+  const found = ids(r);
+  for (const id of ["SEC-03", "SEC-07", "SEC-13", "SEC-16", "SEC-20", "SEC-23", "PRV-05", "PRV-25", "PRV-26", "PRV-30", "CKS-12", "CKS-16", "CKS-20", "LGL-07", "PAY-03", "PAY-14", "MKT-04", "MKT-06", "MKT-15", "ACC-02", "ACC-03", "UGC-03", "UGC-07", "IPL-03"]) {
+    assert.ok(found.has(id), `expected ${id}, got ${[...found].sort().join(", ")}`);
+  }
+  assert.ok(!found.has("PRV-01") && !found.has("PRV-11"), "privacy page and delete account exist");
+});
+
+test("no network means no vulnerability lookup", async () => {
+  const r = await scanRepository(fixture("leaky-web-2"));
+  assert.ok(!ids(r).has("SEC-16"));
+});
+
+test("phone app: finds app store issues", async () => {
+  const found = ids(await scanRepository(fixture("mobile-app")));
+  for (const id of ["APP-01", "APP-04", "APP-06", "APP-08", "APP-10", "APP-11", "APP-13", "APP-22"]) {
+    assert.ok(found.has(id), `expected ${id}, got ${[...found].sort().join(", ")}`);
+  }
+  assert.ok(!found.has("PRV-01"), "phone apps get APP-01 instead of PRV-01");
+});
+
+test("misc app: children, health, licences, extension, payments", async () => {
+  const found = ids(await scanRepository(fixture("misc-app")));
+  for (const id of ["PAY-22", "AIX-21", "KID-02", "SCT-02", "IPL-02", "IPL-04", "IPL-05", "APP-26", "CKS-18"]) {
+    assert.ok(found.has(id), `expected ${id}, got ${[...found].sort().join(", ")}`);
+  }
+});

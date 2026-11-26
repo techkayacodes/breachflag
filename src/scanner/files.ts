@@ -1,6 +1,6 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
-import type { RepoContext, SourceFile } from "./types";
+import type { LockPackage, RepoContext, ScanOptions, SourceFile } from "./types";
 
 const SKIP_DIRS = new Set([
   ".git", "node_modules", ".next", "dist", "build", "out", "coverage",
@@ -11,7 +11,7 @@ const TEXT_EXTENSIONS = new Set([
   ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".vue", ".svelte", ".astro",
   ".html", ".htm", ".json", ".sql", ".rules", ".env", ".py", ".rb", ".php",
   ".go", ".java", ".kt", ".swift", ".dart", ".yml", ".yaml", ".toml", ".md",
-  ".mdx", ".txt", ".plist", ".xml", ".gradle", ".properties", ".sh",
+  ".mdx", ".txt", ".plist", ".xml", ".gradle", ".properties", ".sh", ".xcprivacy",
 ]);
 
 const MAX_FILE_BYTES = 1_000_000;
@@ -24,8 +24,10 @@ function isTextFile(name: string): boolean {
 }
 
 /** Reads every text file in a repository, skipping build output and dependencies. */
-export async function loadRepository(root: string): Promise<RepoContext> {
+export async function loadRepository(root: string, options: ScanOptions = {}): Promise<RepoContext> {
   const files: SourceFile[] = [];
+  const allPaths: string[] = [];
+  let lockRaw: string | undefined;
 
   async function walk(dir: string): Promise<void> {
     if (files.length >= MAX_FILES) return;
@@ -34,7 +36,15 @@ export async function loadRepository(root: string): Promise<RepoContext> {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         if (!SKIP_DIRS.has(entry.name)) await walk(full);
-      } else if (entry.isFile() && isTextFile(entry.name)) {
+      } else if (entry.isFile()) {
+        const rel = path.relative(root, full).split(path.sep).join("/");
+        if (allPaths.length < MAX_FILES * 2) allPaths.push(rel);
+        if (rel === "package-lock.json") {
+          const info = await stat(full);
+          if (info.size < 40_000_000) lockRaw = await readFile(full, "utf8");
+          continue;
+        }
+        if (!isTextFile(entry.name)) continue;
         const info = await stat(full);
         if (info.size > MAX_FILE_BYTES) continue;
         if (entry.name === "package-lock.json" || entry.name.endsWith(".lock")) continue;
@@ -59,7 +69,26 @@ export async function loadRepository(root: string): Promise<RepoContext> {
     }
   }
 
-  return { files, packageJson };
+  return { files, allPaths, lockPackages: parseLockfile(lockRaw), packageJson, options };
+}
+
+/** Reads package names, versions and licences from an npm lockfile (v2 or v3). */
+export function parseLockfile(raw: string | undefined): LockPackage[] {
+  if (!raw) return [];
+  try {
+    const lock = JSON.parse(raw) as {
+      packages?: Record<string, { version?: string; license?: string; dev?: boolean; name?: string }>;
+    };
+    const out: LockPackage[] = [];
+    for (const [key, p] of Object.entries(lock.packages ?? {})) {
+      if (!key || !p.version) continue;
+      const name = p.name ?? key.split("node_modules/").pop() ?? key;
+      out.push({ name, version: p.version, license: p.license, dev: Boolean(p.dev) });
+    }
+    return out;
+  } catch {
+    return [];
+  }
 }
 
 /** 1-based line number of a character offset. */

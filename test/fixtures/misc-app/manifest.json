@@ -1,0 +1,1 @@
+{ "manifest_version": 3, "name": "Sprout helper", "host_permissions": ["<all_urls>"], "permissions": ["tabs", "history", "cookies"] }

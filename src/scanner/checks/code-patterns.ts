@@ -48,8 +48,14 @@ export const codePatternsCheck: Check = {
     const RAW_HTML = /dangerouslySetInnerHTML|\.innerHTML\s*=|v-html\s*=/g;
     for (const f of code) {
       if (/dompurify|sanitize-html|isomorphic-dompurify|xss\b/i.test(f.content)) continue;
-      const m = RAW_HTML.exec(f.content);
-      RAW_HTML.lastIndex = 0;
+      let m: RegExpExecArray | null = null;
+      for (const hit of f.content.matchAll(RAW_HTML)) {
+        // Inline <script> tags (theme or analytics snippets) are written by the developer, not users.
+        const before = f.content.slice(Math.max(0, (hit.index ?? 0) - 200), hit.index ?? 0);
+        if (/<script\b[^>]*$/.test(before)) continue;
+        m = hit as RegExpExecArray;
+        break;
+      }
       if (!m) continue;
       findings.push({
         checkId: "SEC-11",
