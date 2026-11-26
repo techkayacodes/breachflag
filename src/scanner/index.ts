@@ -5,9 +5,14 @@ import { databaseRulesCheck } from "./checks/database-rules";
 import { detectVendors } from "./checks/detect";
 import { secretsCheck } from "./checks/secrets";
 import { trackingCheck } from "./checks/tracking";
-import type { Check, Finding, RepoContext } from "./types";
+import { securityExtraCheck } from "./checks/security-extra";
+import { privacyExtraCheck } from "./checks/privacy-extra";
+import { commerceCheck } from "./checks/commerce";
+import { audienceCheck } from "./checks/audience";
+import { appStoreCheck } from "./checks/app-store";
+import type { Check, Finding, RepoContext, ScanOptions } from "./types";
 
-export type { Finding, Severity } from "./types";
+export type { Finding, ScanOptions, Severity } from "./types";
 
 export const CHECKS: Check[] = [
   secretsCheck,
@@ -15,6 +20,11 @@ export const CHECKS: Check[] = [
   trackingCheck,
   codePatternsCheck,
   appStructureCheck,
+  securityExtraCheck,
+  privacyExtraCheck,
+  commerceCheck,
+  audienceCheck,
+  appStoreCheck,
 ];
 
 /** Every baseline check ID the code scanner can currently report. */
@@ -30,8 +40,18 @@ export type ScanResult = {
 
 const ORDER = { high: 0, med: 1, low: 2 } as const;
 
-export function scanContext(ctx: RepoContext): ScanResult {
-  const findings = CHECKS.flatMap((c) => c.run(ctx)).sort(
+export async function scanContext(ctx: RepoContext): Promise<ScanResult> {
+  const results = await Promise.all(
+    CHECKS.map(async (c) => {
+      try {
+        return await c.run(ctx);
+      } catch {
+        // One broken check must never sink the whole scan.
+        return [];
+      }
+    }),
+  );
+  const findings = results.flat().sort(
     (a, b) =>
       ORDER[a.severity] - ORDER[b.severity] ||
       a.checkId.localeCompare(b.checkId) ||
@@ -49,6 +69,6 @@ export function scanContext(ctx: RepoContext): ScanResult {
 }
 
 /** Scans a checked-out repository on disk. */
-export async function scanRepository(dir: string): Promise<ScanResult> {
-  return scanContext(await loadRepository(dir));
+export async function scanRepository(dir: string, options: ScanOptions = {}): Promise<ScanResult> {
+  return scanContext(await loadRepository(dir, options));
 }

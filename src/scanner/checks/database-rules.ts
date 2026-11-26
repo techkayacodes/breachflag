@@ -19,7 +19,14 @@ export const databaseRulesCheck: Check = {
   ids: ["SEC-01"],
   run(ctx) {
     const findings: Finding[] = [];
-    const sqlFiles = ctx.files.filter((f) => f.path.toLowerCase().endsWith(".sql"));
+    // Row level security only matters when the database is reachable from the
+    // browser, which is how Supabase works. Plain Postgres behind a server is fine.
+    const usesSupabase =
+      ctx.allPaths.some((p) => /(^|\/)supabase\/(config\.toml|migrations\/)/.test(p)) ||
+      Object.keys({ ...(ctx.packageJson?.dependencies ?? {}), ...(ctx.packageJson?.devDependencies ?? {}) }).some((d) =>
+        d.startsWith("@supabase/"),
+      );
+    const sqlFiles = usesSupabase ? ctx.files.filter((f) => f.path.toLowerCase().endsWith(".sql")) : [];
 
     const created = new Map<string, { file: string; line: number }>();
     const enabled = new Set<string>();

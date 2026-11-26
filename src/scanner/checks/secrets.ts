@@ -17,14 +17,17 @@ const PATTERNS: SecretPattern[] = [
 const JWT = /\beyJ[A-Za-z0-9_-]{10,}\.(eyJ[A-Za-z0-9_-]{10,})\.[A-Za-z0-9_-]{10,}/g;
 
 const CLIENT_SECRET_ENV =
-  /\b(?:NEXT_PUBLIC_|VITE_|REACT_APP_|EXPO_PUBLIC_|PUBLIC_)[A-Z0-9_]*(?:SECRET|SERVICE_ROLE|PRIVATE_KEY|STRIPE_SK|OPENAI|ANTHROPIC|PASSWORD)[A-Z0-9_]*/g;
+  /\b(?:NEXT_PUBLIC_|VITE_|REACT_APP_|EXPO_PUBLIC_|PUBLIC_)[A-Z0-9_]*(?:SECRET|SERVICE_ROLE|PRIVATE_KEY|STRIPE_SK|PASSWORD|(?:OPENAI|ANTHROPIC|GEMINI|GROQ|MISTRAL|REPLICATE|RESEND|SENDGRID|TWILIO|ELEVENLABS|PERPLEXITY|OPENROUTER)_?(?:API_)?(?:KEY|TOKEN))[A-Z0-9_]*/g;
 
-const EXAMPLE_FILE = /\.env\.(example|sample|template)$|(^|\/)example\.env$/i;
+const EXAMPLE_FILE = /\.env(\.[\w-]+)*\.(example|sample|template|dist)$|(^|\/)example\.env$/i;
 
 function decodeJwtRole(segment: string): string | undefined {
   try {
     const json = Buffer.from(segment.replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8");
-    return JSON.parse(json).role;
+    const payload = JSON.parse(json);
+    // Supabase's local development keys are public and only work on your own machine.
+    if (payload.iss === "supabase-demo") return undefined;
+    return payload.role;
   } catch {
     return undefined;
   }

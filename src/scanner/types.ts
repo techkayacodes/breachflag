@@ -24,8 +24,26 @@ export type SourceFile = {
   content: string;
 };
 
+export type LockPackage = {
+  name: string;
+  version: string;
+  license?: string;
+  dev: boolean;
+};
+
+export type ScanOptions = {
+  /** Allow checks that call outside services (e.g. the OSV vulnerability database). */
+  network?: boolean;
+  fetch?: typeof fetch;
+};
+
 export type RepoContext = {
   files: SourceFile[];
+  /** Every file path in the repository, including binaries we don't read. */
+  allPaths: string[];
+  /** Installed packages from package-lock.json, when present. */
+  lockPackages: LockPackage[];
+  options: ScanOptions;
   /** Parsed package.json at the repo root, if present. */
   packageJson?: {
     dependencies?: Record<string, string>;
@@ -38,5 +56,5 @@ export type Check = {
   name: string;
   /** Baseline check IDs this check can report. */
   ids: string[];
-  run(ctx: RepoContext): Finding[];
+  run(ctx: RepoContext): Finding[] | Promise<Finding[]>;
 };

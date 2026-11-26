@@ -146,7 +146,7 @@ export async function scanTarball(archive: Buffer): Promise<ScanResult> {
         ? path.join(srcDir, entries[0].name)
         : srcDir;
 
-    return await scanRepository(repoDir);
+    return await scanRepository(repoDir, { network: true });
   } finally {
     await rm(workDir, { recursive: true, force: true });
   }

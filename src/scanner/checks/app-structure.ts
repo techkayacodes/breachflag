@@ -1,6 +1,7 @@
 import { isCodeFile, stripNonCode } from "../files";
 import type { Check, Finding } from "../types";
 import { detectVendors, privacyPolicyText } from "./detect";
+import { appKind } from "./helpers";
 
 const SIGNUP = /\b(signUp|signInWithOtp|signInWithPassword|createUserWithEmailAndPassword|auth\.signup|registerUser|clerk|next-auth|@auth\/|supabase\.auth)\b/;
 const DELETE_ACCOUNT = /(delete[\s_-]?(my[\s_-]?)?account|deleteUser|auth\.admin\.deleteUser|close[\s_-]?account|remove[\s_-]?account|deleteAccount)/i;
@@ -18,7 +19,7 @@ function hasRoute(paths: string[], word: RegExp): boolean {
 
 export const appStructureCheck: Check = {
   name: "app-structure",
-  ids: ["PRV-01", "LGL-06", "PRV-11", "AIX-01"],
+  ids: ["PRV-01", "LGL-06", "PRV-11", "AIX-01", "APP-01", "APP-04"],
   run(ctx) {
     const findings: Finding[] = [];
     const paths = ctx.files.map((f) => f.path.toLowerCase());
@@ -27,12 +28,14 @@ export const appStructureCheck: Check = {
 
     const looksLikeApp = code.length > 0;
     if (!looksLikeApp) return findings;
+    // Phone apps get the app store version of these checks, which also covers the store listing.
+    const mobile = appKind(ctx).mobile;
 
     const hasPrivacy =
       hasRoute(paths, /privacy/) || PRIVACY_REF.test(allCode);
     if (!hasPrivacy) {
       findings.push({
-        checkId: "PRV-01",
+        checkId: mobile ? "APP-01" : "PRV-01",
         severity: "high",
         title: "No link to a privacy policy found",
         detail: "We could not find a privacy policy page, or a link to one, anywhere in the code. If yours lives on another site, link to it from the app's footer and sign-up form so users can find it. Any app that collects personal data, even just an email address or analytics, must have one that is easy to find.",
@@ -54,7 +57,7 @@ export const appStructureCheck: Check = {
 
     if (SIGNUP.test(allCode) && !DELETE_ACCOUNT.test(allCode)) {
       findings.push({
-        checkId: "PRV-11",
+        checkId: mobile ? "APP-04" : "PRV-11",
         severity: "high",
         title: "Users can sign up but cannot delete their account",
         detail: "The app has sign-up, but we found no way for users to delete their account. People have a right to have their data erased, and Apple and Google require in-app account deletion.",
