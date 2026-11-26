@@ -14,6 +14,7 @@ type DashboardSearchParams = Promise<{ github?: string; scan?: string }>;
 type InstallationRow = { id: number; account_login: string; suspended_at: string | null };
 
 type SiteRow = { repo: string; url: string; verified_at: string | null };
+type AnswerRow = { repo: string };
 
 type ScanRow = {
   id: string;
@@ -90,7 +91,7 @@ async function Apps({ searchParams }: { searchParams: DashboardSearchParams }) {
   const { github, scan } = await searchParams;
   const message = github ? MESSAGES[github] : scan === "error" ? MESSAGES.scanerror : undefined;
 
-  const [{ data: installations }, { data: scans }, { data: sites }] = await Promise.all([
+  const [{ data: installations }, { data: scans }, { data: sites }, { data: answered }] = await Promise.all([
     supabase
       .from("github_installations")
       .select("id, account_login, suspended_at")
@@ -103,6 +104,7 @@ async function Apps({ searchParams }: { searchParams: DashboardSearchParams }) {
       .limit(200)
       .returns<ScanRow[]>(),
     supabase.from("sites").select("repo, url, verified_at").returns<SiteRow[]>(),
+    supabase.from("app_answers").select("repo").returns<AnswerRow[]>(),
   ]);
   const connected = (installations ?? []).filter((i) => !i.suspended_at);
 
@@ -123,7 +125,12 @@ async function Apps({ searchParams }: { searchParams: DashboardSearchParams }) {
       ) : (
         connected.map((installation) => (
           <Suspense key={installation.id} fallback={<p className="text-sm text-zinc-500">Loading your apps…</p>}>
-            <AppList installation={installation} scans={scans ?? []} sites={sites ?? []} />
+            <AppList
+              installation={installation}
+              scans={scans ?? []}
+              sites={sites ?? []}
+              answered={new Set((answered ?? []).map((a) => a.repo))}
+            />
           </Suspense>
         ))
       )}
@@ -174,10 +181,12 @@ async function AppList({
   installation,
   scans,
   sites,
+  answered,
 }: {
   installation: InstallationRow;
   scans: ScanRow[];
   sites: SiteRow[];
+  answered: Set<string>;
 }) {
   let repos: Repo[] | null = null;
   try {
@@ -233,6 +242,7 @@ async function AppList({
               installationId={installation.id}
               scan={latest.get(repo.full_name)}
               site={sites.find((x) => x.repo === repo.full_name)}
+              answered={answered.has(repo.full_name)}
             />
           ))}
         </ul>
@@ -246,11 +256,13 @@ function AppCard({
   installationId,
   scan,
   site,
+  answered,
 }: {
   repo: Repo;
   installationId: number;
   scan?: ScanRow;
   site?: SiteRow;
+  answered: boolean;
 }) {
   const [owner, name] = repo.full_name.split("/");
   const busy = scan && (scan.status === "queued" || scan.status === "running");
@@ -307,6 +319,15 @@ function AppCard({
             className="text-zinc-300 underline decoration-red-600 underline-offset-4 hover:text-white"
           >
             {!site ? "Add to check cookies, security and more" : site.verified_at ? new URL(site.url).host : `${new URL(site.url).host} (not verified yet)`}
+          </Link>
+        </p>
+        <p className="mt-1 text-xs">
+          <span className="text-zinc-500">About this app: </span>
+          <Link
+            href={`/dashboard/questions?repo=${encodeURIComponent(repo.full_name)}`}
+            className="text-zinc-300 underline decoration-red-600 underline-offset-4 hover:text-white"
+          >
+            {answered ? "Answered, edit" : "Answer 2 minutes of questions"}
           </Link>
         </p>
       </div>

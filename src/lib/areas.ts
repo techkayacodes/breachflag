@@ -12,6 +12,7 @@ export const AREAS: { prefix: string; name: string }[] = [
   { prefix: "UGC", name: "User content" },
   { prefix: "IPL", name: "Licences" },
   { prefix: "APP", name: "App stores" },
+  { prefix: "SCT", name: "Regulated activities" },
 ];
 
 export function areaOf(checkId: string): string {
