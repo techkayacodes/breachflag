@@ -6,8 +6,8 @@ export const BUSINESS = {
   address:
     "Lytchett House, 13 Freeland Park, Wareham Road, Poole, Dorset, BH16 6FA, United Kingdom",
   icoNumber: "ZC280425",
-  /** Contact email. Shown in the footer and legal pages once set. */
-  email: process.env.NEXT_PUBLIC_CONTACT_EMAIL ?? "",
+  /** Contact email, shown in the footer, legal pages and security.txt. */
+  email: process.env.NEXT_PUBLIC_CONTACT_EMAIL || "contact@breachflag.com",
   legalUpdated: "27 November 2026",
 };
 

@@ -66,7 +66,7 @@ export async function hostIsPublic(hostname: string, allowPrivate = false): Prom
 
 /**
  * fetch() that refuses private addresses, follows at most 3 redirects
- * (checking each hop), and gives up after a timeout.
+ * (checking each hop) unless redirect is "manual", and gives up after a timeout.
  */
 export async function safeFetch(
   url: string,
@@ -84,6 +84,8 @@ export async function safeFetch(
       headers: { "User-Agent": "BreachFlag-Scanner/1.0 (+https://breachflag.com)", ...rest.headers },
     });
     const location = res.headers.get("location");
+    // A caller asking for "manual" wants to see the redirect itself, not where it leads.
+    if (rest.redirect === "manual") return res;
     if (res.status >= 300 && res.status < 400 && location) {
       current = new URL(location, current);
       continue;

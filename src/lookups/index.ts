@@ -32,7 +32,7 @@ export type LookupResult = { findings: Finding[]; ran: string[] };
 
 export const LOOKUP_IDS = ["SEC-31", "PRV-18", "APP-03", "APP-15", "APP-18", "APP-19", "APP-21", "APP-23"];
 
-const ICO_REF = /\b(Z[AB]\d{6}|Z\d{7})\b/g;
+const ICO_REF = /\b(Z[A-Z]\d{6}|Z\d{7})\b/g;
 const SUBDOMAINS = ["www", "app", "api", "docs", "blog", "status", "help", "support", "staging", "dev", "beta", "shop", "admin", "dashboard", "cdn", "assets", "go", "mail", "landing", "preview", "demo"];
 
 /** Services where a CNAME to a deleted resource can be claimed by someone else, with the text they show. */

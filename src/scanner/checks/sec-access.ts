@@ -232,8 +232,10 @@ export const secAccessCheck: Check = {
     }
     if (mw) {
       const pagesCheck = server.some((f) => !f.path.includes(mw.path) && AUTH_SIGNALS.test(f.content));
-      if (!pagesCheck || vulnerableNext) {
-        out.push(issue("AUT-10", "Sign-in is only checked in middleware", "Middleware is a first filter, not a lock. It has been bypassed before, and it doesn't run for every kind of request. Pages and API routes should check sign-in themselves.", "Check the user in each protected page, server action and API route too (for example with supabase.auth.getUser()).", { file: mw, index: 0 }));
+      // API routes that never check who's calling, so they lean on middleware alone.
+      const bare = server.find((f) => isHandler(f) && /\/api\//.test(f.path) && !AUTH_SIGNALS.test(f.content) && !/webhook|cron|health|callback|public|og|sitemap|robots/i.test(f.path));
+      if (!pagesCheck || bare) {
+        out.push(issue("AUT-10", "Sign-in is only checked in middleware", "Middleware is a first filter, not a lock. It has been bypassed before, and it doesn't run for every kind of request. Pages and API routes should check sign-in themselves.", "Check the user in each protected page, server action and API route too (for example with supabase.auth.getUser()).", bare ? { file: bare, index: 0 } : { file: mw, index: 0 }));
       }
     }
     // AUT-12: session cookies without protective settings.

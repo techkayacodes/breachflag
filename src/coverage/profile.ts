@@ -85,7 +85,7 @@ const SIGNALS = {
   subscription: T(/\bmode\s*:\s*['"]subscription['"]|\bsubscriptions?\.(create|update|retrieve)\b|\binterval\s*:\s*['"](month|year)['"]|\/(month|mo|year|yr)\b|\bper month\b|\bmonthly plan\b|\bbilled (monthly|annually|yearly)\b|\brecurring\b/i),
   trial: T(/\bfree trial\b|\btrial_period_days\b|\btrial_end\b|\b\d+[- ]day trial\b/i),
   goods: T(/\bshipping (address|rates?|cost)\b|\badd to (cart|basket)\b|\binventory\b|\bsku\b|\bshopify\b|\bdelivery address\b/i),
-  ugc: T(/\b(create|insert)[^;\n]{0,40}\b(posts?|comments?|replies|reviews?|messages?|threads?)\b|\bfrom\(['"](posts|comments|messages|reviews|threads|replies|chats?)['"]\)|create table[^(]*\b(posts|comments|messages|reviews|threads|replies|chats?)\b|\b(CommentForm|PostComposer|MessageInput|ChatRoom|ReviewForm)\b/i),
+  ugc: T(/\b(create|insert|add)_?(posts?|comments?|replies|reply|reviews?|threads?)\b|\.insert\([^;\n]{0,40}\b(posts?|comments?|replies|reviews?|messages?|threads?)\b|\bfrom\(['"](posts|comments|messages|reviews|threads|replies|chats?)['"]\)|create table[^(]*\b(posts|comments|messages|reviews|threads|replies|chats?)\b|\b(CommentForm|PostComposer|MessageInput|ChatRoom|ReviewForm)\b/i),
   marketplace: T(/\bmarketplace\b|\bbecome a seller\b|\bseller (dashboard|onboarding|profile)\b|\bstripe connect\b|\baccounts\.create\(|\bconnected account\b/i),
   reviews: T(/\b(reviews?|ratings?|testimonials?)\b[^\n]{0,40}\b(stars?|rating)\b|\bReviewForm\b|create table[^(]*\breviews\b/i),
   adult: T(/\b(nsfw|18\+ only|adult content|porn|explicit content|onlyfans)\b/i),

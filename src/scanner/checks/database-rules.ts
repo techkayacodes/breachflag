@@ -10,6 +10,31 @@ const DISABLE_RLS =
 const OPEN_POLICY = /create\s+policy[\s\S]{0,400}?using\s*\(\s*true\s*\)/gi;
 const OPEN_FIREBASE = /allow\s+(?:read|write|read\s*,\s*write|write\s*,\s*read)\s*(?::\s*if\s+true\s*)?;/gi;
 
+// Columns that mean a table holds data about people.
+const PERSONAL_COLUMN =
+  /\b(e_?mail|full_?name|first_?name|last_?name|username|phone|mobile|address|postcode|zip|birth|dob|user_id|owner_id|profile_id|customer|ip_?address|location|lat(itude)?|lng|lon(gitude)?|password|token|secret|card|iban|account_number|ssn|national_insurance|health|message|content|body|note)\b/i;
+const POLICY_TARGET = /create\s+policy[\s\S]{0,200}?\bon\s+(?:"?([a-z_]\w*)"?\.)?"?([a-z_]\w*)"?\s+(?:as\s+\w+\s+)?(?:for\s+(\w+))?/i;
+
+/** The column list of each table created in the SQL, by table name. */
+function tableColumns(sql: string, into: Map<string, string>) {
+  for (const m of sql.matchAll(CREATE_TABLE)) {
+    const open = sql.indexOf("(", m.index ?? 0);
+    if (open < 0) continue;
+    const end = sql.indexOf(");", open);
+    const body = sql
+      .slice(open + 1, end < 0 ? open + 4000 : end)
+      .replace(/--[^\n]*/g, "")
+      .replace(/\/\*[\s\S]*?\*\//g, "");
+    // Just the column names: the first word of each definition.
+    const names = body
+      .split(",")
+      .map((d) => /^\s*"?([a-z_]\w*)"?/i.exec(d)?.[1] ?? "")
+      .filter((n) => n && !/^(primary|foreign|unique|constraint|check)$/i.test(n));
+    const t = m[2].toLowerCase();
+    into.set(t, `${into.get(t) ?? ""} ${names.join(" ")}`);
+  }
+}
+
 function isPublic(schema: string | undefined): boolean {
   return !schema || schema.toLowerCase() === "public";
 }
@@ -31,6 +56,9 @@ export const databaseRulesCheck: Check = {
     const created = new Map<string, { file: string; line: number }>();
     const enabled = new Set<string>();
     const disabled = new Map<string, { file: string; line: number }>();
+    const columns = new Map<string, string>();
+    for (const f of sqlFiles) tableColumns(f.content, columns);
+    const openSeen = new Set<string>();
 
     for (const f of sqlFiles) {
       for (const m of f.content.matchAll(CREATE_TABLE)) {
@@ -45,6 +73,17 @@ export const databaseRulesCheck: Check = {
         if (isPublic(m[1])) disabled.set(m[2].toLowerCase(), { file: f.path, line: lineOf(f.content, m.index ?? 0) });
       }
       for (const m of f.content.matchAll(OPEN_POLICY)) {
+        const target = POLICY_TARGET.exec(m[0]);
+        const table = target?.[2]?.toLowerCase();
+        const action = (target?.[3] ?? "all").toLowerCase();
+        // Public read of a table with nothing personal in it (a product or
+        // price list, say) is a normal choice, not a leak.
+        const cols = table ? columns.get(table) : undefined;
+        if (action === "select" && cols !== undefined && !PERSONAL_COLUMN.test(cols)) continue;
+        // The same policy often appears in a schema dump and a migration.
+        const key = `${table ?? m[0]}|${action}`;
+        if (openSeen.has(key)) continue;
+        openSeen.add(key);
         findings.push({
           checkId: "SEC-01",
           severity: "high",

@@ -39,9 +39,12 @@ function distance(a: string, b: string): number {
 
 export function lookalikeOf(name: string): string | undefined {
   if (POPULAR.includes(name)) return undefined;
+  const scope = /^@([^/]+)\//.exec(name)?.[1];
   const bare = name.replace(/^@[^/]+\//, "");
   return POPULAR.find((p) => {
     const pb = p.replace(/^@[^/]+\//, "");
+    // A package under the project's own scope is official (@stripe/stripe-js).
+    if (scope && (scope === pb || scope === pb.replace(/-?js$/, ""))) return false;
     return pb.length >= 4 && (distance(bare, pb) === 1 || bare === `${pb}-js` || bare === `${pb}js` || bare === `node-${pb}`) && bare !== pb;
   });
 }
