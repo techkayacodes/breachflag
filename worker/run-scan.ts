@@ -10,7 +10,8 @@ import {
   latestCommit,
 } from "@/lib/github/app";
 import { CLEARABLE_BY_LIVE, LIVE_CHECK_IDS, runLiveCheck } from "@/live";
-import { encodeResults, resolveResults, tally } from "@/coverage";
+import { encodeResults, mergeProfiles, resolveResults, tally } from "@/coverage";
+import { LIVE_EXTRA_IDS, LIVE_TEXT_IDS } from "@/live/ids";
 import { verifySite } from "@/lib/site-verify";
 import { CHECK_IDS, scanRepository, type ScanResult } from "@/scanner";
 import type { Finding } from "@/scanner/types";
@@ -94,16 +95,21 @@ export async function runScan(
   const live = await liveCheck(db, scan);
   if (live.result) {
     const passed = new Set(live.result.passed);
+    const codeIds = new Set(findings.map((f) => f.checkId));
     findings = [
       ...findings.filter((f) => !(CLEARABLE_BY_LIVE.includes(f.checkId) && passed.has(f.checkId))),
-      ...live.result.findings.map((f) => ({ ...f, source: "live" })),
+      // Text checks re-run on live pages only add what the code didn't already find.
+      ...live.result.findings
+        .filter((f) => !(f.fromLiveText && codeIds.has(f.checkId)))
+        .map(({ fromLiveText: _drop, ...f }) => ({ ...f, source: "live" })),
     ];
   }
-  const ran = new Set([...result.ran, ...(live.result ? LIVE_CHECK_IDS : [])]);
+  const profile = live.result?.profile ? mergeProfiles(result.profile, live.result.profile) : result.profile;
+  const ran = new Set([...result.ran, ...(live.result?.ran ?? [])]);
   const results = resolveResults({
-    profile: result.profile,
+    profile,
     ran,
-    liveOnly: new Set(LIVE_CHECK_IDS.filter((id) => !CHECK_IDS.includes(id))),
+    liveOnly: new Set([...LIVE_CHECK_IDS, ...LIVE_EXTRA_IDS, ...LIVE_TEXT_IDS].filter((id) => !result.ran.includes(id))),
     liveRan: Boolean(live.result),
     findings,
   });
@@ -146,7 +152,7 @@ export async function runScan(
       checksRun: ran.size,
       results: encodeResults(results),
       tally: tally(results),
-      profile: result.profile,
+      profile,
       trigger,
       newIssues: fresh.count,
       previousScanId: fresh.previousScanId,

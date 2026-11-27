@@ -8,7 +8,7 @@ import { detectProfile } from "@/coverage/profile";
 // live-site and AI checks cover documents hosted elsewhere.
 
 const POLICY_IDS = ["PRV-02", "PRV-09", "PRV-10", "PRV-12", "PRV-14", "PRV-15", "PRV-23", "PRV-36", "PRV-38", "KID-04", "SCT-03"];
-const TERMS_IDS = ["LGL-08", "LGL-09", "LGL-11", "LGL-13", "UGC-05", "UGC-14", "UGC-17", "PAY-20"];
+const TERMS_IDS = ["LGL-08", "LGL-09", "LGL-11", "LGL-13", "UGC-05", "UGC-08", "UGC-14", "UGC-17", "PAY-20"];
 
 const REQUIRED: { name: string; re: RegExp }[] = [
   { name: "who you are (the data controller) and how to contact you", re: /(data )?controller|we are [a-z0-9 &.,'-]{2,60}(ltd|limited|llc|inc|gmbh)|contact us at|@[a-z0-9-]+\.[a-z]{2,}/ },
@@ -124,6 +124,9 @@ function termsChecks(path: string, text: string, profile: ReturnType<typeof dete
   if (profile.ugc) {
     if (!/(prohibited|not allowed|you (must|may) not (post|upload|share)|acceptable use|community (guidelines|rules)|content (rules|policy|standards))/.test(text)) {
       out.push(issue("UGC-05", "Terms don't say what content is banned", "Where users can post, the terms must explain what isn't allowed and how moderation works.", "Add a content rules section: what's banned, how to report, and what happens when rules are broken.", where));
+    }
+    if (!/(contact point|single point of contact|digital services act|\bdsa\b)/.test(text)) {
+      out.push(issue("UGC-08", "No contact point for EU users and authorities", "Under the EU Digital Services Act, services where users share content must publish a single point of contact for authorities and one for users, saying which languages they accept.", "Add a short \"Contact point under the Digital Services Act\" section with an email address and the languages you accept.", where));
     }
     if (!/(dmca|copyright (agent|infringement|complaints?)|notice and takedown)/.test(text)) {
       out.push(issue("UGC-14", "No copyright takedown process in your terms", "To rely on the US safe harbour, you need a registered copyright agent, a takedown process and a repeat infringer policy.", "Add a copyright section with how to send a takedown notice, register an agent with the US Copyright Office, and say repeat infringers are removed.", where));

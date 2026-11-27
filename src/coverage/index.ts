@@ -2,7 +2,7 @@ import { BASELINE } from "@/lib/baseline-data";
 import { notApplicableReason } from "./applies";
 import type { AppProfile } from "./profile";
 
-export { detectProfile, type AppProfile } from "./profile";
+export { detectProfile, mergeProfiles, type AppProfile } from "./profile";
 export { notApplicableReason } from "./applies";
 
 // Every one of the 323 checks ends a scan with exactly one result:

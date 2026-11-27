@@ -16,6 +16,8 @@ export type Finding = {
   line?: number;
   /** Short, redacted excerpt. Never contains a full secret. */
   evidence?: string;
+  /** Set on code text checks re-run on live pages, so the code's own result wins. */
+  fromLiveText?: boolean;
 };
 
 export type SourceFile = {
