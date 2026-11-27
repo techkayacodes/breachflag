@@ -41,7 +41,7 @@ export default function ChecksPage() {
             const items = CATALOG.filter((c) => c.id.startsWith(`${area.prefix}-`));
             if (!items.length) return null;
             return (
-              <details key={area.prefix} className="mt-4 rounded-lg border border-zinc-800">
+              <details key={area.prefix} className="mt-4 rounded-lg glass">
                 <summary className="flex cursor-pointer items-baseline justify-between gap-4 px-4 py-3 font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600">
                   {area.name}
                   <span className="text-sm font-normal text-zinc-500">{items.length}</span>

@@ -86,7 +86,7 @@ async function SiteSettings({ searchParams }: { searchParams: SiteSearchParams }
             defaultValue={site?.url ?? ""}
             placeholder="myapp.lovable.app"
             autoComplete="url"
-            className="min-w-0 flex-1 rounded-lg border border-zinc-700 bg-transparent px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+            className="min-w-0 flex-1 glass-inset rounded-lg px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
           />
           <button type="submit" className={`${BUTTON} bg-white text-zinc-900 hover:bg-zinc-200`}>
             Save
@@ -102,7 +102,7 @@ async function SiteSettings({ searchParams }: { searchParams: SiteSearchParams }
             site and publish it. It doesn&apos;t change anything visitors see.
           </p>
 
-          <div className="mt-5 rounded-xl border border-zinc-800 p-5">
+          <div className="mt-5 rounded-xl p-5 glass">
             <p className="font-medium">Built with Lovable, Bolt, Base44 or similar</p>
             <p className="mt-1 text-sm text-zinc-400">Paste this into your builder&apos;s chat, then publish:</p>
             <pre className="mt-3 overflow-x-auto whitespace-pre-wrap rounded-lg bg-zinc-900 p-3 text-sm text-zinc-200">
@@ -110,7 +110,7 @@ async function SiteSettings({ searchParams }: { searchParams: SiteSearchParams }
             </pre>
           </div>
 
-          <div className="mt-4 rounded-xl border border-zinc-800 p-5">
+          <div className="mt-4 rounded-xl p-5 glass">
             <p className="font-medium">Editing the code yourself</p>
             <p className="mt-1 text-sm text-zinc-400">
               Add <code className="text-zinc-200">public/{VERIFY_FILE}</code> containing the code below, or this tag in your

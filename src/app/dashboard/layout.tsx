@@ -11,7 +11,7 @@ import { DashboardNav } from "./nav";
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <header className="border-b border-zinc-800">
+      <header className="glass-bar sticky top-0 z-40">
         <div className={`${CONTAINER} flex items-center justify-between gap-4 py-4`}>
           <div className="flex items-center gap-6">
             <Link href="/dashboard" className="flex items-center gap-2 font-semibold tracking-tight">
@@ -47,7 +47,7 @@ async function Account() {
       <form action={signOut}>
         <button
           type="submit"
-          className="whitespace-nowrap rounded-lg border border-zinc-800 px-3 py-1.5 text-sm text-zinc-300 hover:bg-zinc-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+          className="whitespace-nowrap rounded-lg px-3 py-1.5 text-sm text-zinc-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 glass-button"
         >
           Sign out
         </button>

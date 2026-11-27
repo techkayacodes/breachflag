@@ -19,7 +19,7 @@ function Copyable({ label, text }: { label: string; text: string }) {
           {copied ? "Copied" : "Copy"}
         </button>
       </div>
-      <pre className="mt-1 overflow-x-auto rounded-lg border border-zinc-800 bg-zinc-950 p-3 text-xs text-zinc-300">{text}</pre>
+      <pre className="mt-1 overflow-x-auto rounded-lg p-3 text-xs text-zinc-300 glass-inset">{text}</pre>
     </div>
   );
 }
@@ -41,7 +41,7 @@ export function AgentConnect() {
   }
 
   return (
-    <div className="rounded-lg border border-zinc-800 p-4">
+    <div className="rounded-lg p-4 glass">
       {!token ? (
         <>
           <button

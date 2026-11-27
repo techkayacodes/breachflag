@@ -49,3 +49,96 @@ body {
     animation: none;
   }
 }
+
+/* ---------- Liquid glass ----------
+   Glass needs something behind it to bend, so the page gets two soft glows
+   fixed behind everything. Surfaces are see-through with a blur, a thin bright
+   rim and a highlight along the top edge. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60rem 40rem at 85% -10%, rgba(220, 38, 38, 0.24), transparent 60%),
+    radial-gradient(50rem 36rem at -10% 45%, rgba(255, 255, 255, 0.07), transparent 60%),
+    radial-gradient(44rem 30rem at 70% 105%, rgba(220, 38, 38, 0.14), transparent 60%),
+    #000;
+}
+body {
+  background: transparent;
+  isolation: isolate;
+}
+
+.glass,
+.glass-button,
+.glass-bar {
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  backdrop-filter: blur(22px) saturate(170%);
+}
+
+.glass {
+  background:
+    linear-gradient(155deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.035) 40%, rgba(255, 255, 255, 0.02) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 1px 0 0 rgba(255, 255, 255, 0.05),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04),
+    0 24px 60px -28px rgba(0, 0, 0, 0.9);
+}
+
+/* A recessed well inside glass: code, prompts, text areas. */
+.glass-inset {
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.glass-button {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.04));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: background 150ms ease, border-color 150ms ease;
+}
+.glass-button:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.07));
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.glass-bar {
+  background: rgba(0, 0, 0, 0.55);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.03);
+}
+
+/* Browsers without blur get a solid, readable fallback. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background: #111113; }
+  .glass-bar { background: rgba(0, 0, 0, 0.92); }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass { background: #111113; }
+  .glass-bar { background: #000; }
+}
+
+/* Coloured light sitting just behind a glass panel, so the blur has
+   something to bend. Wrap the panel in an element with this class. */
+.glass-glow {
+  position: relative;
+  isolation: isolate;
+}
+.glass-glow::before {
+  content: "";
+  position: absolute;
+  inset: 8% -6% -4% 10%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(closest-side at 78% 22%, rgba(220, 38, 38, 0.55), transparent),
+    radial-gradient(closest-side at 18% 82%, rgba(255, 255, 255, 0.14), transparent),
+    radial-gradient(closest-side at 40% 50%, rgba(220, 38, 38, 0.18), transparent);
+  filter: blur(40px);
+}

@@ -163,7 +163,7 @@ function ConnectGitHub() {
       <h2 className="mt-14 text-lg font-semibold tracking-tight">Your code isn&apos;t on GitHub yet?</h2>
       <ul className="mt-4 grid gap-3 sm:grid-cols-2">
         {BUILDER_GUIDES.map((guide) => (
-          <li key={guide.name} className="rounded-lg border border-zinc-800 p-4">
+          <li key={guide.name} className="rounded-lg p-4 glass">
             <p className="font-medium">{guide.name}</p>
             <p className="mt-1 text-sm text-zinc-400">{guide.text}</p>
             {guide.href && (
@@ -230,7 +230,7 @@ async function AppList({
           We couldn&apos;t load your repositories from GitHub. Please refresh in a minute.
         </p>
       ) : repos.length === 0 ? (
-        <div className="mt-6 rounded-lg border border-zinc-800 p-6">
+        <div className="mt-6 rounded-lg p-6 glass">
           <p className="text-zinc-300">No repositories shared with BreachFlag yet.</p>
           <a
             href={manageUrl}
@@ -276,7 +276,7 @@ function AppCard({
   const total = counts ? counts.high + counts.med + counts.low : 0;
 
   return (
-    <li className="flex flex-col rounded-xl border border-zinc-800 p-5">
+    <li className="flex flex-col rounded-xl p-5 glass">
       <div className="min-w-0">
         <p className="truncate text-lg font-semibold">{name}</p>
         <p className="truncate text-sm text-zinc-500">

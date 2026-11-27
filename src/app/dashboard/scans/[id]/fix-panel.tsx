@@ -22,7 +22,7 @@ export function FixPanel({ prompt, count }: { prompt: string; count: number }) {
   }
 
   return (
-    <div className="mt-6 rounded-xl border border-zinc-700 p-5">
+    <div className="glass mt-6 rounded-xl p-5">
       <p className="font-medium">Fix {count === 1 ? "this issue" : `all ${count} issues`} with your AI</p>
       <p className="mt-1 text-sm text-zinc-400">
         Copy one prompt and paste it into Claude, Cursor, Lovable, Bolt, Replit or whatever builds your app. It lists
@@ -50,7 +50,7 @@ export function FixPanel({ prompt, count }: { prompt: string; count: number }) {
           value={prompt}
           aria-label="Fix prompt"
           onFocus={(e) => e.currentTarget.select()}
-          className="mt-4 h-72 w-full resize-y rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-xs text-zinc-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+          className="mt-4 h-72 w-full resize-y glass-inset rounded-lg p-3 font-mono text-xs text-zinc-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
         />
       )}
     </div>

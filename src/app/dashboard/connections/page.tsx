@@ -70,7 +70,7 @@ async function Connections({ searchParams }: { searchParams: Params }) {
         </p>
       )}
 
-      <section className="mt-8 rounded-xl border border-zinc-800 p-5">
+      <section className="mt-8 rounded-xl p-5 glass">
         <h2 className="font-semibold">Supabase</h2>
         <p className="mt-1 text-sm text-zinc-400">Checks security advisors, sign-up and password settings, network and SSL rules, and backups.</p>
         <Status repo={repo} p="supabase" c={conn("supabase")} />
@@ -96,7 +96,7 @@ async function Connections({ searchParams }: { searchParams: Params }) {
         </form>
       </section>
 
-      <section className="mt-6 rounded-xl border border-zinc-800 p-5">
+      <section className="mt-6 rounded-xl p-5 glass">
         <h2 className="font-semibold">Stripe</h2>
         <p className="mt-1 text-sm text-zinc-400">Checks Stripe Tax, cancellation in the customer portal, webhook events and your support details.</p>
         <Status repo={repo} p="stripe" c={conn("stripe")} />

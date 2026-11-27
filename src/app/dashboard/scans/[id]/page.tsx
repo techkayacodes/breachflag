@@ -132,7 +132,7 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
       <section className="mt-8" aria-live="polite">
         <AutoRefresh />
         <h1 className="text-3xl font-semibold tracking-tight">{name}</h1>
-        <div className="mt-8 rounded-xl border border-zinc-800 p-5">
+        <div className="mt-8 rounded-xl p-5 glass">
           <p className="font-medium">{scan.status === "queued" ? "Waiting to start" : "Scanning"}</p>
           <div className="mt-4">
             <ScanSteps
@@ -267,7 +267,7 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
       {scan.summary?.changes && <Changes changes={scan.summary.changes} trigger={scan.summary.trigger} />}
 
       {scan.progress && scan.progress.length > 0 && (
-        <details className="mt-4 rounded-xl border border-zinc-800">
+        <details className="mt-4 rounded-xl glass">
           <summary className="cursor-pointer px-5 py-3 text-sm text-zinc-300 hover:bg-zinc-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-600">
             What this scan did ({scan.progress.length} steps)
           </summary>
@@ -316,7 +316,7 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
       })}
 
       {Object.keys(results).length > 0 && (
-        <div className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-zinc-800 p-5">
+        <div className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-xl p-5 glass">
           <div className="max-w-lg">
             <p className="font-medium">Get answers instead of &quot;No evidence found&quot;</p>
             <p className="mt-1 text-sm text-zinc-400">
@@ -326,7 +326,7 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
           </div>
           <Link
             href={`/dashboard/connections?repo=${encodeURIComponent(scan.target)}`}
-            className="rounded-lg border border-zinc-700 px-3 py-1.5 text-sm hover:bg-zinc-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+            className="rounded-lg px-3 py-1.5 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 glass-button"
           >
             Read-only connections
           </Link>
@@ -440,7 +440,7 @@ function Coverage({ counts }: { counts: ReturnType<typeof tallyPillar>; pillar: 
   if (counts.needs_site) rows.push(["Need your live site", counts.needs_site, "text-zinc-500"]);
   if (counts.pending) rows.push(["Not checked yet", counts.pending, "text-zinc-500"]);
   return (
-    <div className="mt-5 rounded-xl border border-zinc-800 p-5">
+    <div className="mt-5 rounded-xl p-5 glass">
       <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
         {rows.map(([label, n, cls]) => (
           <div key={label} className="flex items-baseline justify-between gap-3">
@@ -477,7 +477,7 @@ function Changes({ changes, trigger }: { changes: { new: Change[]; resolved: Cha
       </div>
     ) : null;
   return (
-    <div className="mt-6 rounded-xl border border-zinc-700 p-5">
+    <div className="glass mt-6 rounded-xl p-5">
       <p className="font-medium">Since the last scan</p>
       <p className="mt-0.5 text-sm text-zinc-500">Found by {TRIGGER[trigger ?? "manual"] ?? "this scan"}.</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-3">
