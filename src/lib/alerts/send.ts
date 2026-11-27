@@ -22,7 +22,7 @@ export async function sendAlert(channel: Channel, alert: Alert, fetchFn: typeof 
   try {
     if (channel.kind === "push") {
       if (!pushConfigured()) return "Push isn't set up on the server";
-      webpush.setVapidDetails(process.env.VAPID_SUBJECT ?? "mailto:hello@breachflag.com", process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!, process.env.VAPID_PRIVATE_KEY!);
+      webpush.setVapidDetails(process.env.VAPID_SUBJECT ?? "mailto:contact@breachflag.com", process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!, process.env.VAPID_PRIVATE_KEY!);
       await webpush.sendNotification(
         channel.target as unknown as webpush.PushSubscription,
         JSON.stringify({ title: alert.title, body: alert.lines.slice(0, 3).join("\n"), url: alert.url }),
