@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { CONTAINER } from "@/components/container";
+import { ReadOnlyNote } from "@/components/read-only-note";
 import { githubLogin } from "@/lib/github/identity";
 import { createClient } from "@/lib/supabase/server";
 import { signOut } from "../login/actions";
@@ -28,7 +29,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </Suspense>
         </div>
       </header>
-      <main className={`${CONTAINER} flex-1 py-10 sm:py-12`}>{children}</main>
+      <main className={`${CONTAINER} flex-1 py-10 sm:py-12`}>
+        {children}
+        <ReadOnlyNote className="mt-16 border-t border-zinc-900 pt-6" />
+      </main>
     </>
   );
 }

@@ -22,7 +22,7 @@ test("AI answers become findings only for the checks asked, without em dashes or
     const answers = [
       { id: "AIX-15", result: "issue", title: "Therapy use may break the provider's policy — check it", detail: "OpenAI's usage policy limits health advice.", fix: "Read the policy.", evidence: "src/app/api/chat/route.ts" },
       { id: "PRV-04", result: "clear" },
-      { id: "SEC-24", result: "unknown" },
+      { id: "DAT-21", result: "unknown" },
       { id: "XXX-99", result: "issue", title: "Injected" },
     ];
     return new Response(JSON.stringify({ content: [{ type: "text", text: `Here you go: ${JSON.stringify({ answers })}` }] }));

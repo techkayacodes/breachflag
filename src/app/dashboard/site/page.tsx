@@ -55,10 +55,14 @@ async function SiteSettings({ searchParams }: { searchParams: SiteSearchParams }
     <section className="mt-8">
       <h1 className="text-3xl font-semibold tracking-tight">Live site for {name}</h1>
       <p className="mt-2 text-zinc-400">
-        Checking the published site adds around 40 checks your code can&apos;t
+        Checking the published site adds checks your code can&apos;t
         show: which cookies and trackers really load, whether your cookie banner
         works, security settings, whether your database is open to the public,
         and an accessibility audit.
+      </p>
+      <p className="mt-3 text-sm text-zinc-400">
+        We visit your site like a normal visitor. We never log in, submit forms,
+        send attack traffic or change anything.
       </p>
 
       {message && (

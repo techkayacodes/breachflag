@@ -23,6 +23,7 @@ import { detectProfile, type AppProfile } from "@/coverage/profile";
 import { identifiersFrom, type Identifiers } from "@/lookups";
 import { buildPack } from "@/ai/review";
 import { buildCorpus, type EvidenceCorpus } from "@/evidence";
+import { toCatalogFindings, toCatalogIds } from "@/lib/catalog";
 
 export type { Finding, ScanOptions, Severity } from "./types";
 
@@ -104,14 +105,14 @@ export async function scanContext(ctx: RepoContext): Promise<ScanResult> {
   const profile = detectProfile(ctx);
   const vendors = detectVendors(ctx).vendors.map((v) => v.name);
   return {
-    ran: [...ran].sort(),
+    ran: toCatalogIds(ran).sort(),
     identifiers: identifiersFrom(ctx),
     checksRun: CHECK_IDS.length,
     mobile: appKind(ctx).mobile,
     profile,
     aiPack: buildPack(ctx, profile, vendors),
     corpus: buildCorpus(ctx),
-    findings,
+    findings: toCatalogFindings(findings),
     vendors,
     filesScanned: ctx.files.length,
     counts,

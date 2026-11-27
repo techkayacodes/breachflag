@@ -1,4 +1,4 @@
-import { BASELINE } from "@/lib/baseline-data";
+import { CATALOG } from "@/lib/catalog";
 import type { AppProfile } from "@/coverage/profile";
 import { notApplicableReason } from "@/coverage/applies";
 import type { Finding, RepoContext } from "@/scanner/types";
@@ -62,8 +62,8 @@ const R: Record<string, Rule> = {
   "MKT-12": { code: /sms_?(consent|opt_?in)|whatsapp_?(consent|opt_?in)|text_?message_?consent/i, title: "No evidence of consent for marketing texts", detail: "Marketing texts and WhatsApp messages need prior consent, and in the US prior written consent.", fix: "Collect a separate, unticked opt-in for texts, store when it was given, and include STOP in every message." },
   "MKT-16": { text: /complaint rate|spam rate|postmaster tools/i, title: "No evidence you watch your spam complaint rate", detail: "Gmail and Yahoo block senders whose spam complaint rate reaches 0.3%.", fix: "Set up Google Postmaster Tools for your sending domain and check your email provider's complaint rate monthly." },
   "MKT-22": { text: /telephone preference service|\btps\b|do not call (registry|register)/i, title: "No evidence calls are screened against the TPS", detail: "Marketing calls must be screened against the UK Telephone Preference Service and the US Do Not Call registry.", fix: "Screen numbers against TPS and the DNC registry before calling, and keep your own do-not-call list." },
-  "SEC-25": { text: /backups?|point[- ]in[- ]time recovery|\bpitr\b|restore (test|drill)/i, code: /pg_dump|supabase db dump|backup/i, path: /backup/i, title: "No evidence of tested backups", detail: "Without working backups, one bad migration or deleted table loses users' data for good, and losing it counts as a breach.", fix: "Turn on daily backups (Supabase Pro includes them, point-in-time recovery is an add-on), try a restore, and note it in docs/compliance.md." },
-  "SEC-27": { text: /(two-factor|2fa|mfa)[^.]{0,80}(github|admin|hosting|accounts)|access review|offboarding|least privilege/i, path: /CODEOWNERS$/, title: "No evidence admin access is controlled", detail: "Shared admin logins, or old contractors who still have access, are a common way in for attackers.", fix: "Give everyone their own login with two-factor sign-in on GitHub, hosting, database and Stripe, remove anyone who's left, and note when you last checked." },
+  "MON-01": { text: /backups?|point[- ]in[- ]time recovery|\bpitr\b|restore (test|drill)/i, code: /pg_dump|supabase db dump|backup/i, path: /backup/i, title: "No evidence of tested backups", detail: "Without working backups, one bad migration or deleted table loses users' data for good, and losing it counts as a breach.", fix: "Turn on daily backups (Supabase Pro includes them, point-in-time recovery is an add-on), try a restore, and note it in docs/compliance.md." },
+  "MON-03": { text: /(two-factor|2fa|mfa)[^.]{0,80}(github|admin|hosting|accounts)|access review|offboarding|least privilege/i, path: /CODEOWNERS$/, title: "No evidence admin access is controlled", detail: "Shared admin logins, or old contractors who still have access, are a common way in for attackers.", fix: "Give everyone their own login with two-factor sign-in on GitHub, hosting, database and Stripe, remove anyone who's left, and note when you last checked." },
   "SEC-29": { text: /vulnerability (disclosure|report)|report (a )?security (issue|vulnerability)|security\.txt|bug bounty/i, path: /SECURITY\.md$|security\.txt$/i, title: "No evidence of a way to report security problems", detail: "Software sold in the EU will need a process to report actively exploited vulnerabilities within 24 hours (Cyber Resilience Act), and anyone should be able to report a problem to you.", fix: "Add SECURITY.md and /.well-known/security.txt with a contact email, and write down how you'd handle a report." },
   "SEC-33": { text: /default password|security update period|support period/i, title: "No evidence of device security commitments", detail: "UK law bans default passwords on connected devices and requires a stated security update period.", fix: "Use unique passwords per device, publish how long you'll provide security updates, and give a way to report vulnerabilities." },
   "ACC-23": { text: /(phone|email|text relay|relay uk|bsl|sign language)[^.]{0,80}(support|contact)|alternative (format|ways to contact)/i, title: "No evidence your support works for disabled customers", detail: "If support is only through one channel (for example a chat widget), some disabled customers can't use it.", fix: "Offer at least two ways to contact you, such as email and chat, and say so on your contact and accessibility pages." },
@@ -101,7 +101,7 @@ export function runEvidence(corpus: EvidenceCorpus, profile: AppProfile, openIds
   const findings: Finding[] = [];
   const ran: string[] = [];
   for (const id of openIds) {
-    const item = BASELINE.find((b) => b.id === id);
+    const item = CATALOG.find((b) => b.id === id);
     if (!item || notApplicableReason(id, profile)) continue;
     ran.push(id);
     // A note that names the check ID counts as evidence.

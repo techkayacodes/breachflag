@@ -2,6 +2,7 @@ import { resolveCname as dnsResolveCname } from "node:dns/promises";
 import type { AppProfile } from "@/coverage/profile";
 import { hostIsPublic } from "@/lib/url-safety";
 import type { Finding, RepoContext } from "@/scanner/types";
+import { toCatalogFindings, toCatalogIds } from "@/lib/catalog";
 
 // Checks against public records and listings: dangling DNS records that allow
 // subdomain takeover, the ICO register of fee payers, and the app's App Store
@@ -238,5 +239,5 @@ export async function runLookups(ids: Identifiers, profile: AppProfile, deps: Lo
     }
   }
 
-  return { findings, ran: [...ran] };
+  return { findings: toCatalogFindings(findings), ran: toCatalogIds(ran) };
 }
