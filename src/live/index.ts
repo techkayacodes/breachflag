@@ -22,6 +22,8 @@ export type LiveResult = {
   ran: string[];
   /** What the live pages say the app does, merged with the code's profile. */
   profile?: AppProfile;
+  /** Visible text of the pages visited (capped), for lookups. */
+  text?: string;
 };
 
 export type LiveOptions = ProbeOptions & { executablePath?: string };
@@ -617,7 +619,7 @@ export async function runLiveCheck(siteUrl: string, opts: LiveOptions = {}): Pro
     const dns = await emailDnsProbe(site);
     findings.push(...dns.findings);
 
-    return { findings, checksRun: ran.size, pages, passed, ran: [...ran], profile };
+    return { findings, checksRun: ran.size, pages, passed, ran: [...ran], profile, text: allText.slice(0, 200_000) };
   } finally {
     await browser.close();
   }

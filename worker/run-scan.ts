@@ -12,6 +12,7 @@ import {
 import { CLEARABLE_BY_LIVE, LIVE_CHECK_IDS, runLiveCheck } from "@/live";
 import { encodeResults, mergeProfiles, resolveResults, tally } from "@/coverage";
 import { LIVE_EXTRA_IDS, LIVE_TEXT_IDS } from "@/live/ids";
+import { runLookups } from "@/lookups";
 import { verifySite } from "@/lib/site-verify";
 import { CHECK_IDS, scanRepository, type ScanResult } from "@/scanner";
 import type { Finding } from "@/scanner/types";
@@ -105,7 +106,17 @@ export async function runScan(
     ];
   }
   const profile = live.result?.profile ? mergeProfiles(result.profile, live.result.profile) : result.profile;
-  const ran = new Set([...result.ran, ...(live.result?.ran ?? [])]);
+  // Public records and app store listings.
+  const ids = result.identifiers;
+  if (live.url) ids.domains = [...new Set([new URL(live.url).hostname.replace(/^www\./, ""), ...ids.domains])];
+  if (live.result?.text) {
+    for (const m of live.result.text.matchAll(/\b(Z[AB]\d{6}|Z\d{7})\b/g)) if (!ids.icoRefs.includes(m[1])) ids.icoRefs.push(m[1]);
+  }
+  const lookups = await runLookups(ids, profile).catch(() => ({ findings: [], ran: [] as string[] }));
+  const codeIds = new Set(findings.map((f) => f.checkId));
+  findings.push(...lookups.findings.filter((f) => !codeIds.has(f.checkId)).map((f) => ({ ...f, source: "lookup" })));
+
+  const ran = new Set([...result.ran, ...(live.result?.ran ?? []), ...lookups.ran]);
   const results = resolveResults({
     profile,
     ran,
