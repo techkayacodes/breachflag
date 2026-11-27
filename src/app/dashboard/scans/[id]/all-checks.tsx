@@ -25,7 +25,7 @@ export function AllChecks({ results, profile }: { results: Record<string, Result
           <h3 className="text-sm font-semibold text-zinc-300">
             {pillar.name} <span className="font-normal text-zinc-500">({pillar.count} checks)</span>
           </h3>
-          <div className="mt-2 divide-y divide-zinc-800 rounded-xl border border-zinc-800">
+          <div className="mt-2 divide-y divide-zinc-800 rounded-xl glass">
             {AREAS.filter((a) => a.pillar === pillar.id).map((area) => {
               const items = CATALOG.filter((b) => b.id.startsWith(`${area.prefix}-`));
               if (!items.length) return null;

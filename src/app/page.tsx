@@ -131,8 +131,8 @@ function GitHubButton() {
 function SampleReport() {
   const selected = SAMPLE_ISSUES[0];
   return (
-    <figure className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-2xl shadow-black/50">
-      <figcaption className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-zinc-800 px-5 py-3.5">
+    <figure className="glass overflow-hidden rounded-2xl">
+      <figcaption className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-white/10 px-5 py-3.5">
         <span className="flex items-center gap-2 font-semibold">
           <LogoMark height={11} />
           my-saas-app
@@ -140,18 +140,18 @@ function SampleReport() {
         <span className="text-[13px] text-zinc-500">Scanned 2 minutes ago</span>
       </figcaption>
 
-      <div className="grid grid-cols-2 gap-px bg-zinc-800">
+      <div className="grid grid-cols-2 divide-x divide-white/10">
         {SAMPLE_PILLARS.map((p) => {
           const total = p.issues + p.clear;
           return (
-            <div key={p.name} className="bg-zinc-900 px-5 py-4">
+            <div key={p.name} className="px-5 py-4">
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-sm text-zinc-400">{p.name}</span>
                 <span className="whitespace-nowrap text-sm font-semibold text-red-500">{p.issues} issues</span>
               </div>
               <div className="mt-2.5 flex h-1.5 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
                 <span className="bg-red-600" style={{ width: `${Math.max(6, (p.issues / total) * 100)}%` }} />
-                <span className="flex-1 bg-zinc-700" />
+                <span className="flex-1 bg-white/15" />
               </div>
               <p className="mt-2 text-xs text-zinc-500">{p.clear} checks clear</p>
             </div>
@@ -159,13 +159,13 @@ function SampleReport() {
         })}
       </div>
 
-      <div className="grid border-t border-zinc-800 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <ul className="border-b border-zinc-800 md:border-r md:border-b-0">
+      <div className="grid border-t border-white/10 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+        <ul className="border-b border-white/10 md:border-r md:border-b-0">
           {SAMPLE_ISSUES.map((issue, i) => (
             <li
               key={issue.title}
-              className={`flag-raise flex items-start gap-2.5 border-b border-zinc-800/70 px-4 py-2 last:border-b-0 ${
-                i === 0 ? "bg-zinc-800/60" : ""
+              className={`flag-raise flex items-start gap-2.5 border-b border-white/[0.06] px-4 py-2 last:border-b-0 ${
+                i === 0 ? "bg-white/[0.06]" : ""
               } ${i > 2 ? "hidden md:flex" : ""}`}
               style={{ animationDelay: `${250 + i * 120}ms` }}
             >
@@ -190,13 +190,13 @@ function SampleReport() {
               name. That&rsquo;s a data breach you&rsquo;d have to report.
             </p>
           </div>
-          <pre className="overflow-hidden rounded-md border border-zinc-800 bg-black px-3 py-2.5 font-mono text-[11px] leading-relaxed text-zinc-400">
+          <pre className="glass-inset overflow-hidden rounded-lg px-3 py-2.5 font-mono text-[11px] leading-relaxed text-zinc-400">
             <span className="block text-zinc-600">supabase/migrations/0001.sql</span>
             <span className="block">create table profiles (</span>
             <span className="block">  email text, name text</span>
             <span className="-mx-3 block bg-red-950/60 px-3 text-red-300">);  -- no row level security</span>
           </pre>
-          <div className="rounded-md border border-zinc-800 bg-zinc-950 p-3">
+          <div className="glass-inset rounded-lg p-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-zinc-300">Fix prompt for your AI</span>
               <span className="rounded bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-900">Copy</span>
@@ -208,7 +208,7 @@ function SampleReport() {
           </div>
         </div>
       </div>
-      <p className="border-t border-zinc-800 px-5 py-2 text-right text-[11px] text-zinc-600">Example report</p>
+      <p className="border-t border-white/10 px-5 py-2 text-right text-[11px] text-zinc-600">Example report</p>
     </figure>
   );
 }
@@ -227,8 +227,8 @@ const ALERTS = [
 
 function AgentChat() {
   return (
-    <figure className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 font-mono text-[13px] leading-relaxed shadow-2xl shadow-black/50">
-      <figcaption className="border-b border-zinc-800 px-5 py-3 font-sans text-[13px] text-zinc-500">Your coding agent</figcaption>
+    <figure className="glass overflow-hidden rounded-2xl font-mono text-[13px] leading-relaxed">
+      <figcaption className="border-b border-white/10 px-5 py-3 font-sans text-[13px] text-zinc-500">Your coding agent</figcaption>
       <div className="space-y-4 p-5">
         <p className="text-zinc-100">
           <span className="text-zinc-500">&gt; </span>Anything from BreachFlag I should fix before launch?
@@ -280,21 +280,23 @@ export default function Home() {
   return (
     <main className="flex-1 font-sans">
       <section>
-        <div className={`${CONTAINER} pb-20 pt-6 sm:pb-28`}>
-          <nav className="flex items-center justify-between" aria-label="Main">
+        <div className="glass-bar sticky top-0 z-40">
+          <nav className={`${CONTAINER} flex items-center justify-between py-3.5`} aria-label="Main">
             <Link href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
               <LogoMark height={16} />
               BreachFlag
             </Link>
             <Link
               href="/login"
-              className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 dark:border-zinc-700 dark:hover:bg-zinc-900"
+              className="rounded-lg px-3 py-1.5 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 glass-button"
             >
               Sign in
             </Link>
           </nav>
+        </div>
+        <div className={`${CONTAINER} pb-20 sm:pb-28`}>
 
-          <div className="mt-16 grid grid-cols-1 items-center gap-14 lg:mt-24 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-12">
+          <div className="mt-12 grid grid-cols-1 items-center gap-14 lg:mt-20 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-12">
             <div>
               <h1 className="text-[2.6rem] leading-[1.04] font-semibold min-[380px]:text-5xl tracking-tight sm:text-6xl lg:text-[2.6rem] lg:whitespace-nowrap xl:text-[3.05rem]">
                 Your software works.
@@ -326,7 +328,9 @@ export default function Home() {
                 Read-only. BreachFlag never changes your code or settings.
               </p>
             </div>
-            <SampleReport />
+            <div className="glass-glow">
+              <SampleReport />
+            </div>
           </div>
         </div>
       </section>
@@ -341,7 +345,7 @@ export default function Home() {
           </p>
           <div className="mt-14 grid gap-12 lg:grid-cols-2">
             {PILLARS.map((pillar) => (
-              <div key={pillar.id} className="border-t border-zinc-900 pt-6 dark:border-zinc-100">
+              <div key={pillar.id} className="glass rounded-2xl p-6 sm:p-8">
                 <h3 className="flex items-baseline justify-between gap-4">
                   <span className="text-2xl font-semibold">{pillar.name}</span>
                   <span className="text-zinc-500">{pillar.count} checks</span>
@@ -391,9 +395,9 @@ export default function Home() {
               to fix once you know it&rsquo;s there.
             </p>
           </div>
-          <dl className="mt-14 grid gap-px overflow-hidden rounded-xl border border-zinc-800 bg-zinc-800 sm:grid-cols-2 lg:grid-cols-3">
+          <dl className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {RISKS.map((risk) => (
-              <div key={risk.name} className="flex flex-col bg-black p-6 sm:p-7">
+              <div key={risk.name} className="glass flex flex-col rounded-2xl p-6 sm:p-7">
                 <dt className="mt-4 text-lg font-semibold">{risk.name}</dt>
                 <dd className="order-first text-4xl font-semibold tracking-tight text-red-500 tabular-nums">{risk.stat}</dd>
                 <dd className="mt-2 leading-relaxed text-zinc-400">{risk.text}</dd>
@@ -431,7 +435,9 @@ export default function Home() {
             </ol>
             <p className="mt-8 text-sm text-zinc-500">Included with the monthly plan. BreachFlag itself still never touches your code.</p>
           </div>
-          <AgentChat />
+          <div className="glass-glow">
+            <AgentChat />
+          </div>
         </div>
       </section>
 
@@ -445,9 +451,9 @@ export default function Home() {
                 Nothing changed? You won&rsquo;t hear from us.
               </p>
             </div>
-            <ul className="grid gap-px overflow-hidden rounded-xl border border-zinc-800 bg-zinc-800 sm:grid-cols-3">
+            <ul className="grid gap-4 sm:grid-cols-3">
               {ALERTS.map((a, i) => (
-                <li key={a.title} className="bg-black p-6">
+                <li key={a.title} className="glass rounded-2xl p-6">
                   <AlertIcon i={i} />
                   <h3 className="mt-4 font-semibold">{a.title}</h3>
                   <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">{a.text}</p>
@@ -520,7 +526,7 @@ export default function Home() {
           <div>
             <h2 className={H2}>Pay once, or stay covered</h2>
             <dl className="mt-6 grid max-w-xl gap-6 sm:grid-cols-2">
-              <div className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
+              <div className="glass rounded-2xl p-5">
                 <dt className="font-semibold">One-off scan</dt>
                 <dd className="mt-1 text-3xl font-semibold tracking-tight text-red-500">£4.99</dd>
                 <dd className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
@@ -528,7 +534,7 @@ export default function Home() {
                   builder, and re-scans for 7 days while you fix the rest.
                 </dd>
               </div>
-              <div className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-600">
+              <div className="glass rounded-2xl p-5">
                 <dt className="font-semibold">Monthly</dt>
                 <dd className="mt-1 text-3xl font-semibold tracking-tight text-red-500">
                   £9.99<span className="text-base font-normal text-zinc-500"> a month</span>

@@ -122,7 +122,7 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
         <div className="mt-5 grid gap-4">
           <PushToggle />
 
-          <div className="rounded-lg border border-zinc-800 p-4">
+          <div className="rounded-lg p-4 glass">
             <p className="font-medium">Slack or Discord</p>
             <p className="mt-1 text-sm text-zinc-400">Get alerts in the app you already have on your phone.</p>
             <form action={addWebhook} className="mt-3 flex flex-wrap items-end gap-2">
@@ -136,13 +136,13 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
                   type="url"
                   required
                   placeholder="https://hooks.slack.com/services/..."
-                  className="mt-1 w-full rounded-lg border border-zinc-700 bg-black px-3 py-1.5 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+                  className="mt-1 w-full glass-inset rounded-lg px-3 py-1.5 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
                 />
               </div>
-              <button name="kind" value="slack" className="rounded-lg border border-zinc-700 px-3 py-1.5 text-sm hover:bg-zinc-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600">
+              <button name="kind" value="slack" className="rounded-lg px-3 py-1.5 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 glass-button">
                 Add Slack
               </button>
-              <button name="kind" value="discord" className="rounded-lg border border-zinc-700 px-3 py-1.5 text-sm hover:bg-zinc-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600">
+              <button name="kind" value="discord" className="rounded-lg px-3 py-1.5 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 glass-button">
                 Add Discord
               </button>
             </form>
@@ -156,7 +156,7 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
           </div>
 
           {channels && channels.length > 0 && (
-            <ul className="divide-y divide-zinc-800 rounded-lg border border-zinc-800 text-sm">
+            <ul className="divide-y divide-zinc-800 rounded-lg text-sm glass">
               {channels.map((c) => (
                 <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                   <span>
@@ -178,7 +178,7 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
             </ul>
           )}
 
-          <form action={setWeeklyEmail} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-800 p-4">
+          <form action={setWeeklyEmail} className="flex flex-wrap items-center justify-between gap-3 rounded-lg p-4 glass">
             <div>
               <p className="font-medium">Weekly email summary</p>
               <p className="mt-1 text-sm text-zinc-400">
@@ -186,7 +186,7 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
               </p>
             </div>
             <input type="hidden" name="weekly" value={alertSettings?.weekly_email ? "off" : "on"} />
-            <button className="rounded-lg border border-zinc-700 px-3 py-1.5 text-sm hover:bg-zinc-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600">
+            <button className="rounded-lg px-3 py-1.5 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 glass-button">
               {alertSettings?.weekly_email ? "Turn off" : "Turn on"}
             </button>
           </form>
@@ -203,7 +203,7 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
           <AgentConnect />
         </div>
         {agentKeys && agentKeys.length > 0 && (
-          <ul className="mt-4 divide-y divide-zinc-800 rounded-lg border border-zinc-800 text-sm">
+          <ul className="mt-4 divide-y divide-zinc-800 rounded-lg text-sm glass">
             {agentKeys.map((k) => (
               <li key={k.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <span>
@@ -246,7 +246,7 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
           <form action={openBillingPortal} className="mt-4">
             <button
               type="submit"
-              className="rounded-lg border border-zinc-700 px-3 py-1.5 text-sm text-zinc-200 hover:bg-zinc-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+              className="rounded-lg px-3 py-1.5 text-sm text-zinc-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 glass-button"
             >
               Manage billing, invoices or cancel
             </button>
@@ -274,7 +274,7 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
               id="confirm"
               name="confirm"
               autoComplete="off"
-              className="mt-1 w-48 rounded-lg border border-zinc-700 bg-transparent px-3 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+              className="mt-1 w-48 glass-inset rounded-lg px-3 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
             />
           </div>
           <button
