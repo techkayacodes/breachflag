@@ -20,7 +20,7 @@ import { CATALOG, toCatalogIds } from "@/lib/catalog";
 import { verifySite } from "@/lib/site-verify";
 import { CHECK_IDS, scanRepository, type ScanResult } from "@/scanner";
 import type { Finding } from "@/scanner/types";
-import { emailNewIssues } from "./alerts";
+import { notifyChanges } from "./notify";
 import { changesSince } from "./watch";
 import { CHECK_LABELS, Progress } from "./progress";
 import { scanGitHistory } from "@/history";
@@ -237,7 +237,7 @@ export async function runScan(
   if (updateError)
     throw new Error(`Saving scan failed: ${updateError.message}`);
   if ((trigger === "push" || trigger === "daily") && changes.new.length + changes.worse.length > 0) {
-    await emailNewIssues(db, scan, [...changes.new, ...changes.worse].map((c) => c.title));
+    await notifyChanges(db, scan, changes).catch(() => 0);
   }
 }
 
