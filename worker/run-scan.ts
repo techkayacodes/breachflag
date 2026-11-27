@@ -21,6 +21,7 @@ import { CHECK_IDS, scanRepository, type ScanResult } from "@/scanner";
 import type { Finding } from "@/scanner/types";
 import { emailNewIssues, newIssuesSince } from "./alerts";
 import { CHECK_LABELS, Progress } from "./progress";
+import { scanGitHistory } from "@/history";
 
 const exec = promisify(execFile);
 export const MAX_DOWNLOAD_BYTES = 150 * 1024 * 1024;
@@ -107,6 +108,12 @@ export async function runScan(
   progress.add("Checking your packages against the public vulnerability database");
   let findings: (Finding & { source: string })[] = result.findings.map((f) => ({ ...f, source: "code" }));
 
+  // Keys removed from the code but still in Git history.
+  progress.start("Reading your Git history for keys that were deleted but not revoked");
+  const history = await scanGitHistory(token, scan.target, [result.corpus.code, result.corpus.docs, result.corpus.site].join("\n"));
+  progress.done(history.commits ? `${history.commits} commit${history.commits === 1 ? "" : "s"} read` : "Couldn't read the history this time", history.findings.length);
+  findings.push(...history.findings.map((f) => ({ ...f, source: "code" })));
+
   // Live site: only if the user verified they control it, and it still checks out.
   const live = await liveCheck(db, scan, (label) => progress.start(label));
   if (live.result) progress.add("Live site checked", `${live.result.pages.length} page${live.result.pages.length === 1 ? "" : "s"} visited`, live.result.findings.length);
@@ -142,7 +149,7 @@ export async function runScan(
   const seen = new Set(findings.map((f) => f.checkId));
   findings.push(...ai.findings.filter((f) => !seen.has(f.checkId)).map((f) => ({ ...f, source: "ai" })));
 
-  const ranSoFar = new Set([...result.ran, ...(live.result?.ran ?? []), ...lookups.ran, ...ai.ran]);
+  const ranSoFar = new Set([...result.ran, ...history.ran, ...(live.result?.ran ?? []), ...lookups.ran, ...ai.ran]);
   // Evidence checks for everything still open. Live-only checks stay "needs your live site".
   const liveOnlyIds = new Set(toCatalogIds([...LIVE_CHECK_IDS, ...LIVE_EXTRA_IDS, ...LIVE_TEXT_IDS, ...(ids.domains.length ? [] : ["SEC-31"])]).filter((id) => !result.ran.includes(id)));
   const found = new Set(findings.map((f) => f.checkId));
