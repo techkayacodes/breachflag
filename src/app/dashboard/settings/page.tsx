@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { githubLogin } from "@/lib/github/identity";
 import { createClient } from "@/lib/supabase/server";
 import { deleteAccount, openBillingPortal } from "../actions";
-import { addWebhook, connectTelegram, removeChannel, revokeAgentKey, setWeeklyEmail, testChannel } from "./alert-actions";
+import { addWebhook, removeChannel, revokeAgentKey, setWeeklyEmail, testChannel } from "./alert-actions";
 import { AgentConnect } from "./agent-connect";
 import { PushToggle } from "./push-toggle";
 
@@ -23,7 +23,6 @@ const ALERT_MESSAGES: Record<string, string> = {
   "added-discord": "Discord connected. Use Send test to check it.",
   "bad-slack": "That isn't a Slack webhook address. It should start https://hooks.slack.com/services/",
   "bad-discord": "That isn't a Discord webhook address. It should start https://discord.com/api/webhooks/",
-  "no-telegram": "Telegram alerts aren't switched on for BreachFlag yet.",
   removed: "Removed.",
   "key-revoked": "Key revoked. Agents using it can no longer reach BreachFlag.",
   "test-sent": "Test alert sent.",
@@ -124,7 +123,7 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
           <PushToggle />
 
           <div className="rounded-lg border border-zinc-800 p-4">
-            <p className="font-medium">Slack, Discord or Telegram</p>
+            <p className="font-medium">Slack or Discord</p>
             <p className="mt-1 text-sm text-zinc-400">Get alerts in the app you already have on your phone.</p>
             <form action={addWebhook} className="mt-3 flex flex-wrap items-end gap-2">
               <div className="min-w-0 flex-1">
@@ -154,12 +153,6 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
                 Discord: Server settings, Integrations, Webhooks, New webhook, Copy webhook URL.
               </p>
             </details>
-            <form action={connectTelegram} className="mt-4">
-              <button className="rounded-lg border border-zinc-700 px-3 py-1.5 text-sm hover:bg-zinc-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600">
-                Connect Telegram
-              </button>
-              <span className="ml-3 text-xs text-zinc-500">Opens Telegram. Press Start in the chat to finish.</span>
-            </form>
           </div>
 
           {channels && channels.length > 0 && (

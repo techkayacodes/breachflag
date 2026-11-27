@@ -3,7 +3,7 @@ import webpush from "web-push";
 // Sends one alert to one channel. Used by the scan server and the "send a
 // test alert" button. Never throws: returns an error message instead.
 
-export type Channel = { id: string; kind: "push" | "slack" | "discord" | "telegram"; target: Record<string, unknown> };
+export type Channel = { id: string; kind: "push" | "slack" | "discord"; target: Record<string, unknown> };
 export type Alert = { title: string; lines: string[]; url: string };
 
 const SLACK_HOOK = /^https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9/_-]+$/;
@@ -39,17 +39,6 @@ export async function sendAlert(channel: Channel, alert: Alert, fetchFn: typeof 
           : { content: text.slice(0, 1900), allowed_mentions: { parse: [] } };
       const res = await fetchFn(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(10_000) });
       return res.ok ? null : `${channel.kind} replied ${res.status}`;
-    }
-    if (channel.kind === "telegram") {
-      const token = process.env.TELEGRAM_BOT_TOKEN;
-      if (!token) return "Telegram isn't set up on the server";
-      const res = await fetchFn(`https://api.telegram.org/bot${token}/sendMessage`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chat_id: channel.target.chatId, text, disable_web_page_preview: true }),
-        signal: AbortSignal.timeout(10_000),
-      });
-      return res.ok ? null : `Telegram replied ${res.status}`;
     }
     return "Unknown channel";
   } catch (e) {

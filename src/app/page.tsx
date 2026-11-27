@@ -213,6 +213,67 @@ function SampleReport() {
   );
 }
 
+const MCP_STEPS = [
+  { title: "Make a key", text: "Create a connection key in your BreachFlag settings. It only lets your agent read your results." },
+  { title: "Add BreachFlag to your agent", text: "Paste one line into Claude Code, Cursor or any coding agent that supports MCP." },
+  { title: "Ask in plain words", text: "Ask what BreachFlag found. Your agent fixes an issue only when you tell it to." },
+];
+
+const ALERTS = [
+  { title: "Phone and browser", text: "Push notifications, on by default for monthly plans." },
+  { title: "Slack or Discord", text: "Straight into the channel your team already watches." },
+  { title: "Weekly email", text: "A short summary, if you want one. Off unless you turn it on." },
+];
+
+function AgentChat() {
+  return (
+    <figure className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 font-mono text-[13px] leading-relaxed shadow-2xl shadow-black/50">
+      <figcaption className="border-b border-zinc-800 px-5 py-3 font-sans text-[13px] text-zinc-500">Your coding agent</figcaption>
+      <div className="space-y-4 p-5">
+        <p className="text-zinc-100">
+          <span className="text-zinc-500">&gt; </span>Anything from BreachFlag I should fix before launch?
+        </p>
+        <p className="flex items-center gap-2 text-zinc-500">
+          <LogoMark height={9} />
+          breachflag.get_issues(&quot;my-saas-app&quot;)
+        </p>
+        <div className="text-zinc-300">
+          <p>3 high issues:</p>
+          <ul className="mt-1 space-y-0.5 text-zinc-400">
+            <li><span className="text-red-500">1.</span> Profiles table readable by anyone</li>
+            <li><span className="text-red-500">2.</span> AI chat endpoint has no limit</li>
+            <li><span className="text-red-500">3.</span> Users can&rsquo;t delete their account</li>
+          </ul>
+          <p className="mt-2">Want me to fix the profiles table first?</p>
+        </div>
+        <p className="text-zinc-100">
+          <span className="text-zinc-500">&gt; </span>Yes, then ask BreachFlag to check again.
+        </p>
+        <p className="flex items-center gap-2 text-zinc-500">
+          <LogoMark height={9} />
+          breachflag.rescan(&quot;my-saas-app&quot;)
+        </p>
+        <p className="text-zinc-300">
+          Fixed. BreachFlag rescanned: <span className="text-zinc-100">the profiles table is now private.</span>
+        </p>
+      </div>
+    </figure>
+  );
+}
+
+function AlertIcon({ i }: { i: number }) {
+  const paths = [
+    <path key="0" d="M7 3h10a1 1 0 011 1v16a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1zm4 15h2" />,
+    <path key="1" d="M5 5h14v10H9l-4 4V5z" />,
+    <path key="2" d="M4 6h16v12H4zM4 7l8 6 8-6" />,
+  ];
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" className="text-red-500">
+      {paths[i]}
+    </svg>
+  );
+}
+
 const H2 = "text-3xl leading-tight font-semibold tracking-tight sm:text-4xl";
 
 export default function Home() {
@@ -343,6 +404,61 @@ export default function Home() {
       </section>
 
       <section className="border-t border-zinc-200 dark:border-zinc-800">
+        <div className={`${CONTAINER} grid items-center gap-12 py-20 sm:py-28 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-16`}>
+          <div>
+            <h2 className={H2}>Your coding agent sees what we found</h2>
+            <p className="mt-5 max-w-xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
+              MCP is a standard way for AI coding agents to use other tools.
+              Connect BreachFlag once, and Claude, Cursor and other agents can
+              read your scan results, explain each issue and fix it in your
+              code, right where you&rsquo;re already working.
+            </p>
+            <ol className="mt-9 space-y-6">
+              {MCP_STEPS.map((step, i) => (
+                <li key={step.title} className="flex gap-4">
+                  <span
+                    aria-hidden="true"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-red-600/70 text-sm font-semibold text-red-500"
+                  >
+                    {i + 1}
+                  </span>
+                  <div>
+                    <h3 className="font-semibold">{step.title}</h3>
+                    <p className="mt-1 leading-relaxed text-zinc-400">{step.text}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-8 text-sm text-zinc-500">Included with the monthly plan. BreachFlag itself still never touches your code.</p>
+          </div>
+          <AgentChat />
+        </div>
+      </section>
+
+      <section className="border-t border-zinc-200 dark:border-zinc-800">
+        <div className={`${CONTAINER} py-16 sm:py-20`}>
+          <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16">
+            <div>
+              <h2 className="text-2xl leading-tight font-semibold tracking-tight sm:text-3xl">Alerts, not inbox clutter</h2>
+              <p className="mt-3 leading-relaxed text-zinc-400">
+                We only tell you when something new appears or gets worse.
+                Nothing changed? You won&rsquo;t hear from us.
+              </p>
+            </div>
+            <ul className="grid gap-px overflow-hidden rounded-xl border border-zinc-800 bg-zinc-800 sm:grid-cols-3">
+              {ALERTS.map((a, i) => (
+                <li key={a.title} className="bg-black p-6">
+                  <AlertIcon i={i} />
+                  <h3 className="mt-4 font-semibold">{a.title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">{a.text}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section className="border-t border-zinc-200 dark:border-zinc-800">
         <div className={`${CONTAINER} grid gap-10 py-20 sm:py-28 lg:grid-cols-[1fr_1.2fr] lg:gap-20`}>
           <div>
             <h2 className={H2}>We only ever read</h2>
@@ -355,7 +471,7 @@ export default function Home() {
           <ul className="space-y-4 text-lg">
             {READ_ONLY.map((line) => (
               <li key={line} className="flex gap-3 leading-snug">
-                <svg aria-hidden="true" viewBox="0 0 16 16" width="18" height="18" className="mt-1 shrink-0 text-zinc-400" fill="none" stroke="currentColor" strokeWidth="1.8">
+                <svg aria-hidden="true" viewBox="0 0 16 16" width="18" height="18" className="mt-1 shrink-0 text-red-500" fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M3 8.5l3 3 7-7" />
                 </svg>
                 {line}
@@ -373,7 +489,7 @@ export default function Home() {
               <li key={step.title}>
                 <span
                   aria-hidden="true"
-                  className="flex h-10 w-10 items-center justify-center rounded-full border border-zinc-300 text-lg font-semibold dark:border-zinc-700"
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-red-600/70 text-lg font-semibold text-red-500"
                 >
                   {i + 1}
                 </span>
@@ -406,7 +522,7 @@ export default function Home() {
             <dl className="mt-6 grid max-w-xl gap-6 sm:grid-cols-2">
               <div className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
                 <dt className="font-semibold">One-off scan</dt>
-                <dd className="mt-1 text-3xl font-semibold tracking-tight">£4.99</dd>
+                <dd className="mt-1 text-3xl font-semibold tracking-tight text-red-500">£4.99</dd>
                 <dd className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
                   A full scan of one app, a ready-made fix prompt for your AI
                   builder, and re-scans for 7 days while you fix the rest.
@@ -414,12 +530,12 @@ export default function Home() {
               </div>
               <div className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-600">
                 <dt className="font-semibold">Monthly</dt>
-                <dd className="mt-1 text-3xl font-semibold tracking-tight">
+                <dd className="mt-1 text-3xl font-semibold tracking-tight text-red-500">
                   £9.99<span className="text-base font-normal text-zinc-500"> a month</span>
                 </dd>
                 <dd className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
                   Checked every day and on every code change. Alerts on your
-                  phone, Slack, Discord or Telegram only when something new
+                  phone, Slack or Discord only when something new
                   appears, and your coding agent (Claude, Cursor) sees the
                   issues too. Per app, cancel any time.
                 </dd>

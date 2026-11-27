@@ -1,6 +1,5 @@
 "use server";
 
-import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { sendAlert, validWebhook, type Channel } from "@/lib/alerts/send";
@@ -47,17 +46,6 @@ export async function addWebhook(formData: FormData) {
   const { error } = await admin.from("notification_channels").insert({ user_id: user.id, kind, target: { url }, label: kind === "slack" ? "Slack" : "Discord" });
   if (error) back("error");
   back(`added-${kind}`);
-}
-
-export async function connectTelegram() {
-  const user = await currentUser();
-  const bot = process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME;
-  if (!bot || !process.env.TELEGRAM_BOT_TOKEN) back("no-telegram");
-  const code = randomBytes(12).toString("hex");
-  const admin = createAdminClient();
-  await admin.from("telegram_links").delete().eq("user_id", user.id);
-  await admin.from("telegram_links").insert({ code, user_id: user.id });
-  redirect(`https://t.me/${bot}?start=${code}`);
 }
 
 export async function removeChannel(formData: FormData) {
