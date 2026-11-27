@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { githubLogin } from "@/lib/github/identity";
 import { createClient } from "@/lib/supabase/server";
-import { deleteAccount } from "../actions";
+import { deleteAccount, openBillingPortal } from "../actions";
 
 export const metadata: Metadata = { title: "Settings | BreachFlag" };
 
@@ -12,6 +12,7 @@ type SettingsSearchParams = Promise<{ error?: string }>;
 const ERRORS: Record<string, string> = {
   confirm: "Type delete in the box to confirm.",
   delete: "We couldn't delete your account just now. Please try again, or email us and we'll do it for you.",
+  billing: "We couldn't open billing just now. Please try again in a minute.",
 };
 
 export default function SettingsPage({ searchParams }: { searchParams: SettingsSearchParams }) {
@@ -29,6 +30,13 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
   const { error } = await searchParams;
+
+  const { data: plans } = await supabase
+    .from("entitlements")
+    .select("repo, plan, status, paid_until")
+    .gt("paid_until", new Date().toISOString())
+    .order("paid_until", { ascending: false });
+  const { data: customer } = await supabase.from("billing_customers").select("user_id").maybeSingle();
 
   const { data: installations } = await supabase
     .from("github_installations")
@@ -79,9 +87,41 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
       </section>
 
       <section className="mt-10 border-t border-zinc-800 pt-6">
+        <h2 className="text-lg font-semibold">Plans and billing</h2>
+        {plans && plans.length > 0 ? (
+          <ul className="mt-3 space-y-2 text-sm">
+            {plans.map((p) => (
+              <li key={`${p.repo}-${p.plan}-${p.paid_until}`} className="flex flex-wrap justify-between gap-2">
+                <span>{String(p.repo).split("/")[1]}</span>
+                <span className="text-zinc-400">
+                  {p.plan === "monthly"
+                    ? p.status === "active" || p.status === "trialing"
+                      ? "Monthly plan"
+                      : `Monthly plan (${p.status})`
+                    : `One-off pass until ${new Date(p.paid_until as string).toLocaleDateString("en-GB", { dateStyle: "medium" })}`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-3 text-sm text-zinc-400">No active plans.</p>
+        )}
+        {customer && (
+          <form action={openBillingPortal} className="mt-4">
+            <button
+              type="submit"
+              className="rounded-lg border border-zinc-700 px-3 py-1.5 text-sm text-zinc-200 hover:bg-zinc-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+            >
+              Manage billing, invoices or cancel
+            </button>
+          </form>
+        )}
+      </section>
+
+      <section className="mt-10 border-t border-zinc-800 pt-6">
         <h2 className="text-lg font-semibold">Delete account</h2>
         <p className="mt-2 text-sm text-zinc-400">
-          This removes BreachFlag from your GitHub account and permanently
+          This cancels any subscriptions, removes BreachFlag from your GitHub account and permanently
           deletes your account, connections, scans and reports. It can&apos;t be undone.
         </p>
         {error && (

@@ -8,7 +8,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  */
 export async function queueScan(
   admin: SupabaseClient,
-  { userId, installationId, repo }: { userId: string; installationId: number; repo: string },
+  {
+    userId,
+    installationId,
+    repo,
+    trigger = "manual",
+  }: { userId: string; installationId: number; repo: string; trigger?: "manual" | "push" },
 ): Promise<string | null> {
   const { data: active } = await admin
     .from("scans")
@@ -29,6 +34,7 @@ export async function queueScan(
       level: "full",
       status: "queued",
       installation_id: installationId,
+      summary: { trigger },
     })
     .select("id")
     .single();
