@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { areaOf, areaOrder } from "@/lib/areas";
 import { AllChecks } from "./all-checks";
+import { ScanSteps, type Step } from "./scan-steps";
 import { decodeResults, tallyPillar, type AppProfile } from "@/coverage";
 import { PILLARS, pillarOf, toCatalogId, type Pillar } from "@/lib/catalog";
 import { FixPanel } from "./fix-panel";
@@ -20,6 +21,7 @@ type Scan = {
   id: string;
   target: string;
   status: "queued" | "running" | "done" | "failed";
+  progress?: Step[] | null;
   installation_id: number | null;
   commit_sha: string | null;
   created_at: string;
@@ -115,7 +117,7 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
   // Row level security means people can only load their own scans.
   const { data: scan } = await supabase
     .from("scans")
-    .select("id, target, status, installation_id, commit_sha, created_at, finished_at, summary")
+    .select("*") // includes progress once migration 0010 has run
     .eq("id", id)
     .maybeSingle<Scan>();
   if (!scan) notFound();
@@ -127,18 +129,22 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
       <section className="mt-8" aria-live="polite">
         <AutoRefresh />
         <h1 className="text-3xl font-semibold tracking-tight">{name}</h1>
-        <div className="mt-8 flex items-center gap-3">
-          <span className="relative flex h-3 w-3" aria-hidden="true">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-600 opacity-60 motion-reduce:animate-none" />
-            <span className="relative inline-flex h-3 w-3 rounded-full bg-red-600" />
-          </span>
-          <p className="text-zinc-200">
-            {scan.status === "queued" ? "Waiting to start…" : "Reading your code…"}
-          </p>
+        <div className="mt-8 rounded-xl border border-zinc-800 p-5">
+          <p className="font-medium">{scan.status === "queued" ? "Waiting to start" : "Scanning"}</p>
+          <div className="mt-4">
+            <ScanSteps
+              live
+              steps={
+                scan.progress?.length
+                  ? scan.progress
+                  : [{ label: scan.status === "queued" ? "Waiting for a free scanner" : "Starting", status: "running" }]
+              }
+            />
+          </div>
         </div>
-        <p className="mt-3 text-zinc-500">
-          This usually takes under a minute. You can leave this page; the
-          report will be on your dashboard when it&apos;s ready.
+        <p className="mt-4 text-sm text-zinc-500">
+          A full scan usually takes one to four minutes. You can leave this page;
+          the report will be on your dashboard when it&apos;s ready.
         </p>
       </section>
     );
@@ -254,6 +260,17 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
       )}
 
       <ScopeNote scan={scan} />
+
+      {scan.progress && scan.progress.length > 0 && (
+        <details className="mt-4 rounded-xl border border-zinc-800">
+          <summary className="cursor-pointer px-5 py-3 text-sm text-zinc-300 hover:bg-zinc-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-600">
+            What this scan did ({scan.progress.length} steps)
+          </summary>
+          <div className="px-5 pb-5 pt-1">
+            <ScanSteps steps={scan.progress} />
+          </div>
+        </details>
+      )}
 
       {PILLARS.map((pillar) => {
         const pillarGroups = sortedGroups.filter(([, list]) => pillarOf(list[0].check_id) === pillar.id);

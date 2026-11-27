@@ -75,12 +75,19 @@ const ORDER = { high: 0, med: 1, low: 2 } as const;
 export async function scanContext(ctx: RepoContext): Promise<ScanResult> {
   const results = await Promise.all(
     CHECKS.map(async (c) => {
+      let out: Finding[] = [];
       try {
-        return await c.run(ctx);
+        out = await c.run(ctx);
       } catch {
         // One broken check must never sink the whole scan.
-        return [];
+        out = [];
       }
+      try {
+        ctx.options.onCheck?.(c.name, out.length);
+      } catch {
+        // progress reporting must never break a scan
+      }
+      return out;
     }),
   );
   const findings = results.flat().sort(
@@ -121,5 +128,11 @@ export async function scanContext(ctx: RepoContext): Promise<ScanResult> {
 
 /** Scans a checked-out repository on disk. */
 export async function scanRepository(dir: string, options: ScanOptions = {}): Promise<ScanResult> {
-  return scanContext(await loadRepository(dir, options));
+  const ctx = await loadRepository(dir, options);
+  try {
+    options.onLoaded?.(ctx.files.length);
+  } catch {
+    // ignore
+  }
+  return scanContext(ctx);
 }

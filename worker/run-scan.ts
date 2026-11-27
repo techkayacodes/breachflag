@@ -20,6 +20,7 @@ import { verifySite } from "@/lib/site-verify";
 import { CHECK_IDS, scanRepository, type ScanResult } from "@/scanner";
 import type { Finding } from "@/scanner/types";
 import { emailNewIssues, newIssuesSince } from "./alerts";
+import { CHECK_LABELS, Progress } from "./progress";
 
 const exec = promisify(execFile);
 export const MAX_DOWNLOAD_BYTES = 150 * 1024 * 1024;
@@ -64,6 +65,9 @@ export async function runScan(
     );
   }
 
+  const progress = new Progress(db, scan.id);
+  progress.start("Opening your repository on GitHub", scan.target);
+
   // GitHub only issues this token for repositories the user chose to share,
   // so a repository outside the installation fails here.
   const token = await installationToken(scan.installation_id);
@@ -76,6 +80,8 @@ export async function runScan(
     );
   }
 
+  progress.done(`${scan.target}, ${commit.branch} at ${commit.sha.slice(0, 7)}`);
+  progress.start("Downloading your code");
   let archive: Buffer;
   try {
     archive = await downloadTarball(
@@ -92,11 +98,19 @@ export async function runScan(
     }
     throw err;
   }
-  const result = await scanTarball(archive);
+  progress.done(`${(archive.length / 1024 / 1024).toFixed(1)} MB`);
+  progress.start("Reading your files");
+  const result = await scanTarball(archive, {
+    onLoaded: (n) => progress.done(`${n.toLocaleString("en-GB")} files read`),
+    onCheck: (name, found) => progress.add(CHECK_LABELS[name] ?? `Running ${name} checks`, found ? `${found} found` : "Nothing found", found),
+  });
+  progress.add("Checking your packages against the public vulnerability database");
   let findings: (Finding & { source: string })[] = result.findings.map((f) => ({ ...f, source: "code" }));
 
   // Live site: only if the user verified they control it, and it still checks out.
-  const live = await liveCheck(db, scan);
+  const live = await liveCheck(db, scan, (label) => progress.start(label));
+  if (live.result) progress.add("Live site checked", `${live.result.pages.length} page${live.result.pages.length === 1 ? "" : "s"} visited`, live.result.findings.length);
+  else progress.skip("Live site", live.note ?? "No live site added. Add one for the checks only a visit can do.");
   if (live.result) {
     const passed = new Set(live.result.passed);
     const codeIds = new Set(findings.map((f) => f.checkId));
@@ -115,12 +129,16 @@ export async function runScan(
   if (live.result?.text) {
     for (const m of live.result.text.matchAll(/\b(Z[AB]\d{6}|Z\d{7})\b/g)) if (!ids.icoRefs.includes(m[1])) ids.icoRefs.push(m[1]);
   }
+  progress.start("Checking public records: domains, the ICO register and app store listings");
   const lookups = await runLookups(ids, profile).catch(() => ({ findings: [], ran: [] as string[] }));
+  progress.done(`${lookups.ran.length} lookups`, lookups.findings.length);
   const codeIds = new Set(findings.map((f) => f.checkId));
   findings.push(...lookups.findings.filter((f) => !codeIds.has(f.checkId)).map((f) => ({ ...f, source: "lookup" })));
 
   // AI review: at most once a day for automatic re-scans, to keep costs flat.
+  if (aiProvider()) progress.start("AI review: reading your policies, copy and code for the checks that need judgement");
   const ai = await aiReview(db, scan, result.aiPack, profile, live.result?.text);
+  if (aiProvider()) progress.done(`${ai.ran.length} checks judged`, ai.findings.length);
   const seen = new Set(findings.map((f) => f.checkId));
   findings.push(...ai.findings.filter((f) => !seen.has(f.checkId)).map((f) => ({ ...f, source: "ai" })));
 
@@ -129,7 +147,9 @@ export async function runScan(
   const liveOnlyIds = new Set(toCatalogIds([...LIVE_CHECK_IDS, ...LIVE_EXTRA_IDS, ...LIVE_TEXT_IDS, ...(ids.domains.length ? [] : ["SEC-31"])]).filter((id) => !result.ran.includes(id)));
   const found = new Set(findings.map((f) => f.checkId));
   const open = CATALOG.map((b) => b.id).filter((id) => !ranSoFar.has(id) && !found.has(id) && !(liveOnlyIds.has(id) && !live.result));
+  progress.start("Looking for evidence of how you run things (backups, breach plan, supplier agreements)");
   const evidence = runEvidence(result.corpus, profile, open, live.result?.text);
+  progress.done(`${evidence.ran.length} checked`, evidence.findings.length);
   findings.push(...evidence.findings.map(({ noEvidence: _n, ...f }) => ({ ...f, source: "evidence" })));
 
   const ran = new Set([...ranSoFar, ...evidence.ran]);
@@ -147,6 +167,9 @@ export async function runScan(
   for (const f of findings) if (f.source !== "evidence") counts[f.severity]++;
   const trigger = scan.summary?.trigger ?? "manual";
   const fresh = await newIssuesSince(db, scan, findings).catch(() => ({ count: 0, titles: [] as string[], previousScanId: null }));
+
+  progress.add("Writing your report", `${findings.length} issue${findings.length === 1 ? "" : "s"} across ${ran.size} checks`);
+  await progress.settle();
 
   if (findings.length > 0) {
     const rows = findings.map((f) => ({
@@ -224,13 +247,17 @@ export async function withExtractedRepo<T>(archive: Buffer, fn: (repoDir: string
 }
 
 /** Unpacks a GitHub tarball into a temporary folder, scans it, then deletes it. */
-export async function scanTarball(archive: Buffer): Promise<ScanResult> {
-  return withExtractedRepo(archive, (dir) => scanRepository(dir, { network: true }));
+export async function scanTarball(
+  archive: Buffer,
+  hooks: { onLoaded?: (n: number) => void; onCheck?: (name: string, found: number) => void } = {},
+): Promise<ScanResult> {
+  return withExtractedRepo(archive, (dir) => scanRepository(dir, { network: true, ...hooks }));
 }
 
 async function liveCheck(
   db: SupabaseClient,
   scan: ScanRow,
+  onStep?: (label: string) => void,
 ): Promise<{ result?: Awaited<ReturnType<typeof runLiveCheck>>; url?: string; note?: string }> {
   const { data: site } = await db
     .from("sites")
@@ -247,7 +274,7 @@ async function liveCheck(
     };
   }
   try {
-    return { url, result: await runLiveCheck(url, { executablePath: process.env.CHROMIUM_PATH || undefined }) };
+    return { url, result: await runLiveCheck(url, { executablePath: process.env.CHROMIUM_PATH || undefined, onStep }) };
   } catch {
     return { url, note: "The live site check didn't finish this time. Your code checks are below; try scanning again." };
   }
