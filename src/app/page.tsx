@@ -73,7 +73,7 @@ const READ_ONLY = [
   "GitHub access is read-only, and you choose which repositories we see",
   "We visit your live site like a normal visitor, and never send attack traffic",
   "Fixes come as a prompt you give your own AI builder, so every change is yours",
-  "Optional connections to Supabase, Vercel, Stripe or OpenAI are read-only too",
+  "Optional connections to Supabase or Stripe only accept read-only keys",
 ];
 
 const STEPS = [
@@ -375,9 +375,10 @@ export default function Home() {
                   £9.99<span className="text-base font-normal text-zinc-500"> a month</span>
                 </dd>
                 <dd className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-                  We check every day and on every code change, and tell you
-                  only when something new appears or gets worse. Per app,
-                  cancel any time.
+                  Checked every day and on every code change. Alerts on your
+                  phone, Slack, Discord or Telegram only when something new
+                  appears, and your coding agent (Claude, Cursor) sees the
+                  issues too. Per app, cancel any time.
                 </dd>
               </div>
             </dl>

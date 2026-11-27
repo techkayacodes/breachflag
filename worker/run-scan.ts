@@ -14,6 +14,8 @@ import { encodeResults, mergeProfiles, resolveResults, tally } from "@/coverage"
 import { LIVE_EXTRA_IDS, LIVE_TEXT_IDS } from "@/live/ids";
 import { runLookups } from "@/lookups";
 import { runSecurityLookups } from "@/lookups/security";
+import { AUTHORITATIVE, checkStripe, checkSupabase, type ConnectionResult } from "@/connections";
+import { connectionsConfigured, decrypt } from "@/lib/crypto";
 import { aiProvider, runAiReview } from "@/ai/review";
 import { runEvidence } from "@/evidence";
 import { CATALOG, toCatalogIds } from "@/lib/catalog";
@@ -148,6 +150,15 @@ export async function runScan(
   const codeIds = new Set(findings.map((f) => f.checkId));
   findings.push(...lookups.findings.filter((f) => !codeIds.has(f.checkId)).map((f) => ({ ...f, source: "lookup" })));
 
+  // Optional read-only connections (Supabase, Stripe): the live settings win over guesses from code.
+  const conn = await checkConnections(db, scan, progress);
+  if (conn.ran.length) {
+    const passedNow = new Set(conn.passed);
+    findings = findings.filter((f) => !(AUTHORITATIVE.includes(f.checkId) && passedNow.has(f.checkId) && f.source !== "connection"));
+    const have = new Set(findings.map((f) => `${f.checkId}|${f.source}`));
+    findings.push(...conn.findings.filter((f) => !have.has(`${f.checkId}|connection`)).map((f) => ({ ...f, source: "connection" })));
+  }
+
   // AI review: at most once a day for automatic re-scans, to keep costs flat.
   if (aiProvider()) progress.start("AI review: reading your policies, copy and code for the checks that need judgement");
   const ai = await aiReview(db, scan, result.aiPack, profile, live.result?.text, commit.sha);
@@ -155,7 +166,7 @@ export async function runScan(
   const seen = new Set(findings.map((f) => f.checkId));
   findings.push(...ai.findings.filter((f) => !seen.has(f.checkId)).map((f) => ({ ...f, source: "ai" })));
 
-  const ranSoFar = new Set([...result.ran, ...history.ran, ...(live.result?.ran ?? []), ...lookups.ran, ...ai.ran]);
+  const ranSoFar = new Set([...result.ran, ...history.ran, ...(live.result?.ran ?? []), ...lookups.ran, ...conn.ran, ...ai.ran]);
   // Evidence checks for everything still open. Live-only checks stay "needs your live site".
   const liveOnlyIds = new Set(toCatalogIds([...LIVE_CHECK_IDS, ...LIVE_EXTRA_IDS, ...LIVE_TEXT_IDS, ...(ids.domains.length ? [] : ["SEC-31", "HST-07", "HST-08", "ABU-07"])]).filter((id) => !result.ran.includes(id)));
   const found = new Set(findings.map((f) => f.checkId));
@@ -364,4 +375,35 @@ export function repoFindings(
     }
   }
   return { findings, ran };
+}
+
+async function checkConnections(
+  db: SupabaseClient,
+  scan: ScanRow,
+  progress: Progress,
+): Promise<ConnectionResult> {
+  const out: ConnectionResult = { findings: [], ran: [], passed: [] };
+  if (!connectionsConfigured()) return out;
+  const { data: rows } = await db
+    .from("provider_connections")
+    .select("id, provider, secret_enc, meta")
+    .eq("user_id", scan.user_id)
+    .eq("repo", scan.target);
+  for (const row of rows ?? []) {
+    const name = row.provider === "supabase" ? "Supabase" : "Stripe";
+    progress.start(`Reading your ${name} settings (read-only)`);
+    let r: ConnectionResult;
+    try {
+      const secret = decrypt(row.secret_enc as string);
+      r = row.provider === "supabase" ? await checkSupabase(String((row.meta as { ref?: string }).ref ?? ""), secret) : await checkStripe(secret);
+    } catch {
+      r = { findings: [], ran: [], passed: [], error: "Couldn't read this connection. Connect it again." };
+    }
+    await db.from("provider_connections").update({ last_checked_at: new Date().toISOString(), last_error: r.error ?? null }).eq("id", row.id);
+    progress.done(r.error ?? `${r.ran.length} settings checked`, r.findings.length);
+    out.findings.push(...r.findings);
+    out.ran.push(...r.ran);
+    out.passed.push(...r.passed);
+  }
+  return out;
 }

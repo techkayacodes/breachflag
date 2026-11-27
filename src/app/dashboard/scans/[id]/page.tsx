@@ -66,6 +66,7 @@ const SOURCE_LABEL: Record<string, string> = {
   lookup: "Found in public records",
   ai: "Found by AI review",
   evidence: "No evidence found",
+  connection: "Found in your connected services",
 };
 
 const BUTTON =
@@ -313,6 +314,24 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
           </section>
         );
       })}
+
+      {Object.keys(results).length > 0 && (
+        <div className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-zinc-800 p-5">
+          <div className="max-w-lg">
+            <p className="font-medium">Get answers instead of &quot;No evidence found&quot;</p>
+            <p className="mt-1 text-sm text-zinc-400">
+              Optionally connect Supabase or Stripe with a read-only key, so we can check settings that aren&apos;t in your
+              code, like backups, leaked-password protection and tax.
+            </p>
+          </div>
+          <Link
+            href={`/dashboard/connections?repo=${encodeURIComponent(scan.target)}`}
+            className="rounded-lg border border-zinc-700 px-3 py-1.5 text-sm hover:bg-zinc-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+          >
+            Read-only connections
+          </Link>
+        </div>
+      )}
 
       {Object.keys(results).length > 0 && scan.summary?.profile && (
         <AllChecks results={results} profile={scan.summary.profile} />
