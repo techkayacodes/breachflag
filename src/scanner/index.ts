@@ -20,6 +20,7 @@ import { accessibilityCodeCheck } from "./checks/accessibility-code";
 import { platformRulesCheck } from "./checks/platform-rules";
 import type { Check, Finding, RepoContext, ScanOptions } from "./types";
 import { detectProfile, type AppProfile } from "@/coverage/profile";
+import { identifiersFrom, type Identifiers } from "@/lookups";
 
 export type { Finding, ScanOptions, Severity } from "./types";
 
@@ -54,6 +55,8 @@ export type ScanResult = {
   profile: AppProfile;
   /** Check IDs that actually ran on this repository. */
   ran: string[];
+  /** App IDs, domains and registration numbers for public lookups. */
+  identifiers: Identifiers;
   findings: Finding[];
   vendors: string[];
   filesScanned: number;
@@ -94,6 +97,7 @@ export async function scanContext(ctx: RepoContext): Promise<ScanResult> {
   for (const f of findings) ran.add(f.checkId);
   return {
     ran: [...ran].sort(),
+    identifiers: identifiersFrom(ctx),
     checksRun: CHECK_IDS.length,
     mobile: appKind(ctx).mobile,
     profile: detectProfile(ctx),
