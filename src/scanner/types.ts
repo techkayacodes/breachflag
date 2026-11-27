@@ -18,6 +18,8 @@ export type Finding = {
   evidence?: string;
   /** Set on code text checks re-run on live pages, so the code's own result wins. */
   fromLiveText?: boolean;
+  /** An evidence check that found nothing showing the check is handled. */
+  noEvidence?: boolean;
 };
 
 export type SourceFile = {
