@@ -14,7 +14,7 @@ test("fix prompt orders by severity and splits owner to-dos", () => {
     findings: [
       f({ check_id: "ACC-10", severity: "low", title: "No page language", evidence: { file: "index.html", line: 2, excerpt: "<html>" } }),
       f({ check_id: "SEC-02", severity: "high", title: ".env committed", fix: "Remove it.", evidence: { file: ".env", line: 1, excerpt: "KEY=sk_…[redacted]" } }),
-      f({ check_id: "PRV-13", severity: "high", title: "No vendor agreements", source: "questions" }),
+      f({ check_id: "PRV-13", severity: "high", title: "No vendor agreements", source: "evidence" }),
       f({ check_id: "CKS-01", severity: "med", title: "Trackers before consent", source: "live" }),
     ],
   });

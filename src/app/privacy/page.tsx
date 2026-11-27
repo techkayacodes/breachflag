@@ -58,10 +58,6 @@ export default function PrivacyPage() {
           themselves.
         </li>
         <li>
-          <strong>Your answers:</strong> what you tell us about your app in the
-          questionnaire and the &quot;things to confirm&quot; checklist.
-        </li>
-        <li>
           <strong>When you pay:</strong> Stripe collects your card and billing
           details; we never see your full card number. We keep your Stripe
           customer ID, the plan you bought, and when it starts and ends.
@@ -132,7 +128,7 @@ export default function PrivacyPage() {
       <List>
         <li>Copies of your code: deleted as soon as each scan or fix finishes.</li>
         <li>
-          Account details, connections, scan results and answers: until you
+          Account details, connections and scan results: until you
           delete them or your account.
         </li>
         <li>

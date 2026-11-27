@@ -50,8 +50,8 @@ export function buildFixPrompt({
   findings: PromptFinding[];
 }): string {
   const sorted = [...findings].sort((a, b) => ORDER[a.severity] - ORDER[b.severity] || a.check_id.localeCompare(b.check_id));
-  const code = sorted.filter((f) => f.source !== "questions");
-  const owner = sorted.filter((f) => f.source === "questions");
+  const code = sorted.filter((f) => f.source !== "evidence");
+  const owner = sorted.filter((f) => f.source === "evidence");
 
   const parts: string[] = [
     `You are working on my app${repo ? ` (${repo}${branch ? `, branch ${branch}` : ""})` : ""}.${siteUrl ? ` The live site is ${siteUrl}.` : ""}`,
@@ -73,7 +73,7 @@ export function buildFixPrompt({
   if (owner.length) {
     parts.push(
       "",
-      `These came from my answers about the business, not the code (${owner.length}). Don't change code for them unless a fix clearly belongs in the app, for example a link or a settings page. Otherwise just list them back to me as my to-do list:`,
+      `For these, the scan found no evidence they're handled (${owner.length}). Many are about how I run the business, not the code. Fix what belongs in the app (for example a page, a link, a setting or a documented process in the repo). List the rest back to me as my to-do list:`,
       "",
       owner.map((f, i) => item(f, code.length + i + 1)).join("\n\n"),
     );

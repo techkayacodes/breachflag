@@ -10,7 +10,7 @@ import {
   latestCommit,
 } from "@/lib/github/app";
 import { CLEARABLE_BY_LIVE, LIVE_CHECK_IDS, runLiveCheck } from "@/live";
-import { questionFindings, QUESTION_CHECK_IDS, type Answers } from "@/lib/questions";
+import { encodeResults, resolveResults, tally } from "@/coverage";
 import { verifySite } from "@/lib/site-verify";
 import { CHECK_IDS, scanRepository, type ScanResult } from "@/scanner";
 import type { Finding } from "@/scanner/types";
@@ -99,17 +99,16 @@ export async function runScan(
       ...live.result.findings.map((f) => ({ ...f, source: "live" })),
     ];
   }
-  // Owner questionnaire answers for this app.
-  const { data: saved } = await db
-    .from("app_answers")
-    .select("answers")
-    .eq("user_id", scan.user_id)
-    .eq("repo", scan.target)
-    .maybeSingle();
-  const answered = Boolean(saved?.answers && Object.keys(saved.answers as object).length > 0);
-  if (answered) {
-    findings.push(...questionFindings(saved!.answers as Answers).map((f) => ({ ...f, source: "questions" })));
-  }
+  const ran = new Set([...CHECK_IDS, ...(live.result ? LIVE_CHECK_IDS : [])]);
+  const results = resolveResults({
+    profile: result.profile,
+    ran,
+    liveOnly: new Set(LIVE_CHECK_IDS.filter((id) => !CHECK_IDS.includes(id))),
+    liveRan: Boolean(live.result),
+    findings,
+  });
+  // Drop findings for checks that don't apply (results already keep real issues).
+  findings = findings.filter((f) => results[f.checkId] !== "na");
 
   const counts = { high: 0, med: 0, low: 0 };
   for (const f of findings) counts[f.severity]++;
@@ -144,12 +143,10 @@ export async function runScan(
       site_url: live.result ? live.url : null,
       summary: {
         counts,
-      checksRun: new Set([
-        ...CHECK_IDS,
-        ...(live.result ? LIVE_CHECK_IDS : []),
-        ...(answered ? QUESTION_CHECK_IDS : []),
-      ]).size,
-      questions: answered,
+      checksRun: ran.size,
+      results: encodeResults(results),
+      tally: tally(results),
+      profile: result.profile,
       trigger,
       newIssues: fresh.count,
       previousScanId: fresh.previousScanId,

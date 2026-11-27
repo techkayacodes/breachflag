@@ -22,7 +22,7 @@ export default function TermsPage() {
 
       <H2>What BreachFlag does</H2>
       <p>
-        BreachFlag runs automated checks on the code, live site and answers
+        BreachFlag runs automated checks on the code and live site
         you give it, and reports possible compliance and security issues. It
         only reads your code and never changes it. Its reports are information to help you, not legal
         advice, and using BreachFlag does not create a lawyer and client
