@@ -56,7 +56,7 @@ export type AppKind = { mobile: boolean; ios: boolean; android: boolean; extensi
 
 /** Whether the repository builds a phone app or a browser extension. */
 export function appKind(ctx: RepoContext): AppKind {
-  const p = ctx.allPaths;
+  const p = ctx.allPaths.filter((x) => !isTestPath(x));
   const expo = hasDep(ctx, "expo", "react-native");
   const capacitor = hasDep(ctx, "@capacitor/core");
   const ios = expo || capacitor || p.some((x) => /(^|\/)ios\/|Info\.plist$|\.xcodeproj\//.test(x));

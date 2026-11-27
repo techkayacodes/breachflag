@@ -11,6 +11,13 @@ import { privacyExtraCheck } from "./checks/privacy-extra";
 import { commerceCheck } from "./checks/commerce";
 import { audienceCheck } from "./checks/audience";
 import { appStoreCheck } from "./checks/app-store";
+import { legalTextCheck } from "./checks/legal-text";
+import { accessControlCheck } from "./checks/access-control";
+import { consentFlowsCheck } from "./checks/consent-flows";
+import { billingFlowsCheck } from "./checks/billing-flows";
+import { aiSafetyCheck } from "./checks/ai-safety";
+import { accessibilityCodeCheck } from "./checks/accessibility-code";
+import { platformRulesCheck } from "./checks/platform-rules";
 import type { Check, Finding, RepoContext, ScanOptions } from "./types";
 import { detectProfile, type AppProfile } from "@/coverage/profile";
 
@@ -27,6 +34,13 @@ export const CHECKS: Check[] = [
   commerceCheck,
   audienceCheck,
   appStoreCheck,
+  legalTextCheck,
+  accessControlCheck,
+  consentFlowsCheck,
+  billingFlowsCheck,
+  aiSafetyCheck,
+  accessibilityCodeCheck,
+  platformRulesCheck,
 ];
 
 /** Every baseline check ID the code scanner can currently report. */
@@ -38,6 +52,8 @@ export type ScanResult = {
   mobile: boolean;
   /** What the app does, used to decide which checks apply. */
   profile: AppProfile;
+  /** Check IDs that actually ran on this repository. */
+  ran: string[];
   findings: Finding[];
   vendors: string[];
   filesScanned: number;
@@ -65,7 +81,19 @@ export async function scanContext(ctx: RepoContext): Promise<ScanResult> {
   );
   const counts = { high: 0, med: 0, low: 0 };
   for (const f of findings) counts[f.severity]++;
+  const ran = new Set<string>();
+  for (const c of CHECKS) {
+    let ids = c.ids;
+    try {
+      if (c.coverage) ids = c.coverage(ctx);
+    } catch {
+      ids = [];
+    }
+    for (const id of ids) ran.add(id);
+  }
+  for (const f of findings) ran.add(f.checkId);
   return {
+    ran: [...ran].sort(),
     checksRun: CHECK_IDS.length,
     mobile: appKind(ctx).mobile,
     profile: detectProfile(ctx),

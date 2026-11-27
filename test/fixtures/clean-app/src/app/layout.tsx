@@ -5,7 +5,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         {children}
         <CookieConsent />
-        <footer><a href="/privacy">Privacy</a> <a href="/terms">Terms</a></footer>
+        <footer><a href="/privacy">Privacy</a> <a href="/terms">Terms</a> <a href="/cookies">Cookie settings</a></footer>
       </body>
     </html>
   );

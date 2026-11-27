@@ -27,6 +27,7 @@ function isTextFile(name: string): boolean {
 export async function loadRepository(root: string, options: ScanOptions = {}): Promise<RepoContext> {
   const files: SourceFile[] = [];
   const allPaths: string[] = [];
+  const binary: { path: string; bytes: Buffer }[] = [];
   let lockRaw: string | undefined;
 
   async function walk(dir: string): Promise<void> {
@@ -42,6 +43,11 @@ export async function loadRepository(root: string, options: ScanOptions = {}): P
         if (rel === "package-lock.json") {
           const info = await stat(full);
           if (info.size < 40_000_000) lockRaw = await readFile(full, "utf8");
+          continue;
+        }
+        if (/\.pdf$/i.test(entry.name) && binary.length < 20) {
+          const info = await stat(full);
+          if (info.size < 5_000_000) binary.push({ path: rel, bytes: await readFile(full) });
           continue;
         }
         if (!isTextFile(entry.name)) continue;
@@ -69,7 +75,7 @@ export async function loadRepository(root: string, options: ScanOptions = {}): P
     }
   }
 
-  return { files, allPaths, lockPackages: parseLockfile(lockRaw), packageJson, options };
+  return { files, allPaths, binary, lockPackages: parseLockfile(lockRaw), packageJson, options };
 }
 
 /** Reads package names, versions and licences from an npm lockfile (v2 or v3). */

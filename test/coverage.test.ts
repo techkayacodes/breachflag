@@ -14,7 +14,7 @@ test("every one of the 323 checks gets exactly one result", async () => {
   const scan = await scanContext(ctx);
   const results = resolveResults({
     profile: scan.profile,
-    ran: new Set(CHECK_IDS),
+    ran: new Set(scan.ran),
     liveOnly: new Set(LIVE_CHECK_IDS.filter((id) => !CHECK_IDS.includes(id))),
     liveRan: false,
     findings: scan.findings,
