@@ -13,6 +13,7 @@ import { CLEARABLE_BY_LIVE, LIVE_CHECK_IDS, runLiveCheck } from "@/live";
 import { encodeResults, mergeProfiles, resolveResults, tally } from "@/coverage";
 import { LIVE_EXTRA_IDS, LIVE_TEXT_IDS } from "@/live/ids";
 import { runLookups } from "@/lookups";
+import { runAiReview } from "@/ai/review";
 import { verifySite } from "@/lib/site-verify";
 import { CHECK_IDS, scanRepository, type ScanResult } from "@/scanner";
 import type { Finding } from "@/scanner/types";
@@ -116,7 +117,12 @@ export async function runScan(
   const codeIds = new Set(findings.map((f) => f.checkId));
   findings.push(...lookups.findings.filter((f) => !codeIds.has(f.checkId)).map((f) => ({ ...f, source: "lookup" })));
 
-  const ran = new Set([...result.ran, ...(live.result?.ran ?? []), ...lookups.ran]);
+  // AI review: at most once a day for automatic re-scans, to keep costs flat.
+  const ai = await aiReview(db, scan, result.aiPack, profile, live.result?.text);
+  const seen = new Set(findings.map((f) => f.checkId));
+  findings.push(...ai.findings.filter((f) => !seen.has(f.checkId)).map((f) => ({ ...f, source: "ai" })));
+
+  const ran = new Set([...result.ran, ...(live.result?.ran ?? []), ...lookups.ran, ...ai.ran]);
   const results = resolveResults({
     profile,
     ran,
@@ -164,6 +170,7 @@ export async function runScan(
       results: encodeResults(results),
       tally: tally(results),
       profile,
+      ai: ai.at ? { at: ai.at, ran: ai.ran, model: ai.model } : null,
       trigger,
       newIssues: fresh.count,
       previousScanId: fresh.previousScanId,
@@ -234,4 +241,47 @@ async function liveCheck(
   } catch {
     return { url, note: "The live site check didn't finish this time. Your code checks are below; try scanning again." };
   }
+}
+
+type AiOutcome = { findings: Finding[]; ran: string[]; at?: string; model?: string };
+
+async function aiReview(
+  db: SupabaseClient,
+  scan: ScanRow,
+  pack: string,
+  profile: Parameters<typeof runAiReview>[1],
+  liveText?: string,
+): Promise<AiOutcome> {
+  if (!process.env.ANTHROPIC_API_KEY) return { findings: [], ran: [] };
+  if ((scan.summary?.trigger ?? "manual") === "push") {
+    const { data: prev } = await db
+      .from("scans")
+      .select("id, summary")
+      .eq("user_id", scan.user_id)
+      .eq("target", scan.target)
+      .eq("status", "done")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const prevAi = (prev?.summary as { ai?: { at: string; ran: string[]; model?: string } } | null)?.ai;
+    if (prev && prevAi && Date.now() - new Date(prevAi.at).getTime() < 24 * 3600_000) {
+      const { data: rows } = await db
+        .from("findings")
+        .select("check_id, severity, title, detail, fix, evidence")
+        .eq("scan_id", prev.id)
+        .eq("source", "ai");
+      const findings = (rows ?? []).map((r) => ({
+        checkId: r.check_id as string,
+        severity: r.severity as Finding["severity"],
+        title: r.title as string,
+        detail: (r.detail as string) ?? "",
+        fix: (r.fix as string) ?? "",
+        file: (r.evidence as { file?: string } | null)?.file ?? undefined,
+        evidence: (r.evidence as { excerpt?: string } | null)?.excerpt ?? undefined,
+      }));
+      return { findings, ran: prevAi.ran, at: prevAi.at, model: prevAi.model };
+    }
+  }
+  const r = await runAiReview(pack, profile, { liveText }).catch(() => ({ findings: [], ran: [] as string[] }));
+  return { findings: r.findings, ran: r.ran, at: r.ran.length ? new Date().toISOString() : undefined, model: "model" in r ? r.model : undefined };
 }

@@ -105,13 +105,21 @@ export default function PrivacyPage() {
         <li>Railway, which runs our scan server.</li>
         <li>Stripe, which handles payments.</li>
         <li>Resend, which sends our emails, if we email you.</li>
+        <li>
+          Anthropic, whose AI model (Claude) reads a summary of your app&apos;s
+          code, pages and policies to judge some checks. Anthropic doesn&apos;t
+          use API data to train its models. We leave out environment files and
+          remove keys before sending anything.
+        </li>
       </List>
       <p>
         They act on our instructions under data processing terms and may only
         use your data to provide their service to us. We also check your
         app&apos;s open-source packages against Google&apos;s public OSV
         vulnerability database. That sends only package names and versions,
-        never personal data. Stripe also uses payment data as an independent
+        never personal data. To check public records we also look up your
+        site&apos;s domain names, any ICO registration number shown on your
+        site, and your app&apos;s App Store and Google Play listings. Stripe also uses payment data as an independent
         controller to prevent fraud and meet its own legal obligations.
       </p>
 
