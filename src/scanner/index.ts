@@ -11,7 +11,18 @@ import { privacyExtraCheck } from "./checks/privacy-extra";
 import { commerceCheck } from "./checks/commerce";
 import { audienceCheck } from "./checks/audience";
 import { appStoreCheck } from "./checks/app-store";
+import { legalTextCheck } from "./checks/legal-text";
+import { accessControlCheck } from "./checks/access-control";
+import { consentFlowsCheck } from "./checks/consent-flows";
+import { billingFlowsCheck } from "./checks/billing-flows";
+import { aiSafetyCheck } from "./checks/ai-safety";
+import { accessibilityCodeCheck } from "./checks/accessibility-code";
+import { platformRulesCheck } from "./checks/platform-rules";
 import type { Check, Finding, RepoContext, ScanOptions } from "./types";
+import { detectProfile, type AppProfile } from "@/coverage/profile";
+import { identifiersFrom, type Identifiers } from "@/lookups";
+import { buildPack } from "@/ai/review";
+import { buildCorpus, type EvidenceCorpus } from "@/evidence";
 
 export type { Finding, ScanOptions, Severity } from "./types";
 
@@ -26,6 +37,13 @@ export const CHECKS: Check[] = [
   commerceCheck,
   audienceCheck,
   appStoreCheck,
+  legalTextCheck,
+  accessControlCheck,
+  consentFlowsCheck,
+  billingFlowsCheck,
+  aiSafetyCheck,
+  accessibilityCodeCheck,
+  platformRulesCheck,
 ];
 
 /** Every baseline check ID the code scanner can currently report. */
@@ -35,6 +53,16 @@ export type ScanResult = {
   checksRun: number;
   /** True when the repository builds a phone app. */
   mobile: boolean;
+  /** What the app does, used to decide which checks apply. */
+  profile: AppProfile;
+  /** Check IDs that actually ran on this repository. */
+  ran: string[];
+  /** App IDs, domains and registration numbers for public lookups. */
+  identifiers: Identifiers;
+  /** Text bundle for the AI review (redacted, capped). */
+  aiPack: string;
+  /** Docs, policies and code to search for evidence. */
+  corpus: EvidenceCorpus;
   findings: Finding[];
   vendors: string[];
   filesScanned: number;
@@ -62,11 +90,29 @@ export async function scanContext(ctx: RepoContext): Promise<ScanResult> {
   );
   const counts = { high: 0, med: 0, low: 0 };
   for (const f of findings) counts[f.severity]++;
+  const ran = new Set<string>();
+  for (const c of CHECKS) {
+    let ids = c.ids;
+    try {
+      if (c.coverage) ids = c.coverage(ctx);
+    } catch {
+      ids = [];
+    }
+    for (const id of ids) ran.add(id);
+  }
+  for (const f of findings) ran.add(f.checkId);
+  const profile = detectProfile(ctx);
+  const vendors = detectVendors(ctx).vendors.map((v) => v.name);
   return {
+    ran: [...ran].sort(),
+    identifiers: identifiersFrom(ctx),
     checksRun: CHECK_IDS.length,
     mobile: appKind(ctx).mobile,
+    profile,
+    aiPack: buildPack(ctx, profile, vendors),
+    corpus: buildCorpus(ctx),
     findings,
-    vendors: detectVendors(ctx).vendors.map((v) => v.name),
+    vendors,
     filesScanned: ctx.files.length,
     counts,
   };

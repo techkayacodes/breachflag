@@ -10,7 +10,12 @@ import {
   latestCommit,
 } from "@/lib/github/app";
 import { CLEARABLE_BY_LIVE, LIVE_CHECK_IDS, runLiveCheck } from "@/live";
-import { questionFindings, QUESTION_CHECK_IDS, type Answers } from "@/lib/questions";
+import { encodeResults, mergeProfiles, resolveResults, tally } from "@/coverage";
+import { LIVE_EXTRA_IDS, LIVE_TEXT_IDS } from "@/live/ids";
+import { runLookups } from "@/lookups";
+import { aiProvider, runAiReview } from "@/ai/review";
+import { runEvidence } from "@/evidence";
+import { BASELINE } from "@/lib/baseline-data";
 import { verifySite } from "@/lib/site-verify";
 import { CHECK_IDS, scanRepository, type ScanResult } from "@/scanner";
 import type { Finding } from "@/scanner/types";
@@ -94,25 +99,52 @@ export async function runScan(
   const live = await liveCheck(db, scan);
   if (live.result) {
     const passed = new Set(live.result.passed);
+    const codeIds = new Set(findings.map((f) => f.checkId));
     findings = [
       ...findings.filter((f) => !(CLEARABLE_BY_LIVE.includes(f.checkId) && passed.has(f.checkId))),
-      ...live.result.findings.map((f) => ({ ...f, source: "live" })),
+      // Text checks re-run on live pages only add what the code didn't already find.
+      ...live.result.findings
+        .filter((f) => !(f.fromLiveText && codeIds.has(f.checkId)))
+        .map(({ fromLiveText: _drop, ...f }) => ({ ...f, source: "live" })),
     ];
   }
-  // Owner questionnaire answers for this app.
-  const { data: saved } = await db
-    .from("app_answers")
-    .select("answers")
-    .eq("user_id", scan.user_id)
-    .eq("repo", scan.target)
-    .maybeSingle();
-  const answered = Boolean(saved?.answers && Object.keys(saved.answers as object).length > 0);
-  if (answered) {
-    findings.push(...questionFindings(saved!.answers as Answers).map((f) => ({ ...f, source: "questions" })));
+  const profile = live.result?.profile ? mergeProfiles(result.profile, live.result.profile) : result.profile;
+  // Public records and app store listings.
+  const ids = result.identifiers;
+  if (live.url) ids.domains = [...new Set([new URL(live.url).hostname.replace(/^www\./, ""), ...ids.domains])];
+  if (live.result?.text) {
+    for (const m of live.result.text.matchAll(/\b(Z[AB]\d{6}|Z\d{7})\b/g)) if (!ids.icoRefs.includes(m[1])) ids.icoRefs.push(m[1]);
   }
+  const lookups = await runLookups(ids, profile).catch(() => ({ findings: [], ran: [] as string[] }));
+  const codeIds = new Set(findings.map((f) => f.checkId));
+  findings.push(...lookups.findings.filter((f) => !codeIds.has(f.checkId)).map((f) => ({ ...f, source: "lookup" })));
+
+  // AI review: at most once a day for automatic re-scans, to keep costs flat.
+  const ai = await aiReview(db, scan, result.aiPack, profile, live.result?.text);
+  const seen = new Set(findings.map((f) => f.checkId));
+  findings.push(...ai.findings.filter((f) => !seen.has(f.checkId)).map((f) => ({ ...f, source: "ai" })));
+
+  const ranSoFar = new Set([...result.ran, ...(live.result?.ran ?? []), ...lookups.ran, ...ai.ran]);
+  // Evidence checks for everything still open. Live-only checks stay "needs your live site".
+  const liveOnlyIds = new Set([...LIVE_CHECK_IDS, ...LIVE_EXTRA_IDS, ...LIVE_TEXT_IDS, ...(ids.domains.length ? [] : ["SEC-31"])].filter((id) => !result.ran.includes(id)));
+  const found = new Set(findings.map((f) => f.checkId));
+  const open = BASELINE.map((b) => b.id).filter((id) => !ranSoFar.has(id) && !found.has(id) && !(liveOnlyIds.has(id) && !live.result));
+  const evidence = runEvidence(result.corpus, profile, open, live.result?.text);
+  findings.push(...evidence.findings.map(({ noEvidence: _n, ...f }) => ({ ...f, source: "evidence" })));
+
+  const ran = new Set([...ranSoFar, ...evidence.ran]);
+  const results = resolveResults({
+    profile,
+    ran,
+    liveOnly: liveOnlyIds,
+    liveRan: Boolean(live.result),
+    findings,
+  });
+  // Drop findings for checks that don't apply (results already keep real issues).
+  findings = findings.filter((f) => results[f.checkId] !== "na");
 
   const counts = { high: 0, med: 0, low: 0 };
-  for (const f of findings) counts[f.severity]++;
+  for (const f of findings) if (f.source !== "evidence") counts[f.severity]++;
   const trigger = scan.summary?.trigger ?? "manual";
   const fresh = await newIssuesSince(db, scan, findings).catch(() => ({ count: 0, titles: [] as string[], previousScanId: null }));
 
@@ -144,12 +176,11 @@ export async function runScan(
       site_url: live.result ? live.url : null,
       summary: {
         counts,
-      checksRun: new Set([
-        ...CHECK_IDS,
-        ...(live.result ? LIVE_CHECK_IDS : []),
-        ...(answered ? QUESTION_CHECK_IDS : []),
-      ]).size,
-      questions: answered,
+      checksRun: ran.size,
+      results: encodeResults(results),
+      tally: tally(results),
+      profile,
+      ai: ai.at ? { at: ai.at, ran: ai.ran, model: ai.model } : null,
       trigger,
       newIssues: fresh.count,
       previousScanId: fresh.previousScanId,
@@ -220,4 +251,47 @@ async function liveCheck(
   } catch {
     return { url, note: "The live site check didn't finish this time. Your code checks are below; try scanning again." };
   }
+}
+
+type AiOutcome = { findings: Finding[]; ran: string[]; at?: string; model?: string };
+
+async function aiReview(
+  db: SupabaseClient,
+  scan: ScanRow,
+  pack: string,
+  profile: Parameters<typeof runAiReview>[1],
+  liveText?: string,
+): Promise<AiOutcome> {
+  if (!aiProvider()) return { findings: [], ran: [] };
+  if ((scan.summary?.trigger ?? "manual") === "push") {
+    const { data: prev } = await db
+      .from("scans")
+      .select("id, summary")
+      .eq("user_id", scan.user_id)
+      .eq("target", scan.target)
+      .eq("status", "done")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const prevAi = (prev?.summary as { ai?: { at: string; ran: string[]; model?: string } } | null)?.ai;
+    if (prev && prevAi && Date.now() - new Date(prevAi.at).getTime() < 24 * 3600_000) {
+      const { data: rows } = await db
+        .from("findings")
+        .select("check_id, severity, title, detail, fix, evidence")
+        .eq("scan_id", prev.id)
+        .eq("source", "ai");
+      const findings = (rows ?? []).map((r) => ({
+        checkId: r.check_id as string,
+        severity: r.severity as Finding["severity"],
+        title: r.title as string,
+        detail: (r.detail as string) ?? "",
+        fix: (r.fix as string) ?? "",
+        file: (r.evidence as { file?: string } | null)?.file ?? undefined,
+        evidence: (r.evidence as { excerpt?: string } | null)?.excerpt ?? undefined,
+      }));
+      return { findings, ran: prevAi.ran, at: prevAi.at, model: prevAi.model };
+    }
+  }
+  const r = await runAiReview(pack, profile, { liveText }).catch(() => ({ findings: [], ran: [] as string[] }));
+  return { findings: r.findings, ran: r.ran, at: r.ran.length ? new Date().toISOString() : undefined, model: "model" in r ? r.model : undefined };
 }

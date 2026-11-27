@@ -58,15 +58,6 @@ export default function PrivacyPage() {
           themselves.
         </li>
         <li>
-          <strong>Your answers:</strong> what you tell us about your app in the
-          questionnaire and the &quot;things to confirm&quot; checklist.
-        </li>
-        <li>
-          <strong>If you ask us to fix issues:</strong> we create a new branch
-          and pull request in your repository with the changes. We never merge
-          anything or change existing branches.
-        </li>
-        <li>
           <strong>When you pay:</strong> Stripe collects your card and billing
           details; we never see your full card number. We keep your Stripe
           customer ID, the plan you bought, and when it starts and ends.
@@ -114,13 +105,21 @@ export default function PrivacyPage() {
         <li>Railway, which runs our scan server.</li>
         <li>Stripe, which handles payments.</li>
         <li>Resend, which sends our emails, if we email you.</li>
+        <li>
+          OpenAI, whose AI model reads a summary of your app&apos;s code, pages
+          and policies to judge some checks. OpenAI doesn&apos;t use API data to
+          train its models by default. We leave out environment files and
+          remove keys before sending anything.
+        </li>
       </List>
       <p>
         They act on our instructions under data processing terms and may only
         use your data to provide their service to us. We also check your
         app&apos;s open-source packages against Google&apos;s public OSV
         vulnerability database. That sends only package names and versions,
-        never personal data. Stripe also uses payment data as an independent
+        never personal data. To check public records we also look up your
+        site&apos;s domain names, any ICO registration number shown on your
+        site, and your app&apos;s App Store and Google Play listings. Stripe also uses payment data as an independent
         controller to prevent fraud and meet its own legal obligations.
       </p>
 
@@ -137,7 +136,7 @@ export default function PrivacyPage() {
       <List>
         <li>Copies of your code: deleted as soon as each scan or fix finishes.</li>
         <li>
-          Account details, connections, scan results and answers: until you
+          Account details, connections and scan results: until you
           delete them or your account.
         </li>
         <li>

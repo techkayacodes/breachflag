@@ -71,11 +71,6 @@ export type Installation = {
   permissions?: Record<string, string>;
 };
 
-/** True when the installation lets BreachFlag open pull requests. */
-export function canOpenPullRequests(i: Installation): boolean {
-  return i.permissions?.contents === "write" && i.permissions?.pull_requests === "write";
-}
-
 export function getInstallation(installationId: number): Promise<Installation> {
   return github<Installation>(`/app/installations/${installationId}`, appJwt());
 }
@@ -178,50 +173,4 @@ export async function uninstall(installationId: number): Promise<void> {
   if (!res.ok && res.status !== 404) {
     throw new GitHubError(res.status, `Uninstall failed: ${res.status}`);
   }
-}
-
-/**
- * Opens a pull request with the given file changes on a new branch from
- * baseSha, using the Git Data API (no clone needed). Returns the PR's URL.
- */
-export async function openPullRequest(
-  token: string,
-  fullName: string,
-  {
-    baseSha,
-    baseBranch,
-    branch,
-    title,
-    body,
-    message,
-    changes,
-  }: {
-    baseSha: string;
-    baseBranch: string;
-    branch: string;
-    title: string;
-    body: string;
-    message: string;
-    changes: { path: string; content: string | null }[];
-  },
-): Promise<string> {
-  const post = <T>(path: string, data: unknown) =>
-    github<T>(`/repos/${fullName}${path}`, token, {
-      method: "POST",
-      body: JSON.stringify(data),
-      headers: { "Content-Type": "application/json" },
-    });
-  const base = await github<{ tree: { sha: string } }>(`/repos/${fullName}/git/commits/${baseSha}`, token);
-  const tree = await post<{ sha: string }>("/git/trees", {
-    base_tree: base.tree.sha,
-    tree: changes.map((c) =>
-      c.content === null
-        ? { path: c.path, mode: "100644", type: "blob", sha: null }
-        : { path: c.path, mode: "100644", type: "blob", content: c.content },
-    ),
-  });
-  const commit = await post<{ sha: string }>("/git/commits", { message, tree: tree.sha, parents: [baseSha] });
-  await post("/git/refs", { ref: `refs/heads/${branch}`, sha: commit.sha });
-  const pr = await post<{ html_url: string }>("/pulls", { title, head: branch, base: baseBranch, body });
-  return pr.html_url;
 }

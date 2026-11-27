@@ -196,3 +196,86 @@ export async function visitAfterReject(context: BrowserContext, url: string): Pr
     await page.close();
   }
 }
+
+export type Interactions = {
+  /** Elements reached by pressing Tab, and how many showed a visible focus style. */
+  focused: number;
+  withIndicator: number;
+  /** True when Tab reached a consent banner button. */
+  bannerReachable: boolean;
+  /** Elements that look clickable (pointer cursor) but can't be reached by keyboard. */
+  pointerOnly: { count: number; sample: string };
+  videos: { track: boolean; autoplay: boolean; controls: boolean; muted: boolean; src: string }[];
+};
+
+const CONSENT_BUTTON = /^(accept( all)?( cookies)?|allow( all)?( cookies)?|agree|i agree|reject( all)?( cookies)?|decline( all)?|necessary( cookies)? only|only (necessary|essential)|essential only)$/i;
+
+/** Uses the keyboard on a page and inspects interactive elements and media. */
+export async function probeInteractions(context: BrowserContext, url: string): Promise<Interactions | null> {
+  const page = await context.newPage();
+  try {
+    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 25_000 });
+    await settle(page);
+    let focused = 0;
+    let withIndicator = 0;
+    let bannerReachable = false;
+    const seen = new Set<string>();
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press("Tab");
+      const info = await page
+        .evaluate(() => {
+          const el = document.activeElement as HTMLElement | null;
+          if (!el || el === document.body) return null;
+          const key = `${el.tagName}|${el.id}|${(el.innerText || el.getAttribute("aria-label") || "").slice(0, 40)}|${Math.round(el.getBoundingClientRect().top)}`;
+          const s = getComputedStyle(el);
+          const outline = s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0;
+          const shadow = s.boxShadow && s.boxShadow !== "none";
+          const text = (el.innerText || (el as HTMLInputElement).value || el.getAttribute("aria-label") || "").trim();
+          // Compare with the unfocused look: blur, read, refocus.
+          const before = `${s.outlineStyle}${s.outlineWidth}${s.boxShadow}${s.borderColor}${s.backgroundColor}${s.textDecorationLine}`;
+          el.blur();
+          const u = getComputedStyle(el);
+          const after = `${u.outlineStyle}${u.outlineWidth}${u.boxShadow}${u.borderColor}${u.backgroundColor}${u.textDecorationLine}`;
+          el.focus({ preventScroll: true });
+          return { key, visible: outline || Boolean(shadow) || before !== after, text };
+        })
+        .catch(() => null);
+      if (!info || seen.has(info.key)) continue;
+      seen.add(info.key);
+      focused++;
+      if (info.visible) withIndicator++;
+      if (CONSENT_BUTTON.test(info.text)) bannerReachable = true;
+    }
+    const extra = await page
+      .evaluate(() => {
+        const interactive = "a,button,input,select,textarea,summary,label,[role],[tabindex],[contenteditable]";
+        const pointer = [...document.querySelectorAll("div,span,li,img,svg,td,p")].filter((el) => {
+          const h = el as HTMLElement;
+          if (h.closest(interactive)) return false;
+          if (h.tabIndex >= 0) return false;
+          const r = h.getBoundingClientRect();
+          if (r.width < 8 || r.height < 8) return false;
+          if (getComputedStyle(h).cursor !== "pointer") return false;
+          const parent = h.parentElement;
+          return !parent || getComputedStyle(parent).cursor !== "pointer"; // count the outermost only
+        });
+        const sample = pointer[0]
+          ? `${pointer[0].tagName.toLowerCase()}${pointer[0].id ? `#${pointer[0].id}` : ""}${pointer[0].className && typeof pointer[0].className === "string" ? `.${pointer[0].className.split(/\s+/).slice(0, 2).join(".")}` : ""}`
+          : "";
+        const videos = [...document.querySelectorAll("video")].map((v) => ({
+          track: Boolean(v.querySelector("track[kind=captions], track[kind=subtitles]")),
+          autoplay: v.autoplay,
+          controls: v.controls,
+          muted: v.muted,
+          src: (v.currentSrc || v.getAttribute("src") || "").slice(0, 120),
+        }));
+        return { pointerOnly: { count: pointer.length, sample }, videos };
+      })
+      .catch(() => ({ pointerOnly: { count: 0, sample: "" }, videos: [] }));
+    return { focused, withIndicator, bannerReachable, ...extra };
+  } catch {
+    return null;
+  } finally {
+    await page.close();
+  }
+}

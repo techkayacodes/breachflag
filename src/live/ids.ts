@@ -9,5 +9,19 @@ export const LIVE_CHECK_IDS = [
   "ACC-01", "ACC-02", "ACC-03", "ACC-06", "ACC-10", "ACC-11", "ACC-15", "ACC-20", "ACC-21",
 ];
 
+/**
+ * Text checks from the code scanner that also run on the live pages, for
+ * policies, terms and pricing hosted outside the code (Termly, Notion, a CMS).
+ */
+export const LIVE_TEXT_IDS = [
+  "PRV-02", "PRV-09", "PRV-10", "PRV-12", "PRV-14", "PRV-15", "PRV-23", "PRV-36", "PRV-38", "KID-04", "SCT-03",
+  "LGL-08", "LGL-09", "LGL-11", "LGL-13", "UGC-05", "UGC-08", "UGC-14", "UGC-17", "PAY-20",
+  "PAY-01", "PAY-05", "PAY-07", "PAY-16", "PAY-23", "PAY-25", "PAY-26", "PAY-27", "PAY-29",
+  "LGL-02", "LGL-03", "LGL-04", "LGL-05",
+];
+
+/** Checks the live visit can run when the right pages exist. */
+export const LIVE_EXTRA_IDS = ["CKS-25", "ACC-04", "ACC-05", "ACC-09", "ACC-13", "ACC-17", "PAY-06", "PAY-30", "PRV-31"];
+
 /** Code findings the live check can overrule when it finds the thing on the real site. */
 export const CLEARABLE_BY_LIVE = ["PRV-01", "LGL-06"];
