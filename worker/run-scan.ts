@@ -20,7 +20,7 @@ import { aiProvider, runAiReview } from "@/ai/review";
 import { runEvidence } from "@/evidence";
 import { CATALOG, toCatalogIds } from "@/lib/catalog";
 import { verifySite } from "@/lib/site-verify";
-import { CHECK_IDS, scanRepository, type ScanResult } from "@/scanner";
+import { scanRepository, type ScanResult } from "@/scanner";
 import type { Finding } from "@/scanner/types";
 import { notifyChanges } from "./notify";
 import { changesSince } from "./watch";
@@ -130,7 +130,7 @@ export async function runScan(
       // Text checks re-run on live pages only add what the code didn't already find.
       ...live.result.findings
         .filter((f) => !(f.fromLiveText && codeIds.has(f.checkId)))
-        .map(({ fromLiveText: _drop, ...f }) => ({ ...f, source: "live" })),
+        .map((f) => ({ ...f, fromLiveText: undefined, source: "live" })),
     ];
   }
   const profile = live.result?.profile ? mergeProfiles(result.profile, live.result.profile) : result.profile;
@@ -174,7 +174,7 @@ export async function runScan(
   progress.start("Looking for evidence of how you run things (backups, breach plan, supplier agreements)");
   const evidence = runEvidence(result.corpus, profile, open, live.result?.text);
   progress.done(`${evidence.ran.length} checked`, evidence.findings.length);
-  findings.push(...evidence.findings.map(({ noEvidence: _n, ...f }) => ({ ...f, source: "evidence" })));
+  findings.push(...evidence.findings.map((f) => ({ ...f, noEvidence: undefined, source: "evidence" })));
 
   const ran = new Set([...ranSoFar, ...evidence.ran]);
   const results = resolveResults({

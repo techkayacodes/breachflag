@@ -46,29 +46,9 @@ async function Connections({ searchParams }: { searchParams: Params }) {
     .select("provider, meta, last_checked_at, last_error")
     .eq("user_id", user.id)
     .eq("repo", repo);
-  const conn = (p: string) => rows?.find((r) => r.provider === p);
+  const conn = (p: string) => (rows as ConnRow[] | null)?.find((r) => r.provider === p);
   const msg = done ? MESSAGES[done] : undefined;
   const name = repo.split("/")[1] ?? repo;
-
-  const Status = ({ p }: { p: string }) => {
-    const c = conn(p);
-    if (!c) return null;
-    return (
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-zinc-900 px-3 py-2 text-sm">
-        <span>
-          Connected{(c.meta as { ref?: string })?.ref ? ` to ${(c.meta as { ref: string }).ref}` : ""}.{" "}
-          <span className={c.last_error ? "text-red-400" : "text-zinc-400"}>
-            {c.last_error ?? (c.last_checked_at ? `Last checked ${new Date(c.last_checked_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}` : "Checked on your next scan")}
-          </span>
-        </span>
-        <form action={removeConnection}>
-          <input type="hidden" name="repo" value={repo} />
-          <input type="hidden" name="provider" value={p} />
-          <button className="text-zinc-300 underline underline-offset-4 hover:text-white">Remove</button>
-        </form>
-      </div>
-    );
-  };
 
   return (
     <div className="max-w-2xl">
@@ -93,7 +73,7 @@ async function Connections({ searchParams }: { searchParams: Params }) {
       <section className="mt-8 rounded-xl border border-zinc-800 p-5">
         <h2 className="font-semibold">Supabase</h2>
         <p className="mt-1 text-sm text-zinc-400">Checks security advisors, sign-up and password settings, network and SSL rules, and backups.</p>
-        <Status p="supabase" />
+        <Status repo={repo} p="supabase" c={conn("supabase")} />
         <ol className="mt-4 list-decimal space-y-1 pl-5 text-sm text-zinc-300">
           <li>In Supabase, open Account, then Access Tokens, then Generate new token.</li>
           <li>Limit it to this app&apos;s project, and give Read (never Write) on: Advisors, Auth Config, Database, Project Settings.</li>
@@ -119,7 +99,7 @@ async function Connections({ searchParams }: { searchParams: Params }) {
       <section className="mt-6 rounded-xl border border-zinc-800 p-5">
         <h2 className="font-semibold">Stripe</h2>
         <p className="mt-1 text-sm text-zinc-400">Checks Stripe Tax, cancellation in the customer portal, webhook events and your support details.</p>
-        <Status p="stripe" />
+        <Status repo={repo} p="stripe" c={conn("stripe")} />
         <ol className="mt-4 list-decimal space-y-1 pl-5 text-sm text-zinc-300">
           <li>In Stripe, open Developers, then API keys, then Create restricted key.</li>
           <li>Name it BreachFlag and set every permission to Read (or None). Nothing to Write.</li>
@@ -142,6 +122,28 @@ async function Connections({ searchParams }: { searchParams: Params }) {
         Vercel and OpenAI aren&apos;t here yet: neither offers a key that can read these settings without also being able
         to change things, and we only use read-only access.
       </p>
+    </div>
+  );
+}
+
+type ConnRow = { provider: string; meta: unknown; last_checked_at: string | null; last_error: string | null };
+
+function Status({ repo, p, c }: { repo: string; p: string; c?: ConnRow }) {
+  if (!c) return null;
+  const ref = (c.meta as { ref?: string } | null)?.ref;
+  return (
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-zinc-900 px-3 py-2 text-sm">
+      <span>
+        Connected{ref ? ` to ${ref}` : ""}.{" "}
+        <span className={c.last_error ? "text-red-400" : "text-zinc-400"}>
+          {c.last_error ?? (c.last_checked_at ? `Last checked ${new Date(c.last_checked_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}` : "Checked on your next scan")}
+        </span>
+      </span>
+      <form action={removeConnection}>
+        <input type="hidden" name="repo" value={repo} />
+        <input type="hidden" name="provider" value={p} />
+        <button className="text-zinc-300 underline underline-offset-4 hover:text-white">Remove</button>
+      </form>
     </div>
   );
 }
