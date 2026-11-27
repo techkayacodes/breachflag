@@ -4,15 +4,31 @@ import { Suspense } from "react";
 import { githubLogin } from "@/lib/github/identity";
 import { createClient } from "@/lib/supabase/server";
 import { deleteAccount, openBillingPortal } from "../actions";
+import { addWebhook, connectTelegram, removeChannel, setWeeklyEmail, testChannel } from "./alert-actions";
+import { PushToggle } from "./push-toggle";
 
 export const metadata: Metadata = { title: "Settings | BreachFlag" };
 
-type SettingsSearchParams = Promise<{ error?: string }>;
+type SettingsSearchParams = Promise<{ error?: string; alerts?: string }>;
 
 const ERRORS: Record<string, string> = {
   confirm: "Type delete in the box to confirm.",
   delete: "We couldn't delete your account just now. Please try again, or email us and we'll do it for you.",
   billing: "We couldn't open billing just now. Please try again in a minute.",
+};
+
+const ALERT_MESSAGES: Record<string, string> = {
+  "added-slack": "Slack connected. Use Send test to check it.",
+  "added-discord": "Discord connected. Use Send test to check it.",
+  "bad-slack": "That isn't a Slack webhook address. It should start https://hooks.slack.com/services/",
+  "bad-discord": "That isn't a Discord webhook address. It should start https://discord.com/api/webhooks/",
+  "no-telegram": "Telegram alerts aren't switched on for BreachFlag yet.",
+  removed: "Removed.",
+  "test-sent": "Test alert sent.",
+  "test-failed": "The test alert didn't go through. Check the address, or remove it and add it again.",
+  "weekly-on": "Weekly email summary turned on.",
+  "weekly-off": "Weekly email summary turned off.",
+  error: "Something went wrong. Please try again.",
 };
 
 export default function SettingsPage({ searchParams }: { searchParams: SettingsSearchParams }) {
@@ -29,7 +45,11 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
-  const { error } = await searchParams;
+  const { error, alerts } = await searchParams;
+  const [{ data: channels }, { data: alertSettings }] = await Promise.all([
+    supabase.from("notification_channels").select("id, kind, label, last_error, created_at").order("created_at"),
+    supabase.from("notification_settings").select("weekly_email").maybeSingle(),
+  ]);
 
   const { data: plans } = await supabase
     .from("entitlements")
@@ -84,6 +104,97 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
             </a>
           </p>
         )}
+      </section>
+
+      <section id="alerts" className="mt-10 scroll-mt-8 border-t border-zinc-800 pt-6">
+        <h2 className="text-lg font-semibold">Alerts</h2>
+        <p className="mt-2 text-sm text-zinc-400">
+          Apps on the monthly plan are checked every day and on every code change. We only alert you when something new
+          appears or gets worse. Each alert links to the report and its fix prompt.
+        </p>
+        {alerts && ALERT_MESSAGES[alerts] && (
+          <p role="status" className={`mt-4 rounded-lg p-3 text-sm ${/bad|error|fail|no-/.test(alerts) ? "bg-red-950 text-red-100" : "bg-zinc-900 text-zinc-200"}`}>
+            {ALERT_MESSAGES[alerts]}
+          </p>
+        )}
+        <div className="mt-5 grid gap-4">
+          <PushToggle />
+
+          <div className="rounded-lg border border-zinc-800 p-4">
+            <p className="font-medium">Slack, Discord or Telegram</p>
+            <p className="mt-1 text-sm text-zinc-400">Get alerts in the app you already have on your phone.</p>
+            <form action={addWebhook} className="mt-3 flex flex-wrap items-end gap-2">
+              <div className="min-w-0 flex-1">
+                <label htmlFor="hook-url" className="block text-xs text-zinc-500">
+                  Slack or Discord webhook address
+                </label>
+                <input
+                  id="hook-url"
+                  name="url"
+                  type="url"
+                  required
+                  placeholder="https://hooks.slack.com/services/..."
+                  className="mt-1 w-full rounded-lg border border-zinc-700 bg-black px-3 py-1.5 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+                />
+              </div>
+              <button name="kind" value="slack" className="rounded-lg border border-zinc-700 px-3 py-1.5 text-sm hover:bg-zinc-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600">
+                Add Slack
+              </button>
+              <button name="kind" value="discord" className="rounded-lg border border-zinc-700 px-3 py-1.5 text-sm hover:bg-zinc-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600">
+                Add Discord
+              </button>
+            </form>
+            <details className="mt-2 text-xs text-zinc-500">
+              <summary className="cursor-pointer hover:text-zinc-300">Where do I find the webhook address?</summary>
+              <p className="mt-2">
+                Slack: create an app at api.slack.com/apps, turn on Incoming Webhooks and add one for your channel.
+                Discord: Server settings, Integrations, Webhooks, New webhook, Copy webhook URL.
+              </p>
+            </details>
+            <form action={connectTelegram} className="mt-4">
+              <button className="rounded-lg border border-zinc-700 px-3 py-1.5 text-sm hover:bg-zinc-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600">
+                Connect Telegram
+              </button>
+              <span className="ml-3 text-xs text-zinc-500">Opens Telegram. Press Start in the chat to finish.</span>
+            </form>
+          </div>
+
+          {channels && channels.length > 0 && (
+            <ul className="divide-y divide-zinc-800 rounded-lg border border-zinc-800 text-sm">
+              {channels.map((c) => (
+                <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                  <span>
+                    {c.kind === "push" ? "Notifications on a device" : c.label ?? c.kind}
+                    {c.last_error && <span className="ml-2 text-red-400">Last alert failed</span>}
+                  </span>
+                  <span className="flex gap-2">
+                    <form action={testChannel}>
+                      <input type="hidden" name="id" value={c.id} />
+                      <button className="text-zinc-300 underline underline-offset-4 hover:text-white">Send test</button>
+                    </form>
+                    <form action={removeChannel}>
+                      <input type="hidden" name="id" value={c.id} />
+                      <button className="text-zinc-400 underline underline-offset-4 hover:text-white">Remove</button>
+                    </form>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <form action={setWeeklyEmail} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-800 p-4">
+            <div>
+              <p className="font-medium">Weekly email summary</p>
+              <p className="mt-1 text-sm text-zinc-400">
+                {alertSettings?.weekly_email ? "On. One email a week with where each app stands." : "Off. Turn on for one email a week with where each app stands."}
+              </p>
+            </div>
+            <input type="hidden" name="weekly" value={alertSettings?.weekly_email ? "off" : "on"} />
+            <button className="rounded-lg border border-zinc-700 px-3 py-1.5 text-sm hover:bg-zinc-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600">
+              {alertSettings?.weekly_email ? "Turn off" : "Turn on"}
+            </button>
+          </form>
+        </div>
       </section>
 
       <section className="mt-10 border-t border-zinc-800 pt-6">

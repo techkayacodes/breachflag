@@ -106,6 +106,12 @@ export default function PrivacyPage() {
         <li>Stripe, which handles payments.</li>
         <li>Resend, which sends our emails, if we email you.</li>
         <li>
+          If you turn on alerts: your browser&apos;s push service (Google, Apple or
+          Mozilla) for notifications, and Slack, Discord or Telegram if you
+          connect them. Alerts contain the app name and issue titles, never your
+          code.
+        </li>
+        <li>
           OpenAI, whose AI model reads a summary of your app&apos;s code, pages
           and policies to judge some checks. OpenAI doesn&apos;t use API data to
           train its models by default. We leave out environment files and
