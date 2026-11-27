@@ -16,7 +16,7 @@ import { CHECK_IDS, scanRepository, type ScanResult } from "@/scanner";
 import type { Finding } from "@/scanner/types";
 
 const exec = promisify(execFile);
-const MAX_DOWNLOAD_BYTES = 150 * 1024 * 1024;
+export const MAX_DOWNLOAD_BYTES = 150 * 1024 * 1024;
 
 export type ScanRow = {
   id: string;
@@ -162,8 +162,8 @@ export async function runScan(
     throw new Error(`Saving scan failed: ${updateError.message}`);
 }
 
-/** Unpacks a GitHub tarball into a temporary folder, scans it, then deletes it. */
-export async function scanTarball(archive: Buffer): Promise<ScanResult> {
+/** Unpacks a GitHub tarball into a temporary folder, runs fn on it, then deletes it. */
+export async function withExtractedRepo<T>(archive: Buffer, fn: (repoDir: string) => Promise<T>): Promise<T> {
   const workDir = await mkdtemp(path.join(tmpdir(), "bf-scan-"));
   try {
     const archivePath = path.join(workDir, "repo.tar.gz");
@@ -171,27 +171,22 @@ export async function scanTarball(archive: Buffer): Promise<ScanResult> {
     await writeFile(archivePath, archive);
     await mkdir(srcDir);
     // --no-same-owner and --no-same-permissions keep extracted files harmless.
-    await exec("tar", [
-      "-xzf",
-      archivePath,
-      "-C",
-      srcDir,
-      "--no-same-owner",
-      "--no-same-permissions",
-    ]);
+    await exec("tar", ["-xzf", archivePath, "-C", srcDir, "--no-same-owner", "--no-same-permissions"]);
     await rm(archivePath);
 
     // GitHub wraps the code in one top-level folder named after the commit.
     const entries = await readdir(srcDir, { withFileTypes: true });
     const repoDir =
-      entries.length === 1 && entries[0].isDirectory()
-        ? path.join(srcDir, entries[0].name)
-        : srcDir;
-
-    return await scanRepository(repoDir, { network: true });
+      entries.length === 1 && entries[0].isDirectory() ? path.join(srcDir, entries[0].name) : srcDir;
+    return await fn(repoDir);
   } finally {
     await rm(workDir, { recursive: true, force: true });
   }
+}
+
+/** Unpacks a GitHub tarball into a temporary folder, scans it, then deletes it. */
+export async function scanTarball(archive: Buffer): Promise<ScanResult> {
+  return withExtractedRepo(archive, (dir) => scanRepository(dir, { network: true }));
 }
 
 async function liveCheck(

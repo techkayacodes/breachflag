@@ -291,3 +291,37 @@ export async function setConfirmation(formData: FormData) {
     );
   revalidatePath(back);
 }
+
+// Queues "Fix everything we can" for a finished scan.
+export async function requestFix(formData: FormData) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const scanId = String(formData.get("scan_id") ?? "");
+  const { data: scan } = await supabase
+    .from("scans")
+    .select("id, target, status, installation_id")
+    .eq("id", scanId)
+    .maybeSingle();
+  if (!scan || scan.status !== "done" || !scan.installation_id) redirect("/dashboard");
+
+  const admin = createAdminClient();
+  const { data: active } = await admin
+    .from("fix_jobs")
+    .select("id")
+    .eq("scan_id", scan.id)
+    .in("status", ["queued", "running"])
+    .limit(1)
+    .maybeSingle();
+  if (!active) {
+    await admin.from("fix_jobs").insert({
+      user_id: user.id,
+      scan_id: scan.id,
+      repo: scan.target,
+      installation_id: scan.installation_id,
+    });
+  }
+  revalidatePath(`/dashboard/scans/${scan.id}`);
+}
