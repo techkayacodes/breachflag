@@ -102,7 +102,7 @@ const STEPS = [
   },
   {
     title: "Fix what we found",
-    text: "Each issue comes with why it matters and how to fix it. Fix everything we can in one pull request, and keep a to-do list for the rest.",
+    text: "Each issue comes with why it matters and how to fix it. Copy one prompt into your AI builder and it fixes them for you.",
   },
 ];
 
@@ -165,7 +165,7 @@ function SampleReport() {
       </ul>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-b-xl border-t border-zinc-200 bg-zinc-50 px-5 py-3 dark:border-zinc-800 dark:bg-zinc-950">
         <span className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white dark:bg-white dark:text-zinc-900">
-          Fix everything we can
+          Copy fix prompt
         </span>
         <span className="text-xs text-zinc-500">Example report</span>
       </div>
@@ -326,8 +326,8 @@ export default function Home() {
                 <dt className="font-semibold">One-off scan</dt>
                 <dd className="mt-1 text-3xl font-semibold tracking-tight">£4.99</dd>
                 <dd className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-                  A full scan of one app, a pull request with every fix we can
-                  make, and re-scans for 7 days while you fix the rest.
+                  A full scan of one app, a ready-made fix prompt for your AI
+                  builder, and re-scans for 7 days while you fix the rest.
                 </dd>
               </div>
               <div className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-600">

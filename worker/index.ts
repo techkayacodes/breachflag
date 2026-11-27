@@ -3,7 +3,6 @@
 // repository from GitHub, runs the checks and saves the results.
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { runFix, type FixJobRow } from "./run-fix";
 import { runScan, UserFacingError, type ScanRow } from "./run-scan";
 
 const POLL_MS = 3000;
@@ -59,30 +58,6 @@ async function tick(): Promise<boolean> {
   return true;
 }
 
-async function tickFix(): Promise<boolean> {
-  const { data, error } = await db.rpc("claim_next_fix_job");
-  if (error) {
-    // The table may not exist until its migration has run.
-    return false;
-  }
-  const job = (data as FixJobRow[] | null)?.[0];
-  if (!job) return false;
-  log("fix started", { jobId: job.id, repo: job.repo });
-  try {
-    await runFix(db, job);
-    log("fix finished", { jobId: job.id });
-  } catch (err) {
-    const userMessage =
-      err instanceof UserFacingError ? err.message : "Something went wrong opening the pull request. Please try again.";
-    log("fix failed", { jobId: job.id, error: err instanceof Error ? err.message : String(err) });
-    await db
-      .from("fix_jobs")
-      .update({ status: "failed", finished_at: new Date().toISOString(), summary: { error: userMessage } })
-      .eq("id", job.id);
-  }
-  return true;
-}
-
 async function main() {
   log("scan server started");
   let lastStuckCheck = 0;
@@ -95,12 +70,7 @@ async function main() {
       log("tick failed", { error: String(e) });
       return false;
     });
-    const didFix = await tickFix().catch((e) => {
-      log("fix tick failed", { error: String(e) });
-      return false;
-    });
-    const didWork = didScan || didFix;
-    if (!didWork) await new Promise((r) => setTimeout(r, POLL_MS));
+    if (!didScan) await new Promise((r) => setTimeout(r, POLL_MS));
   }
   log("scan server stopped");
 }

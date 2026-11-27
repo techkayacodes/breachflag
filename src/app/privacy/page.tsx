@@ -62,11 +62,6 @@ export default function PrivacyPage() {
           questionnaire and the &quot;things to confirm&quot; checklist.
         </li>
         <li>
-          <strong>If you ask us to fix issues:</strong> we create a new branch
-          and pull request in your repository with the changes. We never merge
-          anything or change existing branches.
-        </li>
-        <li>
           <strong>When you pay:</strong> Stripe collects your card and billing
           details; we never see your full card number. We keep your Stripe
           customer ID, the plan you bought, and when it starts and ends.
