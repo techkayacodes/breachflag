@@ -1,0 +1,11 @@
+create table public.profiles (id uuid primary key, user_id uuid, email text, plan text, credits integer not null default 10, deleted_at timestamptz);
+alter table public.profiles enable row level security;
+create policy "read all" on public.profiles for select using (true);
+create policy "own update" on public.profiles for update using (auth.uid() = user_id);
+create table public.notes (id bigserial primary key, user_id uuid, body text);
+alter table public.notes enable row level security;
+create policy "insert any" on public.notes for insert with check (true);
+create view public.all_notes as select * from public.notes;
+create or replace function public.give_credits(uid uuid, n int) returns void language plpgsql security definer as $$ begin update profiles set credits = credits + n where user_id = uid; end; $$;
+alter publication supabase_realtime add table public.profiles;
+drop table public.old_stuff;

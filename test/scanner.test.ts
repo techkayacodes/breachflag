@@ -1,3 +1,4 @@
+import { catalogItem, toCatalogIds } from "../src/lib/catalog";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
@@ -9,7 +10,7 @@ const ids = (r: Awaited<ReturnType<typeof scanRepository>>) => new Set(r.finding
 test("leaky app: finds the planted issues", async () => {
   const r = await scanRepository(fixture("leaky-app"));
   const found = ids(r);
-  for (const id of ["SEC-02", "SEC-01", "SEC-18", "SEC-11", "CKS-02", "CKS-15", "CKS-14", "PRV-01", "LGL-06", "PRV-11", "MKT-03", "ACC-01", "ACC-10", "AIX-01"]) {
+  for (const id of ["KEY-01", "DAT-01", "PMT-01", "HST-04", "CKS-02", "CKS-15", "CKS-14", "PRV-01", "LGL-06", "PRV-11", "MKT-03", "ACC-01", "ACC-10", "AIX-01"]) {
     assert.ok(found.has(id), `expected ${id}, got ${[...found].join(", ")}`);
   }
   const titles = r.findings.map((f) => f.title);
@@ -44,7 +45,9 @@ test("finds legal pages linked the way AI builders do it", async () => {
 
 test("every finding uses an ID its check declares", async () => {
   const r = await scanRepository(fixture("leaky-app"));
-  for (const f of r.findings) assert.ok(CHECK_IDS.includes(f.checkId), f.checkId);
+  const declared = new Set(toCatalogIds(CHECK_IDS));
+  for (const f of r.findings) assert.ok(declared.has(f.checkId), f.checkId);
+  for (const f of r.findings) assert.ok(catalogItem(f.checkId), `${f.checkId} is in the catalogue`);
   assert.equal(r.checksRun, CHECK_IDS.length);
 });
 
@@ -53,7 +56,7 @@ test("second leaky web app: finds the new code checks", async () => {
     new Response(JSON.stringify({ results: [{}, { vulns: [{ id: "GHSA-test" }] }, {}] }))) as unknown as typeof fetch;
   const r = await scanRepository(fixture("leaky-web-2"), { network: true, fetch: osv });
   const found = ids(r);
-  for (const id of ["SEC-03", "SEC-07", "SEC-13", "SEC-16", "SEC-20", "SEC-23", "PRV-05", "PRV-25", "PRV-26", "PRV-30", "CKS-12", "CKS-16", "CKS-20", "LGL-07", "PAY-03", "PAY-14", "MKT-04", "MKT-06", "MKT-15", "ACC-02", "ACC-03", "UGC-03", "UGC-07", "IPL-03"]) {
+  for (const id of ["DAT-08", "AUT-02", "DAT-06", "SUP-01", "AUT-05", "CST-02", "PRV-05", "PRV-25", "PRV-26", "PRV-30", "CKS-12", "CKS-16", "CKS-20", "LGL-07", "PAY-03", "PAY-14", "MKT-04", "MKT-06", "MKT-15", "ACC-02", "ACC-03", "UGC-03", "UGC-07", "IPL-03"]) {
     assert.ok(found.has(id), `expected ${id}, got ${[...found].sort().join(", ")}`);
   }
   assert.ok(!found.has("PRV-01") && !found.has("PRV-11"), "privacy page and delete account exist");
@@ -61,7 +64,7 @@ test("second leaky web app: finds the new code checks", async () => {
 
 test("no network means no vulnerability lookup", async () => {
   const r = await scanRepository(fixture("leaky-web-2"));
-  assert.ok(!ids(r).has("SEC-16"));
+  assert.ok(!ids(r).has("SUP-01"));
 });
 
 test("phone app: finds app store issues", async () => {

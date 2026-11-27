@@ -10,8 +10,11 @@ ENV NODE_ENV=production \
 COPY package.json package-lock.json ./
 RUN npm ci --include=dev --ignore-scripts && npm cache clean --force
 
+# Git, to read commit history for deleted keys (read-only clone).
 # Chromium for the live site check, plus the system libraries it needs.
-RUN npx playwright install --with-deps --only-shell chromium \
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git ca-certificates \
+ && npx playwright install --with-deps --only-shell chromium \
  && chmod -R a+rx /ms-playwright \
  && rm -rf /var/lib/apt/lists/*
 

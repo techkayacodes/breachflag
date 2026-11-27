@@ -5,7 +5,9 @@ import { Suspense } from "react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { areaOf, areaOrder } from "@/lib/areas";
 import { AllChecks } from "./all-checks";
-import { decodeResults, tally, type AppProfile } from "@/coverage";
+import { ScanSteps, type Step } from "./scan-steps";
+import { decodeResults, tallyPillar, type AppProfile } from "@/coverage";
+import { PILLARS, pillarOf, toCatalogId, type Pillar } from "@/lib/catalog";
 import { FixPanel } from "./fix-panel";
 import { buildFixPrompt } from "@/lib/fix-prompt";
 import { createClient } from "@/lib/supabase/server";
@@ -19,6 +21,7 @@ type Scan = {
   id: string;
   target: string;
   status: "queued" | "running" | "done" | "failed";
+  progress?: Step[] | null;
   installation_id: number | null;
   commit_sha: string | null;
   created_at: string;
@@ -31,6 +34,8 @@ type Scan = {
     branch?: string;
     live?: { url?: string; pages?: string[]; note?: string } | null;
     results?: Record<string, string>;
+    trigger?: string;
+    changes?: { new: Change[]; resolved: Change[]; worse: Change[] } | null;
     profile?: AppProfile;
     mobile?: boolean;
     error?: string;
@@ -61,6 +66,7 @@ const SOURCE_LABEL: Record<string, string> = {
   lookup: "Found in public records",
   ai: "Found by AI review",
   evidence: "No evidence found",
+  connection: "Found in your connected services",
 };
 
 const BUTTON =
@@ -114,7 +120,7 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
   // Row level security means people can only load their own scans.
   const { data: scan } = await supabase
     .from("scans")
-    .select("id, target, status, installation_id, commit_sha, created_at, finished_at, summary")
+    .select("*") // includes progress once migration 0010 has run
     .eq("id", id)
     .maybeSingle<Scan>();
   if (!scan) notFound();
@@ -126,18 +132,22 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
       <section className="mt-8" aria-live="polite">
         <AutoRefresh />
         <h1 className="text-3xl font-semibold tracking-tight">{name}</h1>
-        <div className="mt-8 flex items-center gap-3">
-          <span className="relative flex h-3 w-3" aria-hidden="true">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-600 opacity-60 motion-reduce:animate-none" />
-            <span className="relative inline-flex h-3 w-3 rounded-full bg-red-600" />
-          </span>
-          <p className="text-zinc-200">
-            {scan.status === "queued" ? "Waiting to start…" : "Reading your code…"}
-          </p>
+        <div className="mt-8 rounded-xl border border-zinc-800 p-5">
+          <p className="font-medium">{scan.status === "queued" ? "Waiting to start" : "Scanning"}</p>
+          <div className="mt-4">
+            <ScanSteps
+              live
+              steps={
+                scan.progress?.length
+                  ? scan.progress
+                  : [{ label: scan.status === "queued" ? "Waiting for a free scanner" : "Starting", status: "running" }]
+              }
+            />
+          </div>
         </div>
-        <p className="mt-3 text-zinc-500">
-          This usually takes under a minute. You can leave this page; the
-          report will be on your dashboard when it&apos;s ready.
+        <p className="mt-4 text-sm text-zinc-500">
+          A full scan usually takes one to four minutes. You can leave this page;
+          the report will be on your dashboard when it&apos;s ready.
         </p>
       </section>
     );
@@ -170,6 +180,8 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
   for (const f of open) if (f.source !== "evidence") openCounts[f.severity]++;
 
   // Group by area; areas with the most serious open issues come first.
+  // Older scans stored security findings under SEC-xx IDs.
+  for (const f of all) f.check_id = toCatalogId(f.check_id);
   const groups = new Map<string, Finding[]>();
   for (const f of all) {
     const area = areaOf(f.check_id);
@@ -252,29 +264,73 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
 
       <ScopeNote scan={scan} />
 
-      {Object.keys(results).length > 0 && <Coverage counts={tally(results)} />}
+      {scan.summary?.changes && <Changes changes={scan.summary.changes} trigger={scan.summary.trigger} />}
 
-      {all.length === 0 ? (
-        <p className="mt-10 text-zinc-300">
-          No issues found by the checks we ran. That&apos;s a good sign, but it
-          doesn&apos;t mean your app is compliant.
-        </p>
-      ) : (
-        sortedGroups.map(([area, list]) => (
-          <section key={area} className="mt-12">
-            <h2 className="text-lg font-semibold">
-              {area}
-              <span className="ml-2 text-sm font-normal text-zinc-500">
-                {list.filter((f) => !f.resolved_at).length} open
+      {scan.progress && scan.progress.length > 0 && (
+        <details className="mt-4 rounded-xl border border-zinc-800">
+          <summary className="cursor-pointer px-5 py-3 text-sm text-zinc-300 hover:bg-zinc-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-600">
+            What this scan did ({scan.progress.length} steps)
+          </summary>
+          <div className="px-5 pb-5 pt-1">
+            <ScanSteps steps={scan.progress} />
+          </div>
+        </details>
+      )}
+
+      {PILLARS.map((pillar) => {
+        const pillarGroups = sortedGroups.filter(([, list]) => pillarOf(list[0].check_id) === pillar.id);
+        const openHere = pillarGroups.reduce((n, [, list]) => n + list.filter((f) => !f.resolved_at).length, 0);
+        return (
+          <section key={pillar.id} className="mt-14 border-t border-zinc-800 pt-8" aria-labelledby={`pillar-${pillar.id}`}>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id={`pillar-${pillar.id}`} className="text-2xl font-semibold tracking-tight">
+                {pillar.name}
+              </h2>
+              <span className="text-sm text-zinc-500">
+                {pillar.count} checks, {openHere} open
               </span>
-            </h2>
-            <ol className="mt-4 space-y-4">
-              {list.map((f) => (
-                <FindingCard key={f.id} finding={f} scanId={scan.id} />
-              ))}
-            </ol>
+            </div>
+            <p className="mt-1 text-sm text-zinc-400">{pillar.blurb}</p>
+            {Object.keys(results).length > 0 && <Coverage pillar={pillar.id} counts={tallyPillar(results, pillar.id)} />}
+            {pillarGroups.length === 0 ? (
+              <p className="mt-6 text-zinc-300">No {pillar.name.toLowerCase()} issues found by the checks we ran.</p>
+            ) : (
+              pillarGroups.map(([area, list]) => (
+                <section key={area} className="mt-10">
+                  <h3 className="text-lg font-semibold">
+                    {area}
+                    <span className="ml-2 text-sm font-normal text-zinc-500">
+                      {list.filter((f) => !f.resolved_at).length} open
+                    </span>
+                  </h3>
+                  <ol className="mt-4 space-y-4">
+                    {list.map((f) => (
+                      <FindingCard key={f.id} finding={f} scanId={scan.id} />
+                    ))}
+                  </ol>
+                </section>
+              ))
+            )}
           </section>
-        ))
+        );
+      })}
+
+      {Object.keys(results).length > 0 && (
+        <div className="mt-10 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-zinc-800 p-5">
+          <div className="max-w-lg">
+            <p className="font-medium">Get answers instead of &quot;No evidence found&quot;</p>
+            <p className="mt-1 text-sm text-zinc-400">
+              Optionally connect Supabase or Stripe with a read-only key, so we can check settings that aren&apos;t in your
+              code, like backups, leaked-password protection and tax.
+            </p>
+          </div>
+          <Link
+            href={`/dashboard/connections?repo=${encodeURIComponent(scan.target)}`}
+            className="rounded-lg border border-zinc-700 px-3 py-1.5 text-sm hover:bg-zinc-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+          >
+            Read-only connections
+          </Link>
+        </div>
       )}
 
       {Object.keys(results).length > 0 && scan.summary?.profile && (
@@ -374,7 +430,7 @@ function FindingCard({ finding: f, scanId }: { finding: Finding; scanId: string 
   );
 }
 
-function Coverage({ counts }: { counts: ReturnType<typeof tally> }) {
+function Coverage({ counts }: { counts: ReturnType<typeof tallyPillar>; pillar: Pillar }) {
   const rows: [string, number, string][] = [
     ["Issues found", counts.issue, "text-red-500"],
     ["No evidence found", counts.no_evidence, "text-zinc-200"],
@@ -384,9 +440,8 @@ function Coverage({ counts }: { counts: ReturnType<typeof tally> }) {
   if (counts.needs_site) rows.push(["Need your live site", counts.needs_site, "text-zinc-500"]);
   if (counts.pending) rows.push(["Not checked yet", counts.pending, "text-zinc-500"]);
   return (
-    <div className="mt-6 rounded-xl border border-zinc-800 p-5">
-      <p className="font-medium">All 323 checks</p>
-      <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
+    <div className="mt-5 rounded-xl border border-zinc-800 p-5">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
         {rows.map(([label, n, cls]) => (
           <div key={label} className="flex items-baseline justify-between gap-3">
             <dt className="text-zinc-400">{label}</dt>
@@ -394,6 +449,42 @@ function Coverage({ counts }: { counts: ReturnType<typeof tally> }) {
           </div>
         ))}
       </dl>
+    </div>
+  );
+}
+
+type Change = { checkId: string; title: string; severity: Severity };
+
+const TRIGGER: Record<string, string> = { push: "your latest code change", daily: "today's daily check", manual: "this scan" };
+
+function Changes({ changes, trigger }: { changes: { new: Change[]; resolved: Change[]; worse: Change[] }; trigger?: string }) {
+  const { new: fresh, resolved, worse } = changes;
+  if (!fresh.length && !resolved.length && !worse.length) {
+    return <p className="mt-4 text-sm text-zinc-400">No change since the last scan.</p>;
+  }
+  const group = (label: string, list: Change[], tone: string) =>
+    list.length ? (
+      <div>
+        <p className={`text-sm font-medium ${tone}`}>
+          {label} ({list.length})
+        </p>
+        <ul className="mt-1 space-y-0.5 text-sm text-zinc-300">
+          {list.slice(0, 6).map((c) => (
+            <li key={`${c.checkId}${c.title}`}>{c.title}</li>
+          ))}
+          {list.length > 6 && <li className="text-zinc-500">and {list.length - 6} more</li>}
+        </ul>
+      </div>
+    ) : null;
+  return (
+    <div className="mt-6 rounded-xl border border-zinc-700 p-5">
+      <p className="font-medium">Since the last scan</p>
+      <p className="mt-0.5 text-sm text-zinc-500">Found by {TRIGGER[trigger ?? "manual"] ?? "this scan"}.</p>
+      <div className="mt-4 grid gap-4 sm:grid-cols-3">
+        {group("New", fresh, "text-red-500")}
+        {group("Got worse", worse, "text-red-400")}
+        {group("Fixed", resolved, "text-zinc-200")}
+      </div>
     </div>
   );
 }

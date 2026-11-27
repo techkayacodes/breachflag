@@ -13,13 +13,19 @@ import { CLEARABLE_BY_LIVE, LIVE_CHECK_IDS, runLiveCheck } from "@/live";
 import { encodeResults, mergeProfiles, resolveResults, tally } from "@/coverage";
 import { LIVE_EXTRA_IDS, LIVE_TEXT_IDS } from "@/live/ids";
 import { runLookups } from "@/lookups";
+import { runSecurityLookups } from "@/lookups/security";
+import { AUTHORITATIVE, checkStripe, checkSupabase, type ConnectionResult } from "@/connections";
+import { connectionsConfigured, decrypt } from "@/lib/crypto";
 import { aiProvider, runAiReview } from "@/ai/review";
 import { runEvidence } from "@/evidence";
-import { BASELINE } from "@/lib/baseline-data";
+import { CATALOG, toCatalogIds } from "@/lib/catalog";
 import { verifySite } from "@/lib/site-verify";
-import { CHECK_IDS, scanRepository, type ScanResult } from "@/scanner";
+import { scanRepository, type ScanResult } from "@/scanner";
 import type { Finding } from "@/scanner/types";
-import { emailNewIssues, newIssuesSince } from "./alerts";
+import { notifyChanges } from "./notify";
+import { changesSince } from "./watch";
+import { CHECK_LABELS, Progress } from "./progress";
+import { scanGitHistory } from "@/history";
 
 const exec = promisify(execFile);
 export const MAX_DOWNLOAD_BYTES = 150 * 1024 * 1024;
@@ -64,6 +70,9 @@ export async function runScan(
     );
   }
 
+  const progress = new Progress(db, scan.id);
+  progress.start("Opening your repository on GitHub", scan.target);
+
   // GitHub only issues this token for repositories the user chose to share,
   // so a repository outside the installation fails here.
   const token = await installationToken(scan.installation_id);
@@ -76,6 +85,8 @@ export async function runScan(
     );
   }
 
+  progress.done(`${scan.target}, ${commit.branch} at ${commit.sha.slice(0, 7)}`);
+  progress.start("Downloading your code");
   let archive: Buffer;
   try {
     archive = await downloadTarball(
@@ -92,11 +103,25 @@ export async function runScan(
     }
     throw err;
   }
-  const result = await scanTarball(archive);
+  progress.done(`${(archive.length / 1024 / 1024).toFixed(1)} MB`);
+  progress.start("Reading your files");
+  const result = await scanTarball(archive, {
+    onLoaded: (n) => progress.done(`${n.toLocaleString("en-GB")} files read`),
+    onCheck: (name, found) => progress.add(CHECK_LABELS[name] ?? `Running ${name} checks`, found ? `${found} found` : "Nothing found", found),
+  });
+  progress.add("Checking your packages against the public vulnerability database");
   let findings: (Finding & { source: string })[] = result.findings.map((f) => ({ ...f, source: "code" }));
 
+  // Keys removed from the code but still in Git history.
+  progress.start("Reading your Git history for keys that were deleted but not revoked");
+  const history = await scanGitHistory(token, scan.target, [result.corpus.code, result.corpus.docs, result.corpus.site].join("\n"));
+  progress.done(history.commits ? `${history.commits} commit${history.commits === 1 ? "" : "s"} read` : "Couldn't read the history this time", history.findings.length);
+  findings.push(...history.findings.map((f) => ({ ...f, source: "code" })));
+
   // Live site: only if the user verified they control it, and it still checks out.
-  const live = await liveCheck(db, scan);
+  const live = await liveCheck(db, scan, (label) => progress.start(label));
+  if (live.result) progress.add("Live site checked", `${live.result.pages.length} page${live.result.pages.length === 1 ? "" : "s"} visited`, live.result.findings.length);
+  else progress.skip("Live site", live.note ?? "No live site added. Add one for the checks only a visit can do.");
   if (live.result) {
     const passed = new Set(live.result.passed);
     const codeIds = new Set(findings.map((f) => f.checkId));
@@ -105,7 +130,7 @@ export async function runScan(
       // Text checks re-run on live pages only add what the code didn't already find.
       ...live.result.findings
         .filter((f) => !(f.fromLiveText && codeIds.has(f.checkId)))
-        .map(({ fromLiveText: _drop, ...f }) => ({ ...f, source: "live" })),
+        .map((f) => ({ ...f, fromLiveText: undefined, source: "live" })),
     ];
   }
   const profile = live.result?.profile ? mergeProfiles(result.profile, live.result.profile) : result.profile;
@@ -115,22 +140,41 @@ export async function runScan(
   if (live.result?.text) {
     for (const m of live.result.text.matchAll(/\b(Z[AB]\d{6}|Z\d{7})\b/g)) if (!ids.icoRefs.includes(m[1])) ids.icoRefs.push(m[1]);
   }
-  const lookups = await runLookups(ids, profile).catch(() => ({ findings: [], ran: [] as string[] }));
+  progress.start("Checking public records: domains, the ICO register and app store listings");
+  const lookups = await runLookups(ids, profile).catch(() => ({ findings: [] as Finding[], ran: [] as string[] }));
+  const secLookups = await runSecurityLookups({ domains: ids.domains, packages: result.packages }).catch(() => ({ findings: [], ran: [] as string[] }));
+  const repoFacts = repoFindings(commit, profile);
+  lookups.findings.push(...secLookups.findings, ...repoFacts.findings);
+  lookups.ran.push(...secLookups.ran, ...repoFacts.ran);
+  progress.done(`${lookups.ran.length} lookups`, lookups.findings.length);
   const codeIds = new Set(findings.map((f) => f.checkId));
   findings.push(...lookups.findings.filter((f) => !codeIds.has(f.checkId)).map((f) => ({ ...f, source: "lookup" })));
 
+  // Optional read-only connections (Supabase, Stripe): the live settings win over guesses from code.
+  const conn = await checkConnections(db, scan, progress);
+  if (conn.ran.length) {
+    const passedNow = new Set(conn.passed);
+    findings = findings.filter((f) => !(AUTHORITATIVE.includes(f.checkId) && passedNow.has(f.checkId) && f.source !== "connection"));
+    const have = new Set(findings.map((f) => `${f.checkId}|${f.source}`));
+    findings.push(...conn.findings.filter((f) => !have.has(`${f.checkId}|connection`)).map((f) => ({ ...f, source: "connection" })));
+  }
+
   // AI review: at most once a day for automatic re-scans, to keep costs flat.
-  const ai = await aiReview(db, scan, result.aiPack, profile, live.result?.text);
+  if (aiProvider()) progress.start("AI review: reading your policies, copy and code for the checks that need judgement");
+  const ai = await aiReview(db, scan, result.aiPack, profile, live.result?.text, commit.sha);
+  if (aiProvider()) progress.done(`${ai.ran.length} checks judged`, ai.findings.length);
   const seen = new Set(findings.map((f) => f.checkId));
   findings.push(...ai.findings.filter((f) => !seen.has(f.checkId)).map((f) => ({ ...f, source: "ai" })));
 
-  const ranSoFar = new Set([...result.ran, ...(live.result?.ran ?? []), ...lookups.ran, ...ai.ran]);
+  const ranSoFar = new Set([...result.ran, ...history.ran, ...(live.result?.ran ?? []), ...lookups.ran, ...conn.ran, ...ai.ran]);
   // Evidence checks for everything still open. Live-only checks stay "needs your live site".
-  const liveOnlyIds = new Set([...LIVE_CHECK_IDS, ...LIVE_EXTRA_IDS, ...LIVE_TEXT_IDS, ...(ids.domains.length ? [] : ["SEC-31"])].filter((id) => !result.ran.includes(id)));
+  const liveOnlyIds = new Set(toCatalogIds([...LIVE_CHECK_IDS, ...LIVE_EXTRA_IDS, ...LIVE_TEXT_IDS, ...(ids.domains.length ? [] : ["SEC-31", "HST-07", "HST-08", "ABU-07"])]).filter((id) => !result.ran.includes(id)));
   const found = new Set(findings.map((f) => f.checkId));
-  const open = BASELINE.map((b) => b.id).filter((id) => !ranSoFar.has(id) && !found.has(id) && !(liveOnlyIds.has(id) && !live.result));
+  const open = CATALOG.map((b) => b.id).filter((id) => !ranSoFar.has(id) && !found.has(id) && !(liveOnlyIds.has(id) && !live.result));
+  progress.start("Looking for evidence of how you run things (backups, breach plan, supplier agreements)");
   const evidence = runEvidence(result.corpus, profile, open, live.result?.text);
-  findings.push(...evidence.findings.map(({ noEvidence: _n, ...f }) => ({ ...f, source: "evidence" })));
+  progress.done(`${evidence.ran.length} checked`, evidence.findings.length);
+  findings.push(...evidence.findings.map((f) => ({ ...f, noEvidence: undefined, source: "evidence" })));
 
   const ran = new Set([...ranSoFar, ...evidence.ran]);
   const results = resolveResults({
@@ -146,7 +190,11 @@ export async function runScan(
   const counts = { high: 0, med: 0, low: 0 };
   for (const f of findings) if (f.source !== "evidence") counts[f.severity]++;
   const trigger = scan.summary?.trigger ?? "manual";
-  const fresh = await newIssuesSince(db, scan, findings).catch(() => ({ count: 0, titles: [] as string[], previousScanId: null }));
+  const changes = await changesSince(db, scan, findings).catch(() => ({ new: [], resolved: [], worse: [], previousScanId: null }));
+  const fresh = { count: changes.new.length, titles: changes.new.map((c) => c.title), previousScanId: changes.previousScanId };
+
+  progress.add("Writing your report", `${findings.length} issue${findings.length === 1 ? "" : "s"} across ${ran.size} checks`);
+  await progress.settle();
 
   if (findings.length > 0) {
     const rows = findings.map((f) => ({
@@ -183,6 +231,7 @@ export async function runScan(
       ai: ai.at ? { at: ai.at, ran: ai.ran, model: ai.model } : null,
       trigger,
       newIssues: fresh.count,
+      changes: changes.previousScanId ? { new: changes.new.slice(0, 50), resolved: changes.resolved.slice(0, 50), worse: changes.worse.slice(0, 50) } : null,
       previousScanId: fresh.previousScanId,
       mobile: result.mobile,
       live: live.result
@@ -198,7 +247,9 @@ export async function runScan(
     .eq("id", scan.id);
   if (updateError)
     throw new Error(`Saving scan failed: ${updateError.message}`);
-  if (trigger === "push" && fresh.count > 0) await emailNewIssues(db, scan, fresh.titles);
+  if ((trigger === "push" || trigger === "daily") && changes.new.length + changes.worse.length > 0) {
+    await notifyChanges(db, scan, changes).catch(() => 0);
+  }
 }
 
 /** Unpacks a GitHub tarball into a temporary folder, runs fn on it, then deletes it. */
@@ -224,13 +275,17 @@ export async function withExtractedRepo<T>(archive: Buffer, fn: (repoDir: string
 }
 
 /** Unpacks a GitHub tarball into a temporary folder, scans it, then deletes it. */
-export async function scanTarball(archive: Buffer): Promise<ScanResult> {
-  return withExtractedRepo(archive, (dir) => scanRepository(dir, { network: true }));
+export async function scanTarball(
+  archive: Buffer,
+  hooks: { onLoaded?: (n: number) => void; onCheck?: (name: string, found: number) => void } = {},
+): Promise<ScanResult> {
+  return withExtractedRepo(archive, (dir) => scanRepository(dir, { network: true, ...hooks }));
 }
 
 async function liveCheck(
   db: SupabaseClient,
   scan: ScanRow,
+  onStep?: (label: string) => void,
 ): Promise<{ result?: Awaited<ReturnType<typeof runLiveCheck>>; url?: string; note?: string }> {
   const { data: site } = await db
     .from("sites")
@@ -247,7 +302,7 @@ async function liveCheck(
     };
   }
   try {
-    return { url, result: await runLiveCheck(url, { executablePath: process.env.CHROMIUM_PATH || undefined }) };
+    return { url, result: await runLiveCheck(url, { executablePath: process.env.CHROMIUM_PATH || undefined, onStep }) };
   } catch {
     return { url, note: "The live site check didn't finish this time. Your code checks are below; try scanning again." };
   }
@@ -261,12 +316,13 @@ async function aiReview(
   pack: string,
   profile: Parameters<typeof runAiReview>[1],
   liveText?: string,
+  sha?: string,
 ): Promise<AiOutcome> {
   if (!aiProvider()) return { findings: [], ran: [] };
-  if ((scan.summary?.trigger ?? "manual") === "push") {
+  if (["push", "daily"].includes(scan.summary?.trigger ?? "manual")) {
     const { data: prev } = await db
       .from("scans")
-      .select("id, summary")
+      .select("id, summary, commit_sha")
       .eq("user_id", scan.user_id)
       .eq("target", scan.target)
       .eq("status", "done")
@@ -274,7 +330,10 @@ async function aiReview(
       .limit(1)
       .maybeSingle();
     const prevAi = (prev?.summary as { ai?: { at: string; ran: string[]; model?: string } } | null)?.ai;
-    if (prev && prevAi && Date.now() - new Date(prevAi.at).getTime() < 24 * 3600_000) {
+    const age = prevAi ? Date.now() - new Date(prevAi.at).getTime() : Infinity;
+    // Pushes reuse a review from the last day; daily checks reuse it for a week while the code is unchanged.
+    const reuse = scan.summary?.trigger === "daily" ? prev?.commit_sha === sha && age < 7 * 24 * 3600_000 : age < 24 * 3600_000;
+    if (prev && prevAi && reuse) {
       const { data: rows } = await db
         .from("findings")
         .select("check_id, severity, title, detail, fix, evidence")
@@ -294,4 +353,57 @@ async function aiReview(
   }
   const r = await runAiReview(pack, profile, { liveText }).catch(() => ({ findings: [], ran: [] as string[] }));
   return { findings: r.findings, ran: r.ran, at: r.ran.length ? new Date().toISOString() : undefined, model: "model" in r ? r.model : undefined };
+}
+
+/** KEY-15 and SUP-08, from what GitHub says about the repository. */
+export function repoFindings(
+  commit: { private?: boolean; protected?: boolean | null; branch: string },
+  profile: { accounts: boolean; payments: boolean },
+): { findings: Finding[]; ran: string[] } {
+  const findings: Finding[] = [];
+  const ran: string[] = [];
+  if (commit.private !== undefined) {
+    ran.push("KEY-15");
+    if (!commit.private && (profile.accounts || profile.payments)) {
+      findings.push({ checkId: "KEY-15", severity: "med", title: "Your app's repository is public", detail: "Anyone can read your code, including how sign-in, payments and database rules work, and any key that was ever committed. That's fine for open source, but most products mean to be private.", fix: "If it isn't meant to be open source, make the repository private in GitHub settings and revoke any key that was ever committed." });
+    }
+  }
+  if (commit.protected !== null && commit.protected !== undefined) {
+    ran.push("SUP-08");
+    if (!commit.protected) {
+      findings.push({ checkId: "SUP-08", severity: "low", title: `"${commit.branch}" has no branch protection`, detail: "Anyone with write access, or one stolen GitHub login, can push straight to the branch your app deploys from, or rewrite its history.", fix: "Add a branch rule in GitHub (Settings, Branches): block force pushes and deletion, and require pull requests if more than one person works on it." });
+    }
+  }
+  return { findings, ran };
+}
+
+async function checkConnections(
+  db: SupabaseClient,
+  scan: ScanRow,
+  progress: Progress,
+): Promise<ConnectionResult> {
+  const out: ConnectionResult = { findings: [], ran: [], passed: [] };
+  if (!connectionsConfigured()) return out;
+  const { data: rows } = await db
+    .from("provider_connections")
+    .select("id, provider, secret_enc, meta")
+    .eq("user_id", scan.user_id)
+    .eq("repo", scan.target);
+  for (const row of rows ?? []) {
+    const name = row.provider === "supabase" ? "Supabase" : "Stripe";
+    progress.start(`Reading your ${name} settings (read-only)`);
+    let r: ConnectionResult;
+    try {
+      const secret = decrypt(row.secret_enc as string);
+      r = row.provider === "supabase" ? await checkSupabase(String((row.meta as { ref?: string }).ref ?? ""), secret) : await checkStripe(secret);
+    } catch {
+      r = { findings: [], ran: [], passed: [], error: "Couldn't read this connection. Connect it again." };
+    }
+    await db.from("provider_connections").update({ last_checked_at: new Date().toISOString(), last_error: r.error ?? null }).eq("id", row.id);
+    progress.done(r.error ?? `${r.ran.length} settings checked`, r.findings.length);
+    out.findings.push(...r.findings);
+    out.ran.push(...r.ran);
+    out.passed.push(...r.passed);
+  }
+  return out;
 }

@@ -63,6 +63,18 @@ export async function headerAndFileProbes(site: URL, opts: ProbeOptions): Promis
     });
   }
 
+  // ABU-08: framing protection on its own.
+  if (!h.get("x-frame-options") && !/frame-ancestors/i.test(csp)) {
+    findings.push({
+      checkId: "ABU-08",
+      severity: "low",
+      title: "Your pages can be framed by other sites",
+      detail: "Without X-Frame-Options or a frame-ancestors rule, another site can load yours invisibly and trick visitors into clicking buttons (clickjacking).",
+      fix: "Send X-Frame-Options: DENY, or Content-Security-Policy: frame-ancestors 'self'.",
+      file: site.href,
+    });
+  }
+
   // SEC-12: CORS that lets any site make signed-in requests.
   const evil = "https://evil.example";
   for (const path of ["/", "/api", "/api/me", "/api/user"]) {

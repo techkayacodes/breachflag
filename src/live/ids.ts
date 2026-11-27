@@ -21,7 +21,7 @@ export const LIVE_TEXT_IDS = [
 ];
 
 /** Checks the live visit can run when the right pages exist. */
-export const LIVE_EXTRA_IDS = ["CKS-25", "ACC-04", "ACC-05", "ACC-09", "ACC-13", "ACC-17", "PAY-06", "PAY-30", "PRV-31"];
+export const LIVE_EXTRA_IDS = ["KEY-03", "ABU-08", "CKS-25", "ACC-04", "ACC-05", "ACC-09", "ACC-13", "ACC-17", "PAY-06", "PAY-30", "PRV-31"];
 
 /** Code findings the live check can overrule when it finds the thing on the real site. */
 export const CLEARABLE_BY_LIVE = ["PRV-01", "LGL-06"];

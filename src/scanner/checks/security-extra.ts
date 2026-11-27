@@ -3,7 +3,7 @@ import { anyIn, at, code, findIn, hasDep } from "./helpers";
 
 // Security checks beyond secrets and database rules.
 
-const AUTH_SIGNALS = new RegExp(
+export const AUTH_SIGNALS = new RegExp(
   [
     String.raw`\b(getUser|getSession|getClaims|getServerSession|currentUser|requireAuth|withAuth|verifyIdToken|verifyToken|jwtVerify|clerkClient|getAuth|validateRequest|isAuthenticated|ensureAuth)\b`,
     String.raw`\bauth\(\s*\)`,
@@ -17,10 +17,10 @@ const DATA_SIGNALS =
   /\b(supabase\s*\.\s*(from|rpc|storage)|prisma\.\w+\.|drizzle|db\s*\.\s*(select|insert|update|delete|query|execute)|\.from\([^)]*\)\s*\.\s*(select|insert|update|delete|upsert)|sql`|mongoose|firestore|getDocs?\(|collection\(|chat\.completions\.create|messages\.create|generateText\(|streamText\(|generateObject\(|streamObject\()/i;
 const PUBLIC_ROUTE = /(webhook|callback|health|status|og|sitemap|robots|cron|public|auth\/)/i;
 
-const RATE_LIMIT_SIGNALS =
+export const RATE_LIMIT_SIGNALS =
   /\b(ratelimit|rate-limit|rateLimit|RateLimiter|limiter|throttle|@upstash\/ratelimit|express-rate-limit|slowDown|turnstile|hcaptcha|recaptcha|arcjet)\b/i;
 
-function isHandler(f: SourceFile): boolean {
+export function isHandler(f: SourceFile): boolean {
   if (/(^|\/)app\/.*\/route\.[cm]?[jt]s$/.test(f.path)) return true;
   if (/(^|\/)pages\/api\//.test(f.path)) return true;
   if (/(^|\/)supabase\/functions\/[^/]+\/index\.[jt]s$/.test(f.path)) return true;
@@ -30,7 +30,7 @@ function isHandler(f: SourceFile): boolean {
 
 export const securityExtraCheck: Check = {
   name: "security-extra",
-  ids: ["SEC-03", "SEC-07", "SEC-13", "SEC-16", "SEC-20", "SEC-23"],
+  ids: ["SEC-03", "SEC-07", "SEC-13", "SEC-16", "SEC-20", "SEC-23", "SUP-04"],
   async run(ctx) {
     const findings: Finding[] = [];
     const files = code(ctx);
@@ -113,6 +113,17 @@ export const securityExtraCheck: Check = {
         ctx.lockPackages.filter((p) => !p.dev),
         ctx.options.fetch ?? fetch,
       );
+      const malicious = vulnerable.filter((v) => v.ids.some((id) => id.startsWith("MAL-")));
+      if (malicious.length > 0) {
+        findings.push({
+          checkId: "SUP-04",
+          severity: "high",
+          title: `${malicious.length} package${malicious.length === 1 ? "" : "s"} flagged as malicious`,
+          detail: `These packages are listed as malware in the public OSV database: ${malicious.map((v) => `${v.name}@${v.version}`).join(", ")}. Malicious packages usually steal keys or tokens when they're installed.`,
+          fix: "Remove them now, rotate every key the machine or build server could reach, and check how they got in (often a mistyped or AI-invented package name).",
+          evidence: malicious[0].ids.find((id) => id.startsWith("MAL-")),
+        });
+      }
       if (vulnerable.length > 0) {
         findings.push({
           checkId: "SEC-16",

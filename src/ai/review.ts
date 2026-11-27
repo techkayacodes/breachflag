@@ -1,4 +1,4 @@
-import { BASELINE } from "@/lib/baseline-data";
+import { CATALOG } from "@/lib/catalog";
 import type { AppProfile } from "@/coverage/profile";
 import { notApplicableReason } from "@/coverage/applies";
 import type { Finding, RepoContext } from "@/scanner/types";
@@ -17,7 +17,7 @@ export const AI_IDS = [
   "PAY-15", "PAY-28",
   "MKT-17", "MKT-18", "MKT-20", "MKT-23",
   "AIX-04", "AIX-05", "AIX-06", "AIX-08", "AIX-15", "AIX-17", "AIX-19", "AIX-20", "AIX-22", "AIX-24",
-  "SEC-24",
+  "DAT-21", "DAT-16", "PMT-07", "AUT-15", "AUT-18", "CST-14",
   "KID-03", "KID-10", "KID-12", "KID-13",
   "UGC-12", "UGC-19", "UGC-20",
   "IPL-08", "IPL-10", "IPL-11", "IPL-15", "IPL-16", "IPL-17",
@@ -82,7 +82,7 @@ export async function runAiReview(
   const chosen = opts.apiKey !== undefined ? { provider: opts.provider ?? "anthropic", apiKey: opts.apiKey } : aiProvider();
   if (!chosen?.apiKey) return { findings: [], ran: [] };
   const { provider, apiKey } = chosen;
-  const items = BASELINE.filter((b) => AI_IDS.includes(b.id) && !notApplicableReason(b.id, profile));
+  const items = CATALOG.filter((b) => AI_IDS.includes(b.id) && !notApplicableReason(b.id, profile));
   if (!items.length) return { findings: [], ran: [] };
   const model = opts.model ?? process.env.BREACHFLAG_AI_MODEL ?? DEFAULT_MODEL[provider];
   const bundle = opts.liveText ? `${pack}\n\n## Live site text\n${plainText(opts.liveText).slice(0, 30_000)}`.slice(0, MAX_PACK + 30_000) : pack;

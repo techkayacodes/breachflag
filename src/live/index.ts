@@ -9,6 +9,7 @@ import { detectProfile, type AppProfile } from "@/coverage/profile";
 import { HOST_VENDORS, OVERLAY_HOSTS, TRACKING_COOKIES, vendorFor, type HostVendor } from "./vendors";
 
 import { LIVE_CHECK_IDS, LIVE_TEXT_IDS } from "./ids";
+import { toCatalogFindings, toCatalogIds } from "@/lib/catalog";
 
 export { CLEARABLE_BY_LIVE, LIVE_CHECK_IDS } from "./ids";
 
@@ -26,7 +27,11 @@ export type LiveResult = {
   text?: string;
 };
 
-export type LiveOptions = ProbeOptions & { executablePath?: string };
+export type LiveOptions = ProbeOptions & {
+  executablePath?: string;
+  /** Called as each stage starts, for the live progress list. */
+  onStep?: (label: string) => void;
+};
 
 const AXE_MAP: Record<string, { id: string; title: (n: number) => string; fix: string }> = {
   "image-alt": { id: "ACC-01", title: (n) => `${n} image${n === 1 ? "" : "s"} on your live site with no alt text`, fix: "Add alt text that describes each image, or alt=\"\" if it's decorative." },
@@ -87,6 +92,14 @@ export async function runLiveCheck(siteUrl: string, opts: LiveOptions = {}): Pro
   const browser = await chromium.launch({ executablePath: opts.executablePath, headless: true });
   try {
     const context = await newSafeContext(browser, opts.allowPrivate);
+    const step = (label: string) => {
+      try {
+        opts.onStep?.(label);
+      } catch {
+        // ignore
+      }
+    };
+    step(`Visiting ${site.host}`);
     const home = await visitPage(context, site.href);
     pages.push(site.href);
     if (!home.ok) {
@@ -111,6 +124,7 @@ export async function runLiveCheck(siteUrl: string, opts: LiveOptions = {}): Pro
     // Legal pages: visit privacy and terms to read them.
     const privacyHref = findLink(home, /privacy/i);
     const termsHref = findLink(home, /\bterms\b|conditions|\btos\b/i);
+    if (privacyHref || termsHref) step("Reading your privacy policy and terms on the live site");
     const privacy = privacyHref ? await visitPage(context, privacyHref, { audit: false, collectBundles: false }) : undefined;
     const terms = termsHref && termsHref !== privacyHref ? await visitPage(context, termsHref, { audit: false, collectBundles: false }) : undefined;
     for (const p of [privacy, terms]) if (p?.ok) pages.push(p.url);
@@ -129,6 +143,7 @@ export async function runLiveCheck(siteUrl: string, opts: LiveOptions = {}): Pro
       const href = findLink(home, re) ?? findLink(privacy ?? home, re);
       if (!href || seenHref.has(href) || new URL(href).origin !== site.origin) continue;
       seenHref.add(href);
+      step(`Visiting ${new URL(href).pathname}`);
       const v = await visitPage(context, href, { audit, collectBundles: false });
       if (v.ok) {
         extra[name] = v;
@@ -190,6 +205,7 @@ export async function runLiveCheck(siteUrl: string, opts: LiveOptions = {}): Pro
       });
     }
     if (home.consent.reject) {
+      step("Clicking Reject on your cookie banner and watching what still loads");
       const after = await visitAfterReject(await newSafeContext(browser, opts.allowPrivate), site.href);
       const still = after ? vendorsIn(after, ["analytics", "advertising", "session-replay"]) : [];
       if (still.length > 0) {
@@ -421,6 +437,7 @@ export async function runLiveCheck(siteUrl: string, opts: LiveOptions = {}): Pro
     for (const f of leaked) {
       findings.push({
         ...f,
+        checkId: "KEY-03",
         title: `${f.title.replace(" in the code", "")} in your live site's JavaScript`,
         detail: "This key is in the JavaScript your site sends to every visitor. Anyone can open developer tools and copy it.",
         file: site.href,
@@ -482,7 +499,8 @@ export async function runLiveCheck(siteUrl: string, opts: LiveOptions = {}): Pro
     }
 
     // --- Keyboard, focus, media and flows ---
-    const ran = new Set<string>(LIVE_CHECK_IDS);
+    const ran = new Set<string>([...LIVE_CHECK_IDS, "KEY-03", "ABU-08"]);
+    step("Using your site with only a keyboard");
     const keys = await probeInteractions(context, site.href);
     if (keys) {
       if (banner) {
@@ -619,7 +637,7 @@ export async function runLiveCheck(siteUrl: string, opts: LiveOptions = {}): Pro
     const dns = await emailDnsProbe(site);
     findings.push(...dns.findings);
 
-    return { findings, checksRun: ran.size, pages, passed, ran: [...ran], profile, text: allText.slice(0, 200_000) };
+    return { findings: toCatalogFindings(findings), checksRun: ran.size, pages, passed: toCatalogIds(passed), ran: toCatalogIds(ran), profile, text: allText.slice(0, 200_000) };
   } finally {
     await browser.close();
   }

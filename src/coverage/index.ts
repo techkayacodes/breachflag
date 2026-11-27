@@ -1,11 +1,11 @@
-import { BASELINE } from "@/lib/baseline-data";
+import { CATALOG, type Pillar, pillarOf, toCatalogId } from "@/lib/catalog";
 import { notApplicableReason } from "./applies";
 import type { AppProfile } from "./profile";
 
 export { detectProfile, mergeProfiles, type AppProfile } from "./profile";
 export { notApplicableReason } from "./applies";
 
-// Every one of the 323 checks ends a scan with exactly one result:
+// Every check (292 compliance, 150 security) ends a scan with exactly one result:
 //   issue        an engine found a problem
 //   no_evidence  an evidence check looked and found nothing showing it's handled
 //   clear        an engine ran the check and found nothing
@@ -42,7 +42,7 @@ export function resolveResults({ profile, ran, liveOnly, liveRan, findings }: Re
   const issue = new Set(findings.filter((f) => f.source !== "evidence").map((f) => f.checkId));
   const noEvidence = new Set(findings.filter((f) => f.source === "evidence").map((f) => f.checkId));
   const out: Record<string, Result> = {};
-  for (const { id } of BASELINE) {
+  for (const { id } of CATALOG) {
     // A real issue always shows, even if detection thought the check didn't apply.
     if (issue.has(id)) out[id] = "issue";
     else if (notApplicableReason(id, profile)) out[id] = "na";
@@ -59,11 +59,19 @@ export function encodeResults(r: Record<string, Result>): Record<string, string>
 }
 
 export function decodeResults(r: Record<string, string> | undefined | null): Record<string, Result> {
-  return Object.fromEntries(Object.entries(r ?? {}).map(([k, v]) => [k, FROM_CODE[v] ?? "pending"]));
+  // Older scans stored security results under SEC-xx IDs.
+  return Object.fromEntries(Object.entries(r ?? {}).map(([k, v]) => [toCatalogId(k), FROM_CODE[v] ?? "pending"]));
 }
 
 export function tally(r: Record<string, Result>): Record<Result, number> {
   const t: Record<Result, number> = { issue: 0, no_evidence: 0, clear: 0, na: 0, needs_site: 0, pending: 0 };
   for (const v of Object.values(r)) t[v]++;
+  return t;
+}
+
+/** Totals for one area of the product (compliance or security). */
+export function tallyPillar(r: Record<string, Result>, pillar: Pillar): Record<Result, number> {
+  const t: Record<Result, number> = { issue: 0, no_evidence: 0, clear: 0, na: 0, needs_site: 0, pending: 0 };
+  for (const [id, v] of Object.entries(r)) if (pillarOf(id) === pillar) t[v]++;
   return t;
 }

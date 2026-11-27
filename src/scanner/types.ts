@@ -39,6 +39,10 @@ export type ScanOptions = {
   /** Allow checks that call outside services (e.g. the OSV vulnerability database). */
   network?: boolean;
   fetch?: typeof fetch;
+  /** Called as each check group finishes: its name and how many issues it found. */
+  onCheck?: (name: string, found: number) => void;
+  /** Called after the files are read. */
+  onLoaded?: (files: number) => void;
 };
 
 export type RepoContext = {

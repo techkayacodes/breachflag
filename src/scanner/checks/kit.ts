@@ -1,11 +1,12 @@
 import { BASELINE } from "@/lib/baseline-data";
+import { SECURITY } from "@/lib/security-data";
 import { lineOf } from "../files";
 import type { Finding, RepoContext, SourceFile } from "../types";
 import { code, isTestPath } from "./helpers";
 
 // Small helpers shared by the deeper checks.
 
-const SEVERITY = new Map(BASELINE.map((b) => [b.id, b.severity]));
+const SEVERITY = new Map([...BASELINE, ...SECURITY].map((b) => [b.id, b.severity]));
 
 /** A finding for a baseline check, with the baseline's severity unless given. */
 export function issue(

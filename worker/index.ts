@@ -4,6 +4,8 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { runScan, UserFacingError, type ScanRow } from "./run-scan";
+import { queueDailyScans } from "./watch";
+import { sendWeeklyEmails } from "./notify";
 
 const POLL_MS = 3000;
 const STUCK_AFTER_MINUTES = 15;
@@ -61,7 +63,17 @@ async function tick(): Promise<boolean> {
 async function main() {
   log("scan server started");
   let lastStuckCheck = 0;
+  let lastWatch = 0;
   while (!stopping) {
+    if (Date.now() - lastWatch > 15 * 60_000) {
+      lastWatch = Date.now();
+      await queueDailyScans(db)
+        .then((n) => n && log("queued daily scans", { count: n }))
+        .catch((e) => log("daily watch failed", { error: String(e) }));
+      await sendWeeklyEmails(db)
+        .then((n) => n && log("sent weekly emails", { count: n }))
+        .catch((e) => log("weekly email failed", { error: String(e) }));
+    }
     if (Date.now() - lastStuckCheck > 60_000) {
       await failStuckScans().catch((e) => log("stuck check failed", { error: String(e) }));
       lastStuckCheck = Date.now();

@@ -1,3 +1,4 @@
+import { ReadOnlyNote } from "@/components/read-only-note";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -157,6 +158,7 @@ function ConnectGitHub() {
       >
         Connect GitHub
       </a>
+      <ReadOnlyNote className="mt-4" />
 
       <h2 className="mt-14 text-lg font-semibold tracking-tight">Your code isn&apos;t on GitHub yet?</h2>
       <ul className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -282,7 +284,7 @@ function AppCard({
           {repo.private ? ", private" : ", public"}
           {plan
             ? plan.plan === "monthly"
-              ? ", monthly plan"
+              ? ", watched daily"
               : `, pass until ${new Date(plan.paid_until).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`
             : ""}
         </p>

@@ -13,7 +13,7 @@ export async function queueScan(
     installationId,
     repo,
     trigger = "manual",
-  }: { userId: string; installationId: number; repo: string; trigger?: "manual" | "push" },
+  }: { userId: string; installationId: number; repo: string; trigger?: "manual" | "push" | "daily" },
 ): Promise<string | null> {
   const { data: active } = await admin
     .from("scans")
