@@ -4,7 +4,8 @@ import { Suspense } from "react";
 import { githubLogin } from "@/lib/github/identity";
 import { createClient } from "@/lib/supabase/server";
 import { deleteAccount, openBillingPortal } from "../actions";
-import { addWebhook, connectTelegram, removeChannel, setWeeklyEmail, testChannel } from "./alert-actions";
+import { addWebhook, connectTelegram, removeChannel, revokeAgentKey, setWeeklyEmail, testChannel } from "./alert-actions";
+import { AgentConnect } from "./agent-connect";
 import { PushToggle } from "./push-toggle";
 
 export const metadata: Metadata = { title: "Settings | BreachFlag" };
@@ -24,6 +25,7 @@ const ALERT_MESSAGES: Record<string, string> = {
   "bad-discord": "That isn't a Discord webhook address. It should start https://discord.com/api/webhooks/",
   "no-telegram": "Telegram alerts aren't switched on for BreachFlag yet.",
   removed: "Removed.",
+  "key-revoked": "Key revoked. Agents using it can no longer reach BreachFlag.",
   "test-sent": "Test alert sent.",
   "test-failed": "The test alert didn't go through. Check the address, or remove it and add it again.",
   "weekly-on": "Weekly email summary turned on.",
@@ -46,9 +48,10 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
   const { error, alerts } = await searchParams;
-  const [{ data: channels }, { data: alertSettings }] = await Promise.all([
+  const [{ data: channels }, { data: alertSettings }, { data: agentKeys }] = await Promise.all([
     supabase.from("notification_channels").select("id, kind, label, last_error, created_at").order("created_at"),
     supabase.from("notification_settings").select("weekly_email").maybeSingle(),
+    supabase.from("api_tokens").select("id, name, prefix, created_at, last_used_at").order("created_at"),
   ]);
 
   const { data: plans } = await supabase
@@ -195,6 +198,35 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
             </button>
           </form>
         </div>
+      </section>
+
+      <section id="agents" className="mt-10 scroll-mt-8 border-t border-zinc-800 pt-6">
+        <h2 className="text-lg font-semibold">Your coding agent</h2>
+        <p className="mt-2 text-sm text-zinc-400">
+          Connect Claude, Cursor or another agent to BreachFlag. It can then list your issues, read the fix prompt and
+          ask for a re-scan. It still can&apos;t change anything on its own: it only fixes what you ask it to.
+        </p>
+        <div className="mt-5">
+          <AgentConnect />
+        </div>
+        {agentKeys && agentKeys.length > 0 && (
+          <ul className="mt-4 divide-y divide-zinc-800 rounded-lg border border-zinc-800 text-sm">
+            {agentKeys.map((k) => (
+              <li key={k.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                <span>
+                  {k.name} <span className="text-zinc-500">({k.prefix}…)</span>
+                  <span className="ml-2 text-zinc-500">
+                    {k.last_used_at ? `last used ${new Date(k.last_used_at).toLocaleDateString("en-GB", { dateStyle: "medium" })}` : "not used yet"}
+                  </span>
+                </span>
+                <form action={revokeAgentKey}>
+                  <input type="hidden" name="id" value={k.id} />
+                  <button className="text-zinc-400 underline underline-offset-4 hover:text-white">Revoke</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section className="mt-10 border-t border-zinc-800 pt-6">
