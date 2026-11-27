@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { listInstallationRepos, uninstall } from "@/lib/github/app";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { queueScan } from "@/lib/scans";
+import { canScan, customerFor, grantFromSession, PLANS, priceId, stripe, type PlanId } from "@/lib/billing";
+import { headers } from "next/headers";
 import { verifySite } from "@/lib/site-verify";
 import { QUESTION_CHECK_IDS, QUESTIONS, questionFindings, step1Complete, type Answers } from "@/lib/questions";
 import { hostIsPublic, normaliseSiteUrl } from "@/lib/url-safety";
@@ -34,7 +36,9 @@ export async function startScan(formData: FormData) {
   const repos = await listInstallationRepos(installationId).catch(() => []);
   if (!repos.some((r) => r.full_name === repo)) redirect("/dashboard?scan=error");
 
-  const scanId = await queueScan(createAdminClient(), {
+  const admin = createAdminClient();
+  if (!(await canScan(admin, user, repo))) redirect(`/dashboard/buy?repo=${encodeURIComponent(repo)}`);
+  const scanId = await queueScan(admin, {
     userId: user.id,
     installationId,
     repo,
@@ -84,6 +88,17 @@ export async function deleteAccount(formData: FormData) {
     .eq("user_id", user.id);
   for (const i of installations ?? []) {
     await uninstall(i.id as number).catch(() => undefined);
+  }
+
+  const { data: subs } = await admin
+    .from("entitlements")
+    .select("stripe_subscription_id")
+    .eq("user_id", user.id)
+    .not("stripe_subscription_id", "is", null);
+  for (const s of subs ?? []) {
+    await stripe()
+      .subscriptions.cancel(s.stripe_subscription_id as string)
+      .catch(() => undefined);
   }
 
   const { error } = await admin.auth.admin.deleteUser(user.id);
@@ -324,4 +339,96 @@ export async function requestFix(formData: FormData) {
     });
   }
   revalidatePath(`/dashboard/scans/${scan.id}`);
+}
+
+async function origin(): Promise<string> {
+  const h = await headers();
+  return `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
+}
+
+// Sends the user to Stripe Checkout for a plan for one app.
+export async function startCheckout(formData: FormData) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const repo = String(formData.get("repo") ?? "");
+  const plan = String(formData.get("plan") ?? "") as PlanId;
+  if (!(plan in PLANS) || !(await ownsRepo(repo))) redirect("/dashboard");
+
+  const admin = createAdminClient();
+  const base = await origin();
+  let url: string | null = null;
+  try {
+    const customer = await customerFor(admin, user);
+    const session = await stripe().checkout.sessions.create({
+      mode: PLANS[plan].mode,
+      customer,
+      client_reference_id: user.id,
+      line_items: [{ price: priceId(plan), quantity: 1 }],
+      metadata: { user_id: user.id, repo, plan },
+      ...(PLANS[plan].mode === "subscription"
+        ? { subscription_data: { metadata: { user_id: user.id, repo, plan } } }
+        : { payment_intent_data: { metadata: { user_id: user.id, repo, plan } } }),
+      automatic_tax: { enabled: process.env.STRIPE_AUTOMATIC_TAX === "true" },
+      ...(process.env.STRIPE_AUTOMATIC_TAX === "true" ? { customer_update: { address: "auto" as const } } : {}),
+      consent_collection: { terms_of_service: "required" },
+      custom_text: {
+        terms_of_service_acceptance: {
+          message:
+            "I agree to the [Terms](https://breachflag.com/terms) and ask for my scan to start straight away. I understand I lose my 14-day right to cancel once the service has been fully provided.",
+        },
+      },
+      success_url: `${base}/dashboard/buy/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${base}/dashboard/buy?repo=${encodeURIComponent(repo)}&cancelled=1`,
+    });
+    url = session.url;
+  } catch {
+    url = null;
+  }
+  redirect(url ?? `/dashboard/buy?repo=${encodeURIComponent(repo)}&error=checkout`);
+}
+
+// Opens Stripe's billing portal to manage or cancel subscriptions.
+export async function openBillingPortal() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  let url: string | null = null;
+  try {
+    const session = await stripe().billingPortal.sessions.create({
+      customer: await customerFor(createAdminClient(), user),
+      return_url: `${await origin()}/dashboard/settings`,
+    });
+    url = session.url;
+  } catch {
+    url = null;
+  }
+  redirect(url ?? "/dashboard/settings?error=billing");
+}
+
+/** After Checkout: record the purchase (in case the webhook is slow) and start the scan. */
+export async function finishCheckout(sessionId: string): Promise<string> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return "/login";
+  const session = await stripe().checkout.sessions.retrieve(sessionId);
+  if (session.client_reference_id !== user.id || !session.metadata?.repo) return "/dashboard";
+  const admin = createAdminClient();
+  await grantFromSession(admin, session);
+  const repo = session.metadata.repo;
+  const { data: installations } = await supabase.from("github_installations").select("id").is("suspended_at", null);
+  for (const i of installations ?? []) {
+    const repos = await listInstallationRepos(i.id as number).catch(() => []);
+    if (repos.some((r) => r.full_name === repo) && (await canScan(admin, user, repo))) {
+      const scanId = await queueScan(admin, { userId: user.id, installationId: i.id as number, repo });
+      if (scanId) return `/dashboard/scans/${scanId}`;
+    }
+  }
+  return "/dashboard";
 }

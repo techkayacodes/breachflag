@@ -14,6 +14,7 @@ import { questionFindings, QUESTION_CHECK_IDS, type Answers } from "@/lib/questi
 import { verifySite } from "@/lib/site-verify";
 import { CHECK_IDS, scanRepository, type ScanResult } from "@/scanner";
 import type { Finding } from "@/scanner/types";
+import { emailNewIssues, newIssuesSince } from "./alerts";
 
 const exec = promisify(execFile);
 export const MAX_DOWNLOAD_BYTES = 150 * 1024 * 1024;
@@ -24,6 +25,7 @@ export type ScanRow = {
   target_type: string;
   target: string;
   installation_id: number | null;
+  summary?: { trigger?: string } | null;
 };
 
 /** Shown to the user in the dashboard when a scan fails. Never includes internals. */
@@ -111,6 +113,8 @@ export async function runScan(
 
   const counts = { high: 0, med: 0, low: 0 };
   for (const f of findings) counts[f.severity]++;
+  const trigger = scan.summary?.trigger ?? "manual";
+  const fresh = await newIssuesSince(db, scan, findings).catch(() => ({ count: 0, titles: [] as string[], previousScanId: null }));
 
   if (findings.length > 0) {
     const rows = findings.map((f) => ({
@@ -146,6 +150,9 @@ export async function runScan(
         ...(answered ? QUESTION_CHECK_IDS : []),
       ]).size,
       questions: answered,
+      trigger,
+      newIssues: fresh.count,
+      previousScanId: fresh.previousScanId,
       mobile: result.mobile,
       live: live.result
         ? { url: live.url, pages: live.result.pages }
@@ -160,6 +167,7 @@ export async function runScan(
     .eq("id", scan.id);
   if (updateError)
     throw new Error(`Saving scan failed: ${updateError.message}`);
+  if (trigger === "push" && fresh.count > 0) await emailNewIssues(db, scan, fresh.titles);
 }
 
 /** Unpacks a GitHub tarball into a temporary folder, runs fn on it, then deletes it. */

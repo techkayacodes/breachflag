@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { verifyWebhookSignature } from "@/lib/github/app";
+import { activeEntitlement } from "@/lib/billing";
+import { queueScan } from "@/lib/scans";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type InstallationEvent = {
@@ -31,6 +33,32 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // "push" events will queue a re-scan once monitoring is built.
+  // Monitoring: a push to the default branch of an app on the monthly plan
+  // queues a fresh scan.
+  if (event === "push") {
+    const push = payload as {
+      ref?: string;
+      deleted?: boolean;
+      repository?: { full_name?: string; default_branch?: string };
+      installation?: { id?: number };
+    };
+    const repo = push.repository?.full_name;
+    const installationId = push.installation?.id;
+    if (repo && installationId && !push.deleted && push.ref === `refs/heads/${push.repository?.default_branch}`) {
+      const admin = createAdminClient();
+      const { data: owner } = await admin
+        .from("github_installations")
+        .select("user_id, suspended_at")
+        .eq("id", installationId)
+        .maybeSingle();
+      if (owner && !owner.suspended_at) {
+        const plan = await activeEntitlement(admin, owner.user_id as string, repo);
+        if (plan?.plan === "monthly") {
+          await queueScan(admin, { userId: owner.user_id as string, installationId, repo, trigger: "push" });
+        }
+      }
+    }
+  }
+
   return NextResponse.json({ ok: true });
 }

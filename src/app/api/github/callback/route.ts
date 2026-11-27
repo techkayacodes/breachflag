@@ -3,6 +3,7 @@ import { getInstallation, listInstallationRepos } from "@/lib/github/app";
 import { githubUserId } from "@/lib/github/identity";
 import { STATE_COOKIE } from "@/lib/github/state";
 import { queueScan } from "@/lib/scans";
+import { canScan } from "@/lib/billing";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -65,6 +66,11 @@ export async function GET(request: NextRequest) {
 
   // One repository shared: start scanning it straight away and show the report.
   const repos = await listInstallationRepos(installation.id).catch(() => []);
+  if (repos.length === 1 && !(await canScan(admin, user, repos[0].full_name))) {
+    const res = NextResponse.redirect(`${origin}/dashboard/buy?repo=${encodeURIComponent(repos[0].full_name)}`);
+    res.cookies.delete({ name: STATE_COOKIE, path: "/api/github" });
+    return res;
+  }
   if (repos.length === 1) {
     const scanId = await queueScan(admin, {
       userId: user.id,

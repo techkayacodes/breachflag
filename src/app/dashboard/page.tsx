@@ -15,6 +15,7 @@ type InstallationRow = { id: number; account_login: string; suspended_at: string
 
 type SiteRow = { repo: string; url: string; verified_at: string | null };
 type AnswerRow = { repo: string };
+type PlanRow = { repo: string; plan: string; paid_until: string; status: string };
 
 type ScanRow = {
   id: string;
@@ -22,7 +23,7 @@ type ScanRow = {
   status: "queued" | "running" | "done" | "failed";
   created_at: string;
   finished_at: string | null;
-  summary: { counts?: { high: number; med: number; low: number } } | null;
+  summary: { counts?: { high: number; med: number; low: number }; newIssues?: number; trigger?: string } | null;
 };
 
 const MESSAGES: Record<string, { tone: "good" | "bad"; text: string }> = {
@@ -91,7 +92,7 @@ async function Apps({ searchParams }: { searchParams: DashboardSearchParams }) {
   const { github, scan } = await searchParams;
   const message = github ? MESSAGES[github] : scan === "error" ? MESSAGES.scanerror : undefined;
 
-  const [{ data: installations }, { data: scans }, { data: sites }, { data: answered }] = await Promise.all([
+  const [{ data: installations }, { data: scans }, { data: sites }, { data: answered }, { data: plans }] = await Promise.all([
     supabase
       .from("github_installations")
       .select("id, account_login, suspended_at")
@@ -105,6 +106,11 @@ async function Apps({ searchParams }: { searchParams: DashboardSearchParams }) {
       .returns<ScanRow[]>(),
     supabase.from("sites").select("repo, url, verified_at").returns<SiteRow[]>(),
     supabase.from("app_answers").select("repo").returns<AnswerRow[]>(),
+    supabase
+      .from("entitlements")
+      .select("repo, plan, paid_until, status")
+      .gt("paid_until", new Date().toISOString())
+      .returns<PlanRow[]>(),
   ]);
   const connected = (installations ?? []).filter((i) => !i.suspended_at);
 
@@ -130,6 +136,7 @@ async function Apps({ searchParams }: { searchParams: DashboardSearchParams }) {
               scans={scans ?? []}
               sites={sites ?? []}
               answered={new Set((answered ?? []).map((a) => a.repo))}
+              plans={plans ?? []}
             />
           </Suspense>
         ))
@@ -182,11 +189,13 @@ async function AppList({
   scans,
   sites,
   answered,
+  plans,
 }: {
   installation: InstallationRow;
   scans: ScanRow[];
   sites: SiteRow[];
   answered: Set<string>;
+  plans: PlanRow[];
 }) {
   let repos: Repo[] | null = null;
   try {
@@ -243,6 +252,7 @@ async function AppList({
               scan={latest.get(repo.full_name)}
               site={sites.find((x) => x.repo === repo.full_name)}
               answered={answered.has(repo.full_name)}
+              plan={plans.filter((p) => p.repo === repo.full_name && p.status !== "canceled").sort((a, b) => (a.plan === "monthly" ? 0 : 1) - (b.plan === "monthly" ? 0 : 1))[0]}
             />
           ))}
         </ul>
@@ -257,12 +267,14 @@ function AppCard({
   scan,
   site,
   answered,
+  plan,
 }: {
   repo: Repo;
   installationId: number;
   scan?: ScanRow;
   site?: SiteRow;
   answered: boolean;
+  plan?: PlanRow;
 }) {
   const [owner, name] = repo.full_name.split("/");
   const busy = scan && (scan.status === "queued" || scan.status === "running");
@@ -276,6 +288,11 @@ function AppCard({
         <p className="truncate text-sm text-zinc-500">
           {owner}
           {repo.private ? ", private" : ", public"}
+          {plan
+            ? plan.plan === "monthly"
+              ? ", monthly plan"
+              : `, pass until ${new Date(plan.paid_until).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`
+            : ""}
         </p>
       </div>
 
@@ -292,6 +309,11 @@ function AppCard({
           <>
             <p className="text-sm text-zinc-300">
               {total === 0 ? "No issues found by our checks" : `${total} issue${total === 1 ? "" : "s"} found`}
+              {scan.summary?.newIssues ? (
+                <span className="ml-2 rounded-full bg-red-950 px-2 py-0.5 text-xs text-red-200">
+                  {scan.summary.newIssues} new since last scan
+                </span>
+              ) : null}
             </p>
             <dl className="mt-2 flex gap-5 text-sm">
               <div className="flex items-baseline gap-1.5">
@@ -310,7 +332,10 @@ function AppCard({
           </>
         ) : null}
         {scan?.finished_at && !busy && (
-          <p className="mt-2 text-xs text-zinc-500">Scanned {timeAgo(scan.finished_at)}</p>
+          <p className="mt-2 text-xs text-zinc-500">
+            Scanned {timeAgo(scan.finished_at)}
+            {scan.summary?.trigger === "push" ? " after your latest code change" : ""}
+          </p>
         )}
         <p className="mt-3 text-xs">
           <span className="text-zinc-500">Live site: </span>
