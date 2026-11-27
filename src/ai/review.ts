@@ -17,7 +17,7 @@ export const AI_IDS = [
   "PAY-15", "PAY-28",
   "MKT-17", "MKT-18", "MKT-20", "MKT-23",
   "AIX-04", "AIX-05", "AIX-06", "AIX-08", "AIX-15", "AIX-17", "AIX-19", "AIX-20", "AIX-22", "AIX-24",
-  "DAT-21",
+  "DAT-21", "DAT-16", "PMT-07", "AUT-15", "AUT-18", "CST-14",
   "KID-03", "KID-10", "KID-12", "KID-13",
   "UGC-12", "UGC-19", "UGC-20",
   "IPL-08", "IPL-10", "IPL-11", "IPL-15", "IPL-16", "IPL-17",

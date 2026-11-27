@@ -38,7 +38,7 @@ const FIX_SECRET =
 
 export const secretsCheck: Check = {
   name: "secrets",
-  ids: ["SEC-02"],
+  ids: ["SEC-02", "KEY-04", "KEY-06", "KEY-07"],
   run(ctx) {
     const findings: Finding[] = [];
     const seen = new Set<string>();
@@ -70,9 +70,9 @@ export const secretsCheck: Check = {
         if (seen.has(key)) continue;
         seen.add(key);
         findings.push({
-          checkId: "SEC-02",
+          checkId: isLikelyClientFile(file) ? "KEY-06" : "SEC-02",
           severity: "high",
-          title: "Supabase service role key in the code",
+          title: isLikelyClientFile(file) ? "Supabase admin key in code sent to the browser" : "Supabase service role key in the code",
           detail: `The Supabase service role key in ${file.path} bypasses all database security rules. Anyone who has it can read, change or delete every row.`,
           fix: FIX_SECRET,
           file: file.path,
@@ -86,7 +86,7 @@ export const secretsCheck: Check = {
         if (seen.has(key)) continue;
         seen.add(key);
         findings.push({
-          checkId: "SEC-02",
+          checkId: "KEY-04",
           severity: "high",
           title: "Secret exposed to the browser through a public variable",
           detail: `${m[0]} uses a public prefix, so its value is built into the code sent to every visitor's browser. The name suggests it holds a secret.`,
@@ -104,7 +104,7 @@ export const secretsCheck: Check = {
       const hasValues = /^\s*[A-Z0-9_]+\s*=\s*\S+/m.test(file.content);
       if (!hasValues) continue;
       findings.push({
-        checkId: "SEC-02",
+        checkId: "KEY-07",
         severity: "high",
         title: "Environment file committed to the repository",
         detail: `${file.path} contains settings with values and is stored in the repository. These files usually hold passwords and API keys.`,

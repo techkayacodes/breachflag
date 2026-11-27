@@ -49,3 +49,24 @@ test("lookups that can't reach anything don't claim to have run", async () => {
   assert.deepEqual(r.ran, []);
   assert.equal(r.findings.length, 0);
 });
+
+test("security lookups: email spoofing, certificate, domain and packages", async () => {
+  const { runSecurityLookups, lookalikeOf } = await import("../src/lookups/security");
+  assert.equal(lookalikeOf("reactt"), "react");
+  assert.equal(lookalikeOf("react"), undefined);
+  const now = new Date("2026-11-27T00:00:00Z");
+  const fetch = (async (u: string) => {
+    const url = String(u);
+    if (url.startsWith("https://rdap.org/")) return new Response(JSON.stringify({ events: [{ eventAction: "expiration", eventDate: "2026-12-05T00:00:00Z" }] }));
+    if (url.includes("/made-up-pkg")) return new Response("{}", { status: 404 });
+    if (url.includes("/old-pkg")) return new Response(JSON.stringify({ modified: "2019-01-01T00:00:00Z" }));
+    return new Response(JSON.stringify({ modified: "2026-10-01T00:00:00Z" }));
+  }) as typeof globalThis.fetch;
+  const r = await runSecurityLookups(
+    { domains: ["acme.example"], packages: ["next", "made-up-pkg", "old-pkg", "lodahs"] },
+    { fetch, now, resolveTxt: async () => [], certExpiry: async () => new Date("2026-12-01T00:00:00Z") },
+  );
+  const got = new Set(r.findings.map((f) => f.checkId));
+  for (const id of ["ABU-07", "HST-07", "HST-08", "SUP-03", "SUP-12"]) assert.ok(got.has(id), `expected ${id}`);
+  assert.match(r.findings.find((f) => f.checkId === "SUP-03")!.detail, /made-up-pkg[\s\S]*lodahs \(looks like lodash\)/);
+});

@@ -437,6 +437,7 @@ export async function runLiveCheck(siteUrl: string, opts: LiveOptions = {}): Pro
     for (const f of leaked) {
       findings.push({
         ...f,
+        checkId: "KEY-03",
         title: `${f.title.replace(" in the code", "")} in your live site's JavaScript`,
         detail: "This key is in the JavaScript your site sends to every visitor. Anyone can open developer tools and copy it.",
         file: site.href,
@@ -498,7 +499,7 @@ export async function runLiveCheck(siteUrl: string, opts: LiveOptions = {}): Pro
     }
 
     // --- Keyboard, focus, media and flows ---
-    const ran = new Set<string>(LIVE_CHECK_IDS);
+    const ran = new Set<string>([...LIVE_CHECK_IDS, "KEY-03", "ABU-08"]);
     step("Using your site with only a keyboard");
     const keys = await probeInteractions(context, site.href);
     if (keys) {

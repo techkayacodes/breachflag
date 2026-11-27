@@ -13,6 +13,7 @@ import { CLEARABLE_BY_LIVE, LIVE_CHECK_IDS, runLiveCheck } from "@/live";
 import { encodeResults, mergeProfiles, resolveResults, tally } from "@/coverage";
 import { LIVE_EXTRA_IDS, LIVE_TEXT_IDS } from "@/live/ids";
 import { runLookups } from "@/lookups";
+import { runSecurityLookups } from "@/lookups/security";
 import { aiProvider, runAiReview } from "@/ai/review";
 import { runEvidence } from "@/evidence";
 import { CATALOG, toCatalogIds } from "@/lib/catalog";
@@ -137,7 +138,11 @@ export async function runScan(
     for (const m of live.result.text.matchAll(/\b(Z[AB]\d{6}|Z\d{7})\b/g)) if (!ids.icoRefs.includes(m[1])) ids.icoRefs.push(m[1]);
   }
   progress.start("Checking public records: domains, the ICO register and app store listings");
-  const lookups = await runLookups(ids, profile).catch(() => ({ findings: [], ran: [] as string[] }));
+  const lookups = await runLookups(ids, profile).catch(() => ({ findings: [] as Finding[], ran: [] as string[] }));
+  const secLookups = await runSecurityLookups({ domains: ids.domains, packages: result.packages }).catch(() => ({ findings: [], ran: [] as string[] }));
+  const repoFacts = repoFindings(commit, profile);
+  lookups.findings.push(...secLookups.findings, ...repoFacts.findings);
+  lookups.ran.push(...secLookups.ran, ...repoFacts.ran);
   progress.done(`${lookups.ran.length} lookups`, lookups.findings.length);
   const codeIds = new Set(findings.map((f) => f.checkId));
   findings.push(...lookups.findings.filter((f) => !codeIds.has(f.checkId)).map((f) => ({ ...f, source: "lookup" })));
@@ -151,7 +156,7 @@ export async function runScan(
 
   const ranSoFar = new Set([...result.ran, ...history.ran, ...(live.result?.ran ?? []), ...lookups.ran, ...ai.ran]);
   // Evidence checks for everything still open. Live-only checks stay "needs your live site".
-  const liveOnlyIds = new Set(toCatalogIds([...LIVE_CHECK_IDS, ...LIVE_EXTRA_IDS, ...LIVE_TEXT_IDS, ...(ids.domains.length ? [] : ["SEC-31"])]).filter((id) => !result.ran.includes(id)));
+  const liveOnlyIds = new Set(toCatalogIds([...LIVE_CHECK_IDS, ...LIVE_EXTRA_IDS, ...LIVE_TEXT_IDS, ...(ids.domains.length ? [] : ["SEC-31", "HST-07", "HST-08", "ABU-07"])]).filter((id) => !result.ran.includes(id)));
   const found = new Set(findings.map((f) => f.checkId));
   const open = CATALOG.map((b) => b.id).filter((id) => !ranSoFar.has(id) && !found.has(id) && !(liveOnlyIds.has(id) && !live.result));
   progress.start("Looking for evidence of how you run things (backups, breach plan, supplier agreements)");
@@ -328,4 +333,26 @@ async function aiReview(
   }
   const r = await runAiReview(pack, profile, { liveText }).catch(() => ({ findings: [], ran: [] as string[] }));
   return { findings: r.findings, ran: r.ran, at: r.ran.length ? new Date().toISOString() : undefined, model: "model" in r ? r.model : undefined };
+}
+
+/** KEY-15 and SUP-08, from what GitHub says about the repository. */
+export function repoFindings(
+  commit: { private?: boolean; protected?: boolean | null; branch: string },
+  profile: { accounts: boolean; payments: boolean },
+): { findings: Finding[]; ran: string[] } {
+  const findings: Finding[] = [];
+  const ran: string[] = [];
+  if (commit.private !== undefined) {
+    ran.push("KEY-15");
+    if (!commit.private && (profile.accounts || profile.payments)) {
+      findings.push({ checkId: "KEY-15", severity: "med", title: "Your app's repository is public", detail: "Anyone can read your code, including how sign-in, payments and database rules work, and any key that was ever committed. That's fine for open source, but most products mean to be private.", fix: "If it isn't meant to be open source, make the repository private in GitHub settings and revoke any key that was ever committed." });
+    }
+  }
+  if (commit.protected !== null && commit.protected !== undefined) {
+    ran.push("SUP-08");
+    if (!commit.protected) {
+      findings.push({ checkId: "SUP-08", severity: "low", title: `"${commit.branch}" has no branch protection`, detail: "Anyone with write access, or one stolen GitHub login, can push straight to the branch your app deploys from, or rewrite its history.", fix: "Add a branch rule in GitHub (Settings, Branches): block force pushes and deletion, and require pull requests if more than one person works on it." });
+    }
+  }
+  return { findings, ran };
 }

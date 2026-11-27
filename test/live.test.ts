@@ -39,7 +39,7 @@ test("live check finds problems on a bad site", { timeout: 120_000, skip: hasBro
   const { runLiveCheck } = await import("../src/live/index");
   const r = await runLiveCheck(base, { allowPrivate: true, executablePath: CHROME });
   const ids = new Set(r.findings.map((f) => f.checkId));
-  for (const id of ["CKS-01", "CKS-03", "KEY-01", "HST-02", "DAT-18", "MON-04", "PAY-14", "PAY-18", "LGL-01", "LGL-06", "LGL-18", "ACC-01", "ACC-06", "ACC-10", "ACC-11"]) {
+  for (const id of ["CKS-01", "CKS-03", "KEY-03", "HST-02", "DAT-18", "MON-04", "PAY-14", "PAY-18", "LGL-01", "LGL-06", "LGL-18", "ACC-01", "ACC-06", "ACC-10", "ACC-11"]) {
     assert.ok(ids.has(id), `expected ${id}, got ${[...ids].sort().join(", ")}`);
   }
   assert.ok(r.passed.includes("PRV-01"), "privacy link was found on the live site");
