@@ -7,6 +7,8 @@ import { areaOf, areaOrder } from "@/lib/areas";
 import { notApplicable, step1Complete, type Answers } from "@/lib/questions";
 import { toConfirm } from "@/lib/checklist";
 import { ConfirmList } from "./confirm-list";
+import { FixPanel } from "./fix-panel";
+import { FIXABLE_IDS } from "@/fixer";
 import { createClient } from "@/lib/supabase/server";
 import { startScan, toggleResolved } from "../../actions";
 
@@ -148,13 +150,20 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
     );
   }
 
-  const [{ data: findings }, { data: saved }] = await Promise.all([
+  const [{ data: findings }, { data: saved }, { data: fixJob }] = await Promise.all([
     supabase
       .from("findings")
       .select("id, check_id, severity, title, detail, fix, evidence, resolved_at, source")
       .eq("scan_id", scan.id)
       .returns<Finding[]>(),
     supabase.from("app_answers").select("answers, confirmations").eq("repo", scan.target).maybeSingle(),
+    supabase
+      .from("fix_jobs")
+      .select("status, pr_url, summary")
+      .eq("scan_id", scan.id)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
   ]);
   const answers = (saved?.answers as Answers) ?? {};
   const confirmations = (saved?.confirmations as Record<string, string>) ?? {};
@@ -233,6 +242,15 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
             <div className="h-full rounded-full bg-zinc-200" style={{ width: `${(fixed / all.length) * 100}%` }} />
           </div>
         </div>
+      )}
+
+      {all.length > 0 && (
+        <FixPanel
+          scanId={scan.id}
+          installationId={scan.installation_id}
+          fixable={open.filter((f) => FIXABLE_IDS.includes(f.check_id)).length}
+          job={fixJob}
+        />
       )}
 
       {justAnswered && (
