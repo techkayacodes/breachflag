@@ -113,7 +113,7 @@ export default function PrivacyPage() {
         </li>
         <li>
           If you turn on alerts: your browser&apos;s push service (Google, Apple or
-          Mozilla) for notifications, and Slack, Discord or Telegram if you
+          Mozilla) for notifications, and Slack or Discord if you
           connect them. Alerts contain the app name and issue titles, never your
           code.
         </li>

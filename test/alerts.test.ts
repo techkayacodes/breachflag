@@ -9,7 +9,7 @@ test("webhook addresses are checked", () => {
   assert.ok(!validWebhook("discord", "http://discord.com/api/webhooks/123/abc"));
 });
 
-test("alerts go to Slack, Discord and Telegram in the right shape", async () => {
+test("alerts go to Slack and Discord in the right shape", async () => {
   const alert = changeAlert("my-app", { new: [{ title: "Key in the code" }], worse: [{ title: "Table open" }] }, "https://breachflag.com/dashboard/scans/1");
   assert.equal(alert.title, "BreachFlag: 2 new issues in my-app");
   assert.doesNotMatch(JSON.stringify(alert), /—/);
@@ -20,11 +20,7 @@ test("alerts go to Slack, Discord and Telegram in the right shape", async () => 
   }) as typeof fetch;
   assert.equal(await sendAlert({ id: "1", kind: "slack", target: { url: "https://hooks.slack.com/services/T/B/X" } }, alert, f), null);
   assert.equal(await sendAlert({ id: "2", kind: "discord", target: { url: "https://discord.com/api/webhooks/1/abc" } }, alert, f), null);
-  process.env.TELEGRAM_BOT_TOKEN = "123:abc";
-  assert.equal(await sendAlert({ id: "3", kind: "telegram", target: { chatId: 42 } }, alert, f), null);
-  delete process.env.TELEGRAM_BOT_TOKEN;
   assert.match(String(sent[0].body.text), /Worse: Table open/);
   assert.deepEqual(sent[1].body.allowed_mentions, { parse: [] }, "no @everyone pings");
-  assert.equal(sent[2].body.chat_id, 42);
   assert.equal(await sendAlert({ id: "4", kind: "slack", target: { url: "https://evil.example" } }, alert, f), "That webhook address isn't valid");
 });
