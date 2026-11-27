@@ -21,6 +21,8 @@ const FEATURES = {
     "Everything in the one-off scan",
     "Checked every day, and every time your code changes",
     "Alerts only when something new appears or gets worse",
+    "Alerts on your phone, Slack, Discord or Telegram",
+    "Your coding agent (Claude, Cursor) can see and fix the issues",
     "Cancel any time",
   ],
 };
