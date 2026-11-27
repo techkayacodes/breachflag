@@ -54,17 +54,33 @@ body {
    Glass needs something behind it to bend, so the page gets two soft glows
    fixed behind everything. Surfaces are see-through with a blur, a thin bright
    rim and a highlight along the top edge. */
-body::before {
+/* Background: a faint grid fixed to the screen, so the page scrolls over it.
+   It fades out from the top centre, with a soft light at the top. */
+body::before,
+body::after {
   content: "";
   position: fixed;
-  inset: 0;
+  inset: 0 0 auto 0;
+  height: 100lvh;
   z-index: -1;
   pointer-events: none;
+}
+body::before {
   background:
-    radial-gradient(60rem 40rem at 85% -10%, rgba(220, 38, 38, 0.24), transparent 60%),
-    radial-gradient(50rem 36rem at -10% 45%, rgba(255, 255, 255, 0.07), transparent 60%),
-    radial-gradient(44rem 30rem at 70% 105%, rgba(220, 38, 38, 0.14), transparent 60%),
+    radial-gradient(ellipse at 30% 0%, rgba(255, 255, 255, 0.07), transparent 70%) top / 100% 28rem no-repeat,
     #000;
+}
+body::after {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 44px 44px;
+  opacity: 0.6;
+  -webkit-mask-image: radial-gradient(at 50% 0, #000 30%, transparent 75%);
+  mask-image: radial-gradient(at 50% 0, #000 30%, transparent 75%);
+}
+html {
+  background: #000;
 }
 body {
   background: transparent;
@@ -122,23 +138,4 @@ body {
 @media (prefers-reduced-transparency: reduce) {
   .glass { background: #111113; }
   .glass-bar { background: #000; }
-}
-
-/* Coloured light sitting just behind a glass panel, so the blur has
-   something to bend. Wrap the panel in an element with this class. */
-.glass-glow {
-  position: relative;
-  isolation: isolate;
-}
-.glass-glow::before {
-  content: "";
-  position: absolute;
-  inset: 8% -6% -4% 10%;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(closest-side at 78% 22%, rgba(220, 38, 38, 0.55), transparent),
-    radial-gradient(closest-side at 18% 82%, rgba(255, 255, 255, 0.14), transparent),
-    radial-gradient(closest-side at 40% 50%, rgba(220, 38, 38, 0.18), transparent);
-  filter: blur(40px);
 }
