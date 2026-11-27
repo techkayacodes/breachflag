@@ -24,8 +24,7 @@ export default function TermsPage() {
       <p>
         BreachFlag runs automated checks on the code, live site and answers
         you give it, and reports possible compliance and security issues. It
-        can also open a pull request in your repository with changes that fix
-        some of them. Its reports are information to help you, not legal
+        only reads your code and never changes it. Its reports are information to help you, not legal
         advice, and using BreachFlag does not create a lawyer and client
         relationship.
       </p>
@@ -63,19 +62,19 @@ export default function TermsPage() {
         unlawful purpose. We may refuse or stop scans that break these terms.
       </p>
 
-      <H2>Fixes we make to your code</H2>
+      <H2>Fix prompts</H2>
       <p>
-        When you click &quot;Fix everything we can&quot;, we create a new branch
-        and open a pull request in your repository. We never merge it or change
-        your existing branches. Review every change before you merge it: once
-        you merge, the changes are yours and you are responsible for them.
+        Each report includes a prompt you can give to your own AI coding tool
+        to fix the issues found. BreachFlag never changes your code. The
+        changes your tool makes are yours: review them before you publish, and
+        scan again to check.
       </p>
 
       <H2>Plans and prices</H2>
       <List>
         <li>
           <strong>One-off scan, £4.99:</strong> scans of one app for 7 days from
-          purchase, including fix pull requests.
+          purchase, including fix prompts.
         </li>
         <li>
           <strong>Monthly, £9.99 a month per app:</strong> scans of one app,

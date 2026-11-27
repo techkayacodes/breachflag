@@ -13,7 +13,7 @@ type BuySearchParams = Promise<{ repo?: string; cancelled?: string; error?: stri
 const FEATURES = {
   pass: [
     "Full scan of your code, live site and answers",
-    "Fix everything we can in one pull request",
+    "One prompt your AI builder can use to fix every issue",
     `Scan again as often as you like for ${PASS_DAYS} days`,
   ],
   monthly: [
