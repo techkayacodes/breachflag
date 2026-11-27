@@ -20,7 +20,8 @@ import { CATALOG, toCatalogIds } from "@/lib/catalog";
 import { verifySite } from "@/lib/site-verify";
 import { CHECK_IDS, scanRepository, type ScanResult } from "@/scanner";
 import type { Finding } from "@/scanner/types";
-import { emailNewIssues, newIssuesSince } from "./alerts";
+import { emailNewIssues } from "./alerts";
+import { changesSince } from "./watch";
 import { CHECK_LABELS, Progress } from "./progress";
 import { scanGitHistory } from "@/history";
 
@@ -149,7 +150,7 @@ export async function runScan(
 
   // AI review: at most once a day for automatic re-scans, to keep costs flat.
   if (aiProvider()) progress.start("AI review: reading your policies, copy and code for the checks that need judgement");
-  const ai = await aiReview(db, scan, result.aiPack, profile, live.result?.text);
+  const ai = await aiReview(db, scan, result.aiPack, profile, live.result?.text, commit.sha);
   if (aiProvider()) progress.done(`${ai.ran.length} checks judged`, ai.findings.length);
   const seen = new Set(findings.map((f) => f.checkId));
   findings.push(...ai.findings.filter((f) => !seen.has(f.checkId)).map((f) => ({ ...f, source: "ai" })));
@@ -178,7 +179,8 @@ export async function runScan(
   const counts = { high: 0, med: 0, low: 0 };
   for (const f of findings) if (f.source !== "evidence") counts[f.severity]++;
   const trigger = scan.summary?.trigger ?? "manual";
-  const fresh = await newIssuesSince(db, scan, findings).catch(() => ({ count: 0, titles: [] as string[], previousScanId: null }));
+  const changes = await changesSince(db, scan, findings).catch(() => ({ new: [], resolved: [], worse: [], previousScanId: null }));
+  const fresh = { count: changes.new.length, titles: changes.new.map((c) => c.title), previousScanId: changes.previousScanId };
 
   progress.add("Writing your report", `${findings.length} issue${findings.length === 1 ? "" : "s"} across ${ran.size} checks`);
   await progress.settle();
@@ -218,6 +220,7 @@ export async function runScan(
       ai: ai.at ? { at: ai.at, ran: ai.ran, model: ai.model } : null,
       trigger,
       newIssues: fresh.count,
+      changes: changes.previousScanId ? { new: changes.new.slice(0, 50), resolved: changes.resolved.slice(0, 50), worse: changes.worse.slice(0, 50) } : null,
       previousScanId: fresh.previousScanId,
       mobile: result.mobile,
       live: live.result
@@ -233,7 +236,9 @@ export async function runScan(
     .eq("id", scan.id);
   if (updateError)
     throw new Error(`Saving scan failed: ${updateError.message}`);
-  if (trigger === "push" && fresh.count > 0) await emailNewIssues(db, scan, fresh.titles);
+  if ((trigger === "push" || trigger === "daily") && changes.new.length + changes.worse.length > 0) {
+    await emailNewIssues(db, scan, [...changes.new, ...changes.worse].map((c) => c.title));
+  }
 }
 
 /** Unpacks a GitHub tarball into a temporary folder, runs fn on it, then deletes it. */
@@ -300,12 +305,13 @@ async function aiReview(
   pack: string,
   profile: Parameters<typeof runAiReview>[1],
   liveText?: string,
+  sha?: string,
 ): Promise<AiOutcome> {
   if (!aiProvider()) return { findings: [], ran: [] };
-  if ((scan.summary?.trigger ?? "manual") === "push") {
+  if (["push", "daily"].includes(scan.summary?.trigger ?? "manual")) {
     const { data: prev } = await db
       .from("scans")
-      .select("id, summary")
+      .select("id, summary, commit_sha")
       .eq("user_id", scan.user_id)
       .eq("target", scan.target)
       .eq("status", "done")
@@ -313,7 +319,10 @@ async function aiReview(
       .limit(1)
       .maybeSingle();
     const prevAi = (prev?.summary as { ai?: { at: string; ran: string[]; model?: string } } | null)?.ai;
-    if (prev && prevAi && Date.now() - new Date(prevAi.at).getTime() < 24 * 3600_000) {
+    const age = prevAi ? Date.now() - new Date(prevAi.at).getTime() : Infinity;
+    // Pushes reuse a review from the last day; daily checks reuse it for a week while the code is unchanged.
+    const reuse = scan.summary?.trigger === "daily" ? prev?.commit_sha === sha && age < 7 * 24 * 3600_000 : age < 24 * 3600_000;
+    if (prev && prevAi && reuse) {
       const { data: rows } = await db
         .from("findings")
         .select("check_id, severity, title, detail, fix, evidence")

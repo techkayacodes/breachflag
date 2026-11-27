@@ -34,6 +34,8 @@ type Scan = {
     branch?: string;
     live?: { url?: string; pages?: string[]; note?: string } | null;
     results?: Record<string, string>;
+    trigger?: string;
+    changes?: { new: Change[]; resolved: Change[]; worse: Change[] } | null;
     profile?: AppProfile;
     mobile?: boolean;
     error?: string;
@@ -261,6 +263,8 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
 
       <ScopeNote scan={scan} />
 
+      {scan.summary?.changes && <Changes changes={scan.summary.changes} trigger={scan.summary.trigger} />}
+
       {scan.progress && scan.progress.length > 0 && (
         <details className="mt-4 rounded-xl border border-zinc-800">
           <summary className="cursor-pointer px-5 py-3 text-sm text-zinc-300 hover:bg-zinc-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-600">
@@ -426,6 +430,42 @@ function Coverage({ counts }: { counts: ReturnType<typeof tallyPillar>; pillar: 
           </div>
         ))}
       </dl>
+    </div>
+  );
+}
+
+type Change = { checkId: string; title: string; severity: Severity };
+
+const TRIGGER: Record<string, string> = { push: "your latest code change", daily: "today's daily check", manual: "this scan" };
+
+function Changes({ changes, trigger }: { changes: { new: Change[]; resolved: Change[]; worse: Change[] }; trigger?: string }) {
+  const { new: fresh, resolved, worse } = changes;
+  if (!fresh.length && !resolved.length && !worse.length) {
+    return <p className="mt-4 text-sm text-zinc-400">No change since the last scan.</p>;
+  }
+  const group = (label: string, list: Change[], tone: string) =>
+    list.length ? (
+      <div>
+        <p className={`text-sm font-medium ${tone}`}>
+          {label} ({list.length})
+        </p>
+        <ul className="mt-1 space-y-0.5 text-sm text-zinc-300">
+          {list.slice(0, 6).map((c) => (
+            <li key={`${c.checkId}${c.title}`}>{c.title}</li>
+          ))}
+          {list.length > 6 && <li className="text-zinc-500">and {list.length - 6} more</li>}
+        </ul>
+      </div>
+    ) : null;
+  return (
+    <div className="mt-6 rounded-xl border border-zinc-700 p-5">
+      <p className="font-medium">Since the last scan</p>
+      <p className="mt-0.5 text-sm text-zinc-500">Found by {TRIGGER[trigger ?? "manual"] ?? "this scan"}.</p>
+      <div className="mt-4 grid gap-4 sm:grid-cols-3">
+        {group("New", fresh, "text-red-500")}
+        {group("Got worse", worse, "text-red-400")}
+        {group("Fixed", resolved, "text-zinc-200")}
+      </div>
     </div>
   );
 }
