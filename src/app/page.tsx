@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LogoMark } from "@/components/logo";
 import { CONTAINER } from "@/components/container";
 import { scanMyApp } from "./login/actions";
 import { AREAS } from "@/lib/areas";
@@ -167,10 +168,7 @@ export default function Home() {
         <div className={`${CONTAINER} pb-20 pt-6 sm:pb-28`}>
           <nav className="flex items-center justify-between" aria-label="Main">
             <Link href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-              <svg aria-hidden="true" viewBox="0 0 20 24" width="16" height="20">
-                <rect x="2" y="1" width="2" height="22" rx="1" className="fill-zinc-900 dark:fill-zinc-100" />
-                <path d="M4 2h14l-4 5 4 5H4z" fill="#dc2626" />
-              </svg>
+              <LogoMark height={16} />
               BreachFlag
             </Link>
             <Link

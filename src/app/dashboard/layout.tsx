@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LogoMark } from "@/components/logo";
 import { Suspense } from "react";
 import { CONTAINER } from "@/components/container";
 import { ReadOnlyNote } from "@/components/read-only-note";
@@ -14,10 +15,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <div className={`${CONTAINER} flex items-center justify-between gap-4 py-4`}>
           <div className="flex items-center gap-6">
             <Link href="/dashboard" className="flex items-center gap-2 font-semibold tracking-tight">
-              <svg aria-hidden="true" viewBox="0 0 20 24" width="14" height="18">
-                <rect x="2" y="1" width="2" height="22" rx="1" className="fill-zinc-100" />
-                <path d="M4 2h14l-4 5 4 5H4z" fill="#dc2626" />
-              </svg>
+              <LogoMark height={13} />
               BreachFlag
             </Link>
             <Suspense fallback={null}>
