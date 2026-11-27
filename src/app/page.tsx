@@ -328,9 +328,7 @@ export default function Home() {
                 Read-only. BreachFlag never changes your code or settings.
               </p>
             </div>
-            <div className="glass-glow">
-              <SampleReport />
-            </div>
+            <SampleReport />
           </div>
         </div>
       </section>
@@ -435,9 +433,7 @@ export default function Home() {
             </ol>
             <p className="mt-8 text-sm text-zinc-500">Included with the monthly plan. BreachFlag itself still never touches your code.</p>
           </div>
-          <div className="glass-glow">
-            <AgentChat />
-          </div>
+          <AgentChat />
         </div>
       </section>
 
