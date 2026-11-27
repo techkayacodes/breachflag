@@ -27,7 +27,11 @@ export type LiveResult = {
   text?: string;
 };
 
-export type LiveOptions = ProbeOptions & { executablePath?: string };
+export type LiveOptions = ProbeOptions & {
+  executablePath?: string;
+  /** Called as each stage starts, for the live progress list. */
+  onStep?: (label: string) => void;
+};
 
 const AXE_MAP: Record<string, { id: string; title: (n: number) => string; fix: string }> = {
   "image-alt": { id: "ACC-01", title: (n) => `${n} image${n === 1 ? "" : "s"} on your live site with no alt text`, fix: "Add alt text that describes each image, or alt=\"\" if it's decorative." },
@@ -88,6 +92,14 @@ export async function runLiveCheck(siteUrl: string, opts: LiveOptions = {}): Pro
   const browser = await chromium.launch({ executablePath: opts.executablePath, headless: true });
   try {
     const context = await newSafeContext(browser, opts.allowPrivate);
+    const step = (label: string) => {
+      try {
+        opts.onStep?.(label);
+      } catch {
+        // ignore
+      }
+    };
+    step(`Visiting ${site.host}`);
     const home = await visitPage(context, site.href);
     pages.push(site.href);
     if (!home.ok) {
@@ -112,6 +124,7 @@ export async function runLiveCheck(siteUrl: string, opts: LiveOptions = {}): Pro
     // Legal pages: visit privacy and terms to read them.
     const privacyHref = findLink(home, /privacy/i);
     const termsHref = findLink(home, /\bterms\b|conditions|\btos\b/i);
+    if (privacyHref || termsHref) step("Reading your privacy policy and terms on the live site");
     const privacy = privacyHref ? await visitPage(context, privacyHref, { audit: false, collectBundles: false }) : undefined;
     const terms = termsHref && termsHref !== privacyHref ? await visitPage(context, termsHref, { audit: false, collectBundles: false }) : undefined;
     for (const p of [privacy, terms]) if (p?.ok) pages.push(p.url);
@@ -130,6 +143,7 @@ export async function runLiveCheck(siteUrl: string, opts: LiveOptions = {}): Pro
       const href = findLink(home, re) ?? findLink(privacy ?? home, re);
       if (!href || seenHref.has(href) || new URL(href).origin !== site.origin) continue;
       seenHref.add(href);
+      step(`Visiting ${new URL(href).pathname}`);
       const v = await visitPage(context, href, { audit, collectBundles: false });
       if (v.ok) {
         extra[name] = v;
@@ -191,6 +205,7 @@ export async function runLiveCheck(siteUrl: string, opts: LiveOptions = {}): Pro
       });
     }
     if (home.consent.reject) {
+      step("Clicking Reject on your cookie banner and watching what still loads");
       const after = await visitAfterReject(await newSafeContext(browser, opts.allowPrivate), site.href);
       const still = after ? vendorsIn(after, ["analytics", "advertising", "session-replay"]) : [];
       if (still.length > 0) {
@@ -484,6 +499,7 @@ export async function runLiveCheck(siteUrl: string, opts: LiveOptions = {}): Pro
 
     // --- Keyboard, focus, media and flows ---
     const ran = new Set<string>(LIVE_CHECK_IDS);
+    step("Using your site with only a keyboard");
     const keys = await probeInteractions(context, site.href);
     if (keys) {
       if (banner) {
