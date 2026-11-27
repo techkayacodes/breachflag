@@ -284,7 +284,7 @@ function AppCard({
           {repo.private ? ", private" : ", public"}
           {plan
             ? plan.plan === "monthly"
-              ? ", monthly plan"
+              ? ", watched daily"
               : `, pass until ${new Date(plan.paid_until).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`
             : ""}
         </p>

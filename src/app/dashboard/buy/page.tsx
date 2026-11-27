@@ -19,8 +19,8 @@ const FEATURES = {
   ],
   monthly: [
     "Everything in the one-off scan",
-    "Re-scans automatically every time your code changes",
-    "Flags new issues the moment they appear",
+    "Checked every day, and every time your code changes",
+    "Alerts only when something new appears or gets worse",
     "Cancel any time",
   ],
 };

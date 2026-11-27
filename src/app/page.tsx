@@ -375,8 +375,9 @@ export default function Home() {
                   £9.99<span className="text-base font-normal text-zinc-500"> a month</span>
                 </dd>
                 <dd className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-                  We re-check every time you change your code and flag anything
-                  new straight away. Per app, cancel any time.
+                  We check every day and on every code change, and tell you
+                  only when something new appears or gets worse. Per app,
+                  cancel any time.
                 </dd>
               </div>
             </dl>
