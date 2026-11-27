@@ -88,3 +88,21 @@ export async function setWeeklyEmail(formData: FormData) {
   await createAdminClient().from("notification_settings").upsert({ user_id: user.id, weekly_email: on, updated_at: new Date().toISOString() });
   back(on ? "weekly-on" : "weekly-off");
 }
+
+export async function createAgentKey(name: string): Promise<{ token?: string; error?: string }> {
+  const user = await currentUser();
+  const { newToken } = await import("@/lib/mcp/tokens");
+  const { token, hash, prefix } = newToken();
+  const { error } = await createAdminClient()
+    .from("api_tokens")
+    .insert({ user_id: user.id, name: name.trim().slice(0, 40) || "Coding agent", token_hash: hash, prefix });
+  if (error) return { error: "Couldn't create a key just now. Please try again." };
+  revalidatePath("/dashboard/settings");
+  return { token };
+}
+
+export async function revokeAgentKey(formData: FormData) {
+  const user = await currentUser();
+  await createAdminClient().from("api_tokens").delete().eq("id", String(formData.get("id") ?? "")).eq("user_id", user.id);
+  redirect("/dashboard/settings?alerts=key-revoked#agents");
+}
