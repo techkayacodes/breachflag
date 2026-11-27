@@ -138,7 +138,7 @@ export async function runScan(
   const ids = result.identifiers;
   if (live.url) ids.domains = [...new Set([new URL(live.url).hostname.replace(/^www\./, ""), ...ids.domains])];
   if (live.result?.text) {
-    for (const m of live.result.text.matchAll(/\b(Z[AB]\d{6}|Z\d{7})\b/g)) if (!ids.icoRefs.includes(m[1])) ids.icoRefs.push(m[1]);
+    for (const m of live.result.text.matchAll(/\b(Z[A-Z]\d{6}|Z\d{7})\b/g)) if (!ids.icoRefs.includes(m[1])) ids.icoRefs.push(m[1]);
   }
   progress.start("Checking public records: domains, the ICO register and app store listings");
   const lookups = await runLookups(ids, profile).catch(() => ({ findings: [] as Finding[], ran: [] as string[] }));

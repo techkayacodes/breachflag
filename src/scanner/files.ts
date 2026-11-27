@@ -5,7 +5,11 @@ import type { LockPackage, RepoContext, ScanOptions, SourceFile } from "./types"
 const SKIP_DIRS = new Set([
   ".git", "node_modules", ".next", "dist", "build", "out", "coverage",
   ".vercel", ".turbo", ".cache", "vendor", "Pods", ".expo",
+  // Tests and their sample data are full of deliberately fake keys and bad
+  // code. Flagging them would bury the real issues.
+  "test", "tests", "__tests__", "__mocks__", "fixtures", "e2e", "cypress",
 ]);
+const TEST_FILE = /\.(test|spec|stories)\.[cm]?[jt]sx?$/i;
 
 const TEXT_EXTENSIONS = new Set([
   ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".vue", ".svelte", ".astro",
@@ -37,7 +41,7 @@ export async function loadRepository(root: string, options: ScanOptions = {}): P
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
         if (!SKIP_DIRS.has(entry.name)) await walk(full);
-      } else if (entry.isFile()) {
+      } else if (entry.isFile() && !TEST_FILE.test(entry.name)) {
         const rel = path.relative(root, full).split(path.sep).join("/");
         if (allPaths.length < MAX_FILES * 2) allPaths.push(rel);
         if (rel === "package-lock.json") {

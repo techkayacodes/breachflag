@@ -118,10 +118,10 @@ export default function PrivacyPage() {
           code.
         </li>
         <li>
-          OpenAI, whose AI model reads a summary of your app&apos;s code, pages
-          and policies to judge some checks. OpenAI doesn&apos;t use API data to
-          train its models by default. We leave out environment files and
-          remove keys before sending anything.
+          OpenAI (or Anthropic, if OpenAI is unavailable), whose AI model reads
+          a summary of your app&apos;s code, pages and policies to judge some
+          checks. Neither uses API data to train its models by default. We
+          leave out environment files and remove keys before sending anything.
         </li>
       </List>
       <p>

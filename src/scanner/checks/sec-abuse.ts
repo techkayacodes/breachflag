@@ -180,7 +180,9 @@ export const secAbuseCheck: Check = {
         out.push(issue("PMT-04", "Access is granted on the thank-you page", "The plan is upgraded when the visitor lands on the success page, without checking with Stripe that they paid. Anyone can open that page directly.", "Grant access only from the payment webhook, or check the checkout session with Stripe (payment_status = paid) first.", { file: success, index: m.index, match: m[0] }));
       }
       const hook = files.find((f) => /constructEvent|webhooks\.(constructEvent|verify)|stripe-signature/i.test(f.content));
-      if (hook && !/event\.id|event_id|processed_events|idempotenc|already (handled|processed)|onConflict|on conflict|ignoreDuplicates/i.test(all)) {
+      // Upserts keyed on Stripe's own IDs are safe to repeat; adding to a balance isn't.
+      const repeatSafe = /\.upsert\(/.test(all) && !/(credits?|balance|tokens?|points)\s*(\+=|:\s*[^,}\n]*\+)|increment/i.test(all);
+      if (hook && !repeatSafe && !/event\.id|event_id|processed_events|idempotenc|already (handled|processed)|onConflict|on conflict|ignoreDuplicates/i.test(all)) {
         out.push(issue("PMT-05", "Payment events can be processed twice", "Stripe can send the same event more than once, and this webhook doesn't remember which ones it handled, so credits or access can be granted twice.", "Store each event.id and skip ones you've seen, or make the updates idempotent (upsert on a unique key).", { file: hook, index: 0 }));
       }
       if (hook && /checkout\.session\.completed|invoice\.paid/.test(hook.content) && !/customer\.subscription\.(deleted|updated)|invoice\.payment_failed|charge\.refunded/.test(hook.content) && profile.subscriptions) {
