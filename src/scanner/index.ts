@@ -21,6 +21,7 @@ import { platformRulesCheck } from "./checks/platform-rules";
 import type { Check, Finding, RepoContext, ScanOptions } from "./types";
 import { detectProfile, type AppProfile } from "@/coverage/profile";
 import { identifiersFrom, type Identifiers } from "@/lookups";
+import { buildPack } from "@/ai/review";
 
 export type { Finding, ScanOptions, Severity } from "./types";
 
@@ -57,6 +58,8 @@ export type ScanResult = {
   ran: string[];
   /** App IDs, domains and registration numbers for public lookups. */
   identifiers: Identifiers;
+  /** Text bundle for the AI review (redacted, capped). */
+  aiPack: string;
   findings: Finding[];
   vendors: string[];
   filesScanned: number;
@@ -95,14 +98,17 @@ export async function scanContext(ctx: RepoContext): Promise<ScanResult> {
     for (const id of ids) ran.add(id);
   }
   for (const f of findings) ran.add(f.checkId);
+  const profile = detectProfile(ctx);
+  const vendors = detectVendors(ctx).vendors.map((v) => v.name);
   return {
     ran: [...ran].sort(),
     identifiers: identifiersFrom(ctx),
     checksRun: CHECK_IDS.length,
     mobile: appKind(ctx).mobile,
-    profile: detectProfile(ctx),
+    profile,
+    aiPack: buildPack(ctx, profile, vendors),
     findings,
-    vendors: detectVendors(ctx).vendors.map((v) => v.name),
+    vendors,
     filesScanned: ctx.files.length,
     counts,
   };
