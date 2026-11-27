@@ -41,6 +41,8 @@ export type RepoContext = {
   files: SourceFile[];
   /** Every file path in the repository, including binaries we don't read. */
   allPaths: string[];
+  /** A few small binary files we inspect (PDFs). */
+  binary?: { path: string; bytes: Buffer }[];
   /** Installed packages from package-lock.json, when present. */
   lockPackages: LockPackage[];
   options: ScanOptions;
@@ -57,4 +59,10 @@ export type Check = {
   /** Baseline check IDs this check can report. */
   ids: string[];
   run(ctx: RepoContext): Finding[] | Promise<Finding[]>;
+  /**
+   * The IDs this check could actually evaluate for this repository, when that
+   * is fewer than `ids` (for example, policy checks need a policy to read).
+   * Defaults to all of `ids`.
+   */
+  coverage?(ctx: RepoContext): string[];
 };

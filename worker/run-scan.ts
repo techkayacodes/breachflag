@@ -99,7 +99,7 @@ export async function runScan(
       ...live.result.findings.map((f) => ({ ...f, source: "live" })),
     ];
   }
-  const ran = new Set([...CHECK_IDS, ...(live.result ? LIVE_CHECK_IDS : [])]);
+  const ran = new Set([...result.ran, ...(live.result ? LIVE_CHECK_IDS : [])]);
   const results = resolveResults({
     profile: result.profile,
     ran,
