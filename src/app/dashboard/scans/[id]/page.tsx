@@ -4,9 +4,8 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { areaOf, areaOrder } from "@/lib/areas";
-import { notApplicable, step1Complete, type Answers } from "@/lib/questions";
-import { toConfirm } from "@/lib/checklist";
-import { ConfirmList } from "./confirm-list";
+import { AllChecks } from "./all-checks";
+import { decodeResults, tally, type AppProfile } from "@/coverage";
 import { FixPanel } from "./fix-panel";
 import { buildFixPrompt } from "@/lib/fix-prompt";
 import { createClient } from "@/lib/supabase/server";
@@ -31,7 +30,8 @@ type Scan = {
     checksRun?: number;
     branch?: string;
     live?: { url?: string; pages?: string[]; note?: string } | null;
-    questions?: boolean;
+    results?: Record<string, string>;
+    profile?: AppProfile;
     mobile?: boolean;
     error?: string;
   } | null;
@@ -55,11 +55,18 @@ const SEVERITY: Record<Severity, { label: string; className: string }> = {
   low: { label: "Low", className: "text-zinc-400" },
 };
 const ORDER: Record<Severity, number> = { high: 0, med: 1, low: 2 };
+const SOURCE_LABEL: Record<string, string> = {
+  code: "Issue found in your code",
+  live: "Found on your live site",
+  lookup: "Found in public records",
+  ai: "Found by AI review",
+  evidence: "No evidence found",
+};
 
 const BUTTON =
   "rounded-lg px-3 py-1.5 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 focus-visible:ring-offset-black";
 
-type ScanSearchParams = Promise<{ answered?: string }>;
+type ScanSearchParams = Promise<Record<string, string | undefined>>;
 
 export default function ScanPage({
   params,
@@ -95,7 +102,7 @@ function ScanAgain({ scan, label = "Scan again" }: { scan: Scan; label?: string 
 
 async function Report({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: ScanSearchParams }) {
   const { id } = await params;
-  const { answered: justAnswered } = await searchParams;
+  await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
 
   const supabase = await createClient();
@@ -150,19 +157,13 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
     );
   }
 
-  const [{ data: findings }, { data: saved }] = await Promise.all([
-    supabase
+  const { data: findings } = await supabase
       .from("findings")
       .select("id, check_id, severity, title, detail, fix, evidence, resolved_at, source")
       .eq("scan_id", scan.id)
-      .returns<Finding[]>(),
-    supabase.from("app_answers").select("answers, confirmations").eq("repo", scan.target).maybeSingle(),
-  ]);
-  const answers = (saved?.answers as Answers) ?? {};
-  const confirmations = (saved?.confirmations as Record<string, string>) ?? {};
-  const checklist = toConfirm(answers, { mobile: scan.summary?.mobile });
-  const hidden = notApplicable(answers);
-  const all = (findings ?? []).filter((f) => !hidden.has(f.check_id));
+      .returns<Finding[]>();
+  const all = findings ?? [];
+  const results = decodeResults(scan.summary?.results);
   const fixed = all.filter((f) => f.resolved_at).length;
   const open = all.filter((f) => !f.resolved_at);
   const openCounts = { high: 0, med: 0, low: 0 } as Record<Severity, number>;
@@ -249,34 +250,9 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
         />
       )}
 
-      {justAnswered && (
-        <p role="status" className="mt-6 rounded-lg bg-green-950 p-3 text-sm text-green-100">
-          Thanks. Your answers are saved and this report has been updated.
-        </p>
-      )}
+      <ScopeNote scan={scan} />
 
-      {!step1Complete(answers) && (
-        <div className="mt-6 rounded-xl border border-zinc-700 p-5">
-          <p className="font-medium">Answer a few questions about your app</p>
-          <p className="mt-1 text-sm text-zinc-400">
-            About 2 minutes. It adds checks no scan can see, like data agreements and
-            breach plans, and hides rules that don&apos;t apply to you.
-          </p>
-          <Link
-            href={`/dashboard/questions?repo=${encodeURIComponent(scan.target)}`}
-            className={`${BUTTON} mt-4 inline-block bg-white text-zinc-900 hover:bg-zinc-200`}
-          >
-            Start
-          </Link>
-        </div>
-      )}
-
-      <ScopeNote
-        scan={scan}
-        answered={step1Complete(answers)}
-        hiddenCount={(findings ?? []).length - all.length}
-        toConfirm={checklist.length}
-      />
+      {Object.keys(results).length > 0 && <Coverage counts={tally(results)} />}
 
       {all.length === 0 ? (
         <p className="mt-10 text-zinc-300">
@@ -301,7 +277,9 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
         ))
       )}
 
-      <ConfirmList items={checklist} confirmations={confirmations} repo={scan.target} scanId={scan.id} />
+      {Object.keys(results).length > 0 && scan.summary?.profile && (
+        <AllChecks results={results} profile={scan.summary.profile} />
+      )}
 
       <p className="mt-14 border-t border-zinc-800 pt-6 text-sm text-zinc-500">
         BreachFlag runs automated checks. It is not legal advice, and a clean
@@ -312,17 +290,7 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
   );
 }
 
-function ScopeNote({
-  scan,
-  answered,
-  hiddenCount,
-  toConfirm,
-}: {
-  scan: Scan;
-  answered: boolean;
-  hiddenCount: number;
-  toConfirm: number;
-}) {
+function ScopeNote({ scan }: { scan: Scan }) {
   const live = scan.summary?.live;
   const vendors = scan.summary?.vendors ?? [];
   const host = live?.url ? new URL(live.url).host : null;
@@ -331,30 +299,7 @@ function ScopeNote({
       <p>
         {live?.pages
           ? `We ran ${scan.summary?.checksRun ?? "our"} checks on your code (${scan.summary?.filesScanned ?? 0} files) and your live site, ${host} (${live.pages.length} page${live.pages.length === 1 ? "" : "s"}).`
-          : `We ran ${scan.summary?.checksRun ?? "our"} checks on your code (${scan.summary?.filesScanned ?? 0} files).`}{" "}
-        {answered ? (
-          <>
-            Your answers about the app are included
-            {hiddenCount > 0
-              ? hiddenCount === 1
-                ? ", and 1 issue that doesn't apply to you is hidden"
-                : `, and ${hiddenCount} issues that don't apply to you are hidden`
-              : ""}
-            .{" "}
-            <Link
-              href={`/dashboard/questions?repo=${encodeURIComponent(scan.target)}`}
-              className="text-zinc-200 underline decoration-red-600 underline-offset-4 hover:text-white"
-            >
-              Edit answers
-            </Link>
-            .
-          </>
-        ) : (
-          "Answer a few questions to complete the picture."
-        )}
-        {toConfirm > 0
-          ? ` Below the issues is a checklist of ${toConfirm} things only you can confirm, covering the rest of our 323-point baseline.`
-          : ""}
+          : `We ran ${scan.summary?.checksRun ?? "our"} checks on your code (${scan.summary?.filesScanned ?? 0} files).`}
         {vendors.length > 0 ? ` Services found in your code: ${vendors.join(", ")}.` : ""}
       </p>
       {live?.note && <p className="rounded-lg bg-zinc-900 p-3 text-zinc-300">{live.note}</p>}
@@ -383,7 +328,7 @@ function FindingCard({ finding: f, scanId }: { finding: Finding; scanId: string 
             <span className={`font-semibold ${SEVERITY[f.severity].className}`}>{SEVERITY[f.severity].label}</span>
             <span className="px-2 text-zinc-600" aria-hidden="true">/</span>
             <span className="text-zinc-500">
-              {done ? "Marked as fixed" : f.source === "questions" ? "From your answers" : f.source === "live" ? "Found on your live site" : "Issue found"}
+              {done ? "Marked as fixed" : SOURCE_LABEL[f.source ?? "code"] ?? "Issue found"}
             </span>
           </p>
           <h3 className={`mt-1 text-lg font-semibold ${done ? "line-through decoration-zinc-500" : ""}`}>
@@ -426,5 +371,29 @@ function FindingCard({ finding: f, scanId }: { finding: Finding; scanId: string 
         </>
       )}
     </li>
+  );
+}
+
+function Coverage({ counts }: { counts: ReturnType<typeof tally> }) {
+  const rows: [string, number, string][] = [
+    ["Issues found", counts.issue, "text-red-500"],
+    ["No evidence found", counts.no_evidence, "text-zinc-200"],
+    ["No issue found", counts.clear, "text-zinc-400"],
+    ["Don't apply to your app", counts.na, "text-zinc-500"],
+  ];
+  if (counts.needs_site) rows.push(["Need your live site", counts.needs_site, "text-zinc-500"]);
+  if (counts.pending) rows.push(["Not checked yet", counts.pending, "text-zinc-500"]);
+  return (
+    <div className="mt-6 rounded-xl border border-zinc-800 p-5">
+      <p className="font-medium">All 323 checks</p>
+      <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
+        {rows.map(([label, n, cls]) => (
+          <div key={label} className="flex items-baseline justify-between gap-3">
+            <dt className="text-zinc-400">{label}</dt>
+            <dd className={`font-semibold tabular-nums ${cls}`}>{n}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }

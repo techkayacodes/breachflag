@@ -12,6 +12,7 @@ import { commerceCheck } from "./checks/commerce";
 import { audienceCheck } from "./checks/audience";
 import { appStoreCheck } from "./checks/app-store";
 import type { Check, Finding, RepoContext, ScanOptions } from "./types";
+import { detectProfile, type AppProfile } from "@/coverage/profile";
 
 export type { Finding, ScanOptions, Severity } from "./types";
 
@@ -35,6 +36,8 @@ export type ScanResult = {
   checksRun: number;
   /** True when the repository builds a phone app. */
   mobile: boolean;
+  /** What the app does, used to decide which checks apply. */
+  profile: AppProfile;
   findings: Finding[];
   vendors: string[];
   filesScanned: number;
@@ -65,6 +68,7 @@ export async function scanContext(ctx: RepoContext): Promise<ScanResult> {
   return {
     checksRun: CHECK_IDS.length,
     mobile: appKind(ctx).mobile,
+    profile: detectProfile(ctx),
     findings,
     vendors: detectVendors(ctx).vendors.map((v) => v.name),
     filesScanned: ctx.files.length,
