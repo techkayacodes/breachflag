@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LogoMark } from "@/components/logo";
 import { Suspense } from "react";
 import { signInWithGitHub } from "./actions";
 
@@ -16,7 +17,8 @@ export default function LoginPage({ searchParams }: { searchParams: LoginSearchP
   return (
     <main className="flex flex-1 flex-col items-center justify-center px-6 py-24">
       <div className="w-full max-w-sm">
-        <Link href="/" className="text-sm font-semibold tracking-tight">
+        <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold tracking-tight">
+          <LogoMark height={12} />
           BreachFlag
         </Link>
         <h1 className="mt-6 text-3xl font-semibold tracking-tight">Sign in</h1>
