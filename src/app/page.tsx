@@ -280,8 +280,8 @@ export default function Home() {
   return (
     <main className="flex-1 font-sans">
       <section>
-        <div className="glass-bar sticky top-0 z-40">
-          <nav className={`${CONTAINER} flex items-center justify-between py-3.5`} aria-label="Main">
+        <div>
+          <nav className={`${CONTAINER} flex items-center justify-between pt-6`} aria-label="Main">
             <Link href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
               <LogoMark height={16} />
               BreachFlag
@@ -294,7 +294,7 @@ export default function Home() {
             </Link>
           </nav>
         </div>
-        <div className={`${CONTAINER} pb-20 sm:pb-28`}>
+        <div className={`${CONTAINER} pb-8 sm:pb-12`}>
 
           <div className="mt-12 grid grid-cols-1 items-center gap-14 lg:mt-20 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-12">
             <div>
@@ -333,7 +333,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section id="what-we-check" className="border-t border-zinc-200 dark:border-zinc-800">
+      <section id="what-we-check">
         <div className={`${CONTAINER} py-20 sm:py-28`}>
           <h2 className={`max-w-2xl ${H2}`}>{CATALOG.length}-point checks</h2>
           <p className="mt-4 max-w-2xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
@@ -382,7 +382,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="border-t border-zinc-200 dark:border-zinc-800">
+      <section>
         <div className={`${CONTAINER} py-20 sm:py-28`}>
           <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr] lg:items-baseline lg:gap-20">
             <h2 className={H2}>Why this matters</h2>
@@ -405,7 +405,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="border-t border-zinc-200 dark:border-zinc-800">
+      <section>
         <div className={`${CONTAINER} grid items-center gap-12 py-20 sm:py-28 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-16`}>
           <div>
             <h2 className={H2}>Your coding agent sees what we found</h2>
@@ -437,7 +437,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="border-t border-zinc-200 dark:border-zinc-800">
+      <section>
         <div className={`${CONTAINER} py-16 sm:py-20`}>
           <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16">
             <div>
@@ -460,7 +460,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="border-t border-zinc-200 dark:border-zinc-800">
+      <section>
         <div className={`${CONTAINER} grid gap-10 py-20 sm:py-28 lg:grid-cols-[1fr_1.2fr] lg:gap-20`}>
           <div>
             <h2 className={H2}>We only ever read</h2>
@@ -483,7 +483,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="border-t border-zinc-200 dark:border-zinc-800">
+      <section>
         <div className={`${CONTAINER} py-20 sm:py-28`}>
           <h2 className={H2}>How it works</h2>
           <ol className="mt-12 grid gap-10 md:grid-cols-3">
@@ -507,7 +507,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="border-t border-zinc-200 dark:border-zinc-800">
+      <section>
         <div className={`${CONTAINER} grid gap-14 py-20 sm:py-28 lg:grid-cols-2`}>
           <div>
             <h2 className={H2}>Straight answers, no false comfort</h2>
@@ -547,7 +547,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="border-t border-zinc-200 dark:border-zinc-800">
+      <section>
         <div className={`${CONTAINER} flex flex-col items-start gap-8 py-20 sm:flex-row sm:items-center sm:justify-between`}>
           <h2 className={`max-w-xl ${H2}`}>Find the problems before a regulator, or an attacker, does.</h2>
           <GitHubButton />
