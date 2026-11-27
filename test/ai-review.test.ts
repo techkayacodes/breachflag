@@ -40,3 +40,26 @@ test("bad AI output is ignored", () => {
   assert.deepEqual(parseAnswers("not json"), []);
   assert.deepEqual(parseAnswers('{"answers":[{"id":"PRV-04","result":"maybe"}]}'), []);
 });
+
+test("uses OpenAI when its key is set", async () => {
+  const { aiProvider } = await import("../src/ai/review");
+  assert.equal(aiProvider({ OPENAI_API_KEY: "o", ANTHROPIC_API_KEY: "a" })?.provider, "openai");
+  assert.equal(aiProvider({ ANTHROPIC_API_KEY: "a" })?.provider, "anthropic");
+  assert.equal(aiProvider({ OPENAI_API_KEY: "o", ANTHROPIC_API_KEY: "a", BREACHFLAG_AI_PROVIDER: "anthropic" })?.provider, "anthropic");
+  assert.equal(aiProvider({}), null);
+  const ctx = await loadRepository(path.join(import.meta.dirname, "fixtures", "deep-app"));
+  const s = await scanContext(ctx);
+  let url = "";
+  let sent = "";
+  const fakeFetch = (async (u: string, init?: RequestInit) => {
+    url = String(u);
+    sent = String(init?.body);
+    const content = JSON.stringify({ answers: [{ id: "PRV-04", result: "issue", title: "Consent bundled", detail: "d", fix: "f" }] });
+    return new Response(JSON.stringify({ choices: [{ message: { content } }] }));
+  }) as typeof fetch;
+  const r = await runAiReview(s.aiPack, s.profile, { apiKey: "o", provider: "openai", fetch: fakeFetch });
+  assert.equal(url, "https://api.openai.com/v1/chat/completions");
+  assert.match(sent, /gpt-5\.4-mini/);
+  assert.match(sent, /json_object/);
+  assert.deepEqual(r.findings.map((f) => f.checkId), ["PRV-04"]);
+});

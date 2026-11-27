@@ -106,9 +106,9 @@ export default function PrivacyPage() {
         <li>Stripe, which handles payments.</li>
         <li>Resend, which sends our emails, if we email you.</li>
         <li>
-          Anthropic, whose AI model (Claude) reads a summary of your app&apos;s
-          code, pages and policies to judge some checks. Anthropic doesn&apos;t
-          use API data to train its models. We leave out environment files and
+          OpenAI, whose AI model reads a summary of your app&apos;s code, pages
+          and policies to judge some checks. OpenAI doesn&apos;t use API data to
+          train its models by default. We leave out environment files and
           remove keys before sending anything.
         </li>
       </List>

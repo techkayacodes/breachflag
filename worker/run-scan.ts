@@ -13,7 +13,7 @@ import { CLEARABLE_BY_LIVE, LIVE_CHECK_IDS, runLiveCheck } from "@/live";
 import { encodeResults, mergeProfiles, resolveResults, tally } from "@/coverage";
 import { LIVE_EXTRA_IDS, LIVE_TEXT_IDS } from "@/live/ids";
 import { runLookups } from "@/lookups";
-import { runAiReview } from "@/ai/review";
+import { aiProvider, runAiReview } from "@/ai/review";
 import { runEvidence } from "@/evidence";
 import { BASELINE } from "@/lib/baseline-data";
 import { verifySite } from "@/lib/site-verify";
@@ -262,7 +262,7 @@ async function aiReview(
   profile: Parameters<typeof runAiReview>[1],
   liveText?: string,
 ): Promise<AiOutcome> {
-  if (!process.env.ANTHROPIC_API_KEY) return { findings: [], ran: [] };
+  if (!aiProvider()) return { findings: [], ran: [] };
   if ((scan.summary?.trigger ?? "manual") === "push") {
     const { data: prev } = await db
       .from("scans")

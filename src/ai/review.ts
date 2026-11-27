@@ -26,7 +26,16 @@ export const AI_IDS = [
 ];
 
 const MAX_PACK = 200_000; // characters, keeps the prompt under Haiku's 100k-token price tier
-const DEFAULT_MODEL = "claude-haiku-5-5";
+const DEFAULT_MODEL = { anthropic: "claude-haiku-5-5", openai: "gpt-5.4-mini" } as const;
+type Provider = keyof typeof DEFAULT_MODEL;
+
+/** Which AI provider to use: OpenAI if its key is set (or chosen), otherwise Anthropic. */
+export function aiProvider(env: Record<string, string | undefined> = process.env): { provider: Provider; apiKey: string } | null {
+  const chosen = env.BREACHFLAG_AI_PROVIDER?.toLowerCase();
+  if ((chosen === "openai" || !chosen) && env.OPENAI_API_KEY) return { provider: "openai", apiKey: env.OPENAI_API_KEY };
+  if ((chosen === "anthropic" || !chosen) && env.ANTHROPIC_API_KEY) return { provider: "anthropic", apiKey: env.ANTHROPIC_API_KEY };
+  return null;
+}
 
 /** Builds the text bundle the AI reads. Secrets never reach it: .env files are left out and keys redacted. */
 export function buildPack(ctx: RepoContext, profile: AppProfile, vendors: string[]): string {
@@ -68,13 +77,14 @@ const NO_DASH = (s: string) => s.replace(/\s*[—–]\s*/g, ", ").trim();
 export async function runAiReview(
   pack: string,
   profile: AppProfile,
-  opts: { apiKey?: string; model?: string; fetch?: typeof fetch; liveText?: string } = {},
+  opts: { apiKey?: string; provider?: Provider; model?: string; fetch?: typeof fetch; liveText?: string } = {},
 ): Promise<AiResult> {
-  const apiKey = opts.apiKey ?? process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) return { findings: [], ran: [] };
+  const chosen = opts.apiKey !== undefined ? { provider: opts.provider ?? "anthropic", apiKey: opts.apiKey } : aiProvider();
+  if (!chosen?.apiKey) return { findings: [], ran: [] };
+  const { provider, apiKey } = chosen;
   const items = BASELINE.filter((b) => AI_IDS.includes(b.id) && !notApplicableReason(b.id, profile));
   if (!items.length) return { findings: [], ran: [] };
-  const model = opts.model ?? process.env.BREACHFLAG_AI_MODEL ?? DEFAULT_MODEL;
+  const model = opts.model ?? process.env.BREACHFLAG_AI_MODEL ?? DEFAULT_MODEL[provider];
   const bundle = opts.liveText ? `${pack}\n\n## Live site text\n${plainText(opts.liveText).slice(0, 30_000)}`.slice(0, MAX_PACK + 30_000) : pack;
 
   const system = [
@@ -86,24 +96,41 @@ export async function runAiReview(
     "Reply with JSON only: {\"answers\":[{\"id\":\"PRV-04\",\"result\":\"issue|clear|unknown\",\"title\":\"under 80 characters, issue only\",\"detail\":\"what you found and why it matters, under 300 characters, issue only\",\"fix\":\"how to fix it, under 250 characters, issue only\",\"evidence\":\"file path or short quote, issue only\"}]}",
   ].join("\n");
   const checks = items.map((b) => `${b.id}: ${b.check} (${b.rule})`).join("\n");
-  const body = {
-    model,
-    max_tokens: 8000,
-    system,
-    messages: [{ role: "user", content: `<checks>\n${checks}\n</checks>\n\n<app_bundle>\n${bundle}\n</app_bundle>\n\nAnswer every check in the list.` }],
-  };
+  const user = `<checks>\n${checks}\n</checks>\n\n<app_bundle>\n${bundle}\n</app_bundle>\n\nAnswer every check in the list.`;
 
   let text = "";
   try {
-    const res = await (opts.fetch ?? fetch)("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(120_000),
-    });
+    const f = opts.fetch ?? fetch;
+    const res =
+      provider === "openai"
+        ? await f("https://api.openai.com/v1/chat/completions", {
+            method: "POST",
+            headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
+            body: JSON.stringify({
+              model,
+              max_completion_tokens: 12000,
+              response_format: { type: "json_object" },
+              messages: [
+                { role: "system", content: system },
+                { role: "user", content: user },
+              ],
+            }),
+            signal: AbortSignal.timeout(180_000),
+          })
+        : await f("https://api.anthropic.com/v1/messages", {
+            method: "POST",
+            headers: { "content-type": "application/json", "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
+            body: JSON.stringify({ model, max_tokens: 8000, system, messages: [{ role: "user", content: user }] }),
+            signal: AbortSignal.timeout(120_000),
+          });
     if (!res.ok) return { findings: [], ran: [], model, error: `AI review failed: ${res.status}` };
-    const data = (await res.json()) as { content?: { type: string; text?: string }[] };
-    text = (data.content ?? []).filter((c) => c.type === "text").map((c) => c.text ?? "").join("");
+    if (provider === "openai") {
+      const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+      text = data.choices?.[0]?.message?.content ?? "";
+    } else {
+      const data = (await res.json()) as { content?: { type: string; text?: string }[] };
+      text = (data.content ?? []).filter((c) => c.type === "text").map((c) => c.text ?? "").join("");
+    }
   } catch (e) {
     return { findings: [], ran: [], model, error: `AI review failed: ${e instanceof Error ? e.message : String(e)}` };
   }
