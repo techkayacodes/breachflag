@@ -167,7 +167,7 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
   const fixed = all.filter((f) => f.resolved_at).length;
   const open = all.filter((f) => !f.resolved_at);
   const openCounts = { high: 0, med: 0, low: 0 } as Record<Severity, number>;
-  for (const f of open) openCounts[f.severity]++;
+  for (const f of open) if (f.source !== "evidence") openCounts[f.severity]++;
 
   // Group by area; areas with the most serious open issues come first.
   const groups = new Map<string, Finding[]>();

@@ -22,6 +22,7 @@ import type { Check, Finding, RepoContext, ScanOptions } from "./types";
 import { detectProfile, type AppProfile } from "@/coverage/profile";
 import { identifiersFrom, type Identifiers } from "@/lookups";
 import { buildPack } from "@/ai/review";
+import { buildCorpus, type EvidenceCorpus } from "@/evidence";
 
 export type { Finding, ScanOptions, Severity } from "./types";
 
@@ -60,6 +61,8 @@ export type ScanResult = {
   identifiers: Identifiers;
   /** Text bundle for the AI review (redacted, capped). */
   aiPack: string;
+  /** Docs, policies and code to search for evidence. */
+  corpus: EvidenceCorpus;
   findings: Finding[];
   vendors: string[];
   filesScanned: number;
@@ -107,6 +110,7 @@ export async function scanContext(ctx: RepoContext): Promise<ScanResult> {
     mobile: appKind(ctx).mobile,
     profile,
     aiPack: buildPack(ctx, profile, vendors),
+    corpus: buildCorpus(ctx),
     findings,
     vendors,
     filesScanned: ctx.files.length,

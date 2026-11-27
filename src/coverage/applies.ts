@@ -24,6 +24,7 @@ const MOBILE = need("mobile", "Your app isn't a phone app");
 
 const RULES: Record<string, Rule> = {
   // Privacy
+  "PRV-17": (p) => (p.kids || p.biometrics || p.ai || p.sectors.some((s) => ["health", "finance", "credit", "hiring", "people-search", "data-broker"].includes(s)) ? null : "Nothing suggests high-risk processing (children, health, biometrics, AI or profiling)"),
   "PRV-07": any(sector("health", "Your app doesn't collect sensitive data such as health or biometrics"), need("biometrics", "")),
   "PRV-23": AI,
   "PRV-24": AI,
@@ -87,6 +88,8 @@ const RULES: Record<string, Rule> = {
     ["KID-01", "KID-02", "KID-03", "KID-04", "KID-05", "KID-06", "KID-10", "KID-11", "KID-15", "KID-16", "KID-20"].map((id) => [id, KIDS]),
   ),
   "KID-14": need("adult", "Your app has no adult content"),
+  "KID-12": (p) => (p.ugc || p.chatbot || p.search && p.accounts || p.kids ? null : "Your app has no user content, chat or search between users"),
+  "KID-13": (p) => (p.ugc || p.chatbot || p.kids ? null : "Your app has no user content, chat or features aimed at children"),
   "KID-17": (p) => (p.kids && (p.payments || p.mobile) ? null : "Nothing suggests children can buy things in your app"),
   "KID-18": MOBILE,
   "KID-19": MOBILE,

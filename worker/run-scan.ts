@@ -14,6 +14,8 @@ import { encodeResults, mergeProfiles, resolveResults, tally } from "@/coverage"
 import { LIVE_EXTRA_IDS, LIVE_TEXT_IDS } from "@/live/ids";
 import { runLookups } from "@/lookups";
 import { runAiReview } from "@/ai/review";
+import { runEvidence } from "@/evidence";
+import { BASELINE } from "@/lib/baseline-data";
 import { verifySite } from "@/lib/site-verify";
 import { CHECK_IDS, scanRepository, type ScanResult } from "@/scanner";
 import type { Finding } from "@/scanner/types";
@@ -122,11 +124,19 @@ export async function runScan(
   const seen = new Set(findings.map((f) => f.checkId));
   findings.push(...ai.findings.filter((f) => !seen.has(f.checkId)).map((f) => ({ ...f, source: "ai" })));
 
-  const ran = new Set([...result.ran, ...(live.result?.ran ?? []), ...lookups.ran, ...ai.ran]);
+  const ranSoFar = new Set([...result.ran, ...(live.result?.ran ?? []), ...lookups.ran, ...ai.ran]);
+  // Evidence checks for everything still open. Live-only checks stay "needs your live site".
+  const liveOnlyIds = new Set([...LIVE_CHECK_IDS, ...LIVE_EXTRA_IDS, ...LIVE_TEXT_IDS, ...(ids.domains.length ? [] : ["SEC-31"])].filter((id) => !result.ran.includes(id)));
+  const found = new Set(findings.map((f) => f.checkId));
+  const open = BASELINE.map((b) => b.id).filter((id) => !ranSoFar.has(id) && !found.has(id) && !(liveOnlyIds.has(id) && !live.result));
+  const evidence = runEvidence(result.corpus, profile, open, live.result?.text);
+  findings.push(...evidence.findings.map(({ noEvidence: _n, ...f }) => ({ ...f, source: "evidence" })));
+
+  const ran = new Set([...ranSoFar, ...evidence.ran]);
   const results = resolveResults({
     profile,
     ran,
-    liveOnly: new Set([...LIVE_CHECK_IDS, ...LIVE_EXTRA_IDS, ...LIVE_TEXT_IDS].filter((id) => !result.ran.includes(id))),
+    liveOnly: liveOnlyIds,
     liveRan: Boolean(live.result),
     findings,
   });
@@ -134,7 +144,7 @@ export async function runScan(
   findings = findings.filter((f) => results[f.checkId] !== "na");
 
   const counts = { high: 0, med: 0, low: 0 };
-  for (const f of findings) counts[f.severity]++;
+  for (const f of findings) if (f.source !== "evidence") counts[f.severity]++;
   const trigger = scan.summary?.trigger ?? "manual";
   const fresh = await newIssuesSince(db, scan, findings).catch(() => ({ count: 0, titles: [] as string[], previousScanId: null }));
 
