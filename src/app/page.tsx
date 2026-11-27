@@ -4,30 +4,11 @@ import { CONTAINER } from "@/components/container";
 import { scanMyApp } from "./login/actions";
 import { AREAS } from "@/lib/areas";
 import { CATALOG, PILLARS } from "@/lib/catalog";
+import { HeroScan } from "@/components/landing/hero-scan";
+import { SlotText } from "@/components/landing/slot-text";
+import { AgentChat } from "@/components/landing/agent-chat";
 
 // Black, white and greys, with red kept for high-severity issues and small accents.
-
-type Severity = "High" | "Medium" | "Low";
-
-const SAMPLE_ISSUES: { severity: Severity; title: string; area: "Compliance" | "Security" }[] = [
-  { severity: "High", title: "Profiles table readable by anyone", area: "Security" },
-  { severity: "High", title: "Tracking runs before consent", area: "Compliance" },
-  { severity: "High", title: "AI chat endpoint has no limit", area: "Security" },
-  { severity: "High", title: "Users can\u2019t delete their account", area: "Compliance" },
-  { severity: "Medium", title: "Stripe key in your Git history", area: "Security" },
-  { severity: "Low", title: "Page language not set", area: "Compliance" },
-];
-
-const SAMPLE_PILLARS = [
-  { name: "Compliance", issues: 3, clear: 241 },
-  { name: "Security", issues: 3, clear: 128 },
-];
-
-const FLAG_COLOUR: Record<Severity, string> = {
-  High: "#dc2626",
-  Medium: "#71717a",
-  Low: "#d4d4d8",
-};
 
 const RISKS = [
   {
@@ -103,15 +84,6 @@ const STEPS = [
   },
 ];
 
-// One chevron from the BreachFlag mark, coloured by severity.
-function SeverityMark({ severity, className = "" }: { severity: Severity; className?: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="-12 0 24 32" width="9" height="12" className={className}>
-      <polygon points="0,0 12,0 0,16 12,32 0,32 -12,16" fill={FLAG_COLOUR[severity]} />
-    </svg>
-  );
-}
-
 function GitHubButton() {
   return (
     <form action={scanMyApp}>
@@ -128,91 +100,6 @@ function GitHubButton() {
   );
 }
 
-function SampleReport() {
-  const selected = SAMPLE_ISSUES[0];
-  return (
-    <figure className="glass overflow-hidden rounded-2xl">
-      <figcaption className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-white/10 px-5 py-3.5">
-        <span className="flex items-center gap-2 font-semibold">
-          <LogoMark height={11} />
-          my-saas-app
-        </span>
-        <span className="text-[13px] text-zinc-500">Scanned 2 minutes ago</span>
-      </figcaption>
-
-      <div className="grid grid-cols-2 divide-x divide-white/10">
-        {SAMPLE_PILLARS.map((p) => {
-          const total = p.issues + p.clear;
-          return (
-            <div key={p.name} className="px-5 py-4">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-sm text-zinc-400">{p.name}</span>
-                <span className="whitespace-nowrap text-sm font-semibold text-red-500">{p.issues} issues</span>
-              </div>
-              <div className="mt-2.5 flex h-1.5 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
-                <span className="bg-red-600" style={{ width: `${Math.max(6, (p.issues / total) * 100)}%` }} />
-                <span className="flex-1 bg-white/15" />
-              </div>
-              <p className="mt-2 text-xs text-zinc-500">{p.clear} checks clear</p>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="grid border-t border-white/10 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-        <ul className="border-b border-white/10 md:border-r md:border-b-0">
-          {SAMPLE_ISSUES.map((issue, i) => (
-            <li
-              key={issue.title}
-              className={`flag-raise flex items-start gap-2.5 border-b border-white/[0.06] px-4 py-2 last:border-b-0 ${
-                i === 0 ? "bg-white/[0.06]" : ""
-              } ${i > 2 ? "hidden md:flex" : ""}`}
-              style={{ animationDelay: `${250 + i * 120}ms` }}
-            >
-              <SeverityMark severity={issue.severity} className="mt-1 shrink-0" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[13.5px] leading-snug font-medium">{issue.title}</p>
-                <p className="mt-0.5 text-xs text-zinc-500">
-                  <span className={issue.severity === "High" ? "text-red-500" : "text-zinc-400"}>{issue.severity}</span>
-                  <span className="px-1.5 text-zinc-600" aria-hidden="true">/</span>
-                  {issue.area}
-                </p>
-              </div>
-            </li>
-          ))}
-        </ul>
-
-        <div className="flex flex-col gap-3.5 p-4">
-          <div>
-            <p className="text-[13.5px] font-semibold">{selected.title}</p>
-            <p className="mt-1 text-xs leading-relaxed text-zinc-400">
-              Anyone with your public key can download every user&rsquo;s email and
-              name. That&rsquo;s a data breach you&rsquo;d have to report.
-            </p>
-          </div>
-          <pre className="glass-inset overflow-hidden rounded-lg px-3 py-2.5 font-mono text-[11px] leading-relaxed text-zinc-400">
-            <span className="block text-zinc-600">supabase/migrations/0001.sql</span>
-            <span className="block">create table profiles (</span>
-            <span className="block">  email text, name text</span>
-            <span className="-mx-3 block bg-red-950/60 px-3 text-red-300">);  -- no row level security</span>
-          </pre>
-          <div className="glass-inset rounded-lg p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-zinc-300">Fix prompt for your AI</span>
-              <span className="rounded bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-900">Copy</span>
-            </div>
-            <p className="mt-1.5 text-[11.5px] leading-relaxed text-zinc-500">
-              Turn on row level security for the profiles table and add a
-              policy so each user can only read their own row&hellip;
-            </p>
-          </div>
-        </div>
-      </div>
-      <p className="border-t border-white/10 px-5 py-2 text-right text-[11px] text-zinc-600">Example report</p>
-    </figure>
-  );
-}
-
 const MCP_STEPS = [
   { title: "Make a key", text: "Create a connection key in your BreachFlag settings. It only lets your agent read your results." },
   { title: "Add BreachFlag to your agent", text: "Paste one line into Claude Code, Cursor or any coding agent that supports MCP." },
@@ -224,42 +111,6 @@ const ALERTS = [
   { title: "Slack or Discord", text: "Straight into the channel your team already watches." },
   { title: "Weekly email", text: "A short summary, if you want one. Off unless you turn it on." },
 ];
-
-function AgentChat() {
-  return (
-    <figure className="glass overflow-hidden rounded-2xl font-mono text-[13px] leading-relaxed">
-      <figcaption className="border-b border-white/10 px-5 py-3 font-sans text-[13px] text-zinc-500">Your coding agent</figcaption>
-      <div className="space-y-4 p-5">
-        <p className="text-zinc-100">
-          <span className="text-zinc-500">&gt; </span>Anything from BreachFlag I should fix before launch?
-        </p>
-        <p className="flex items-center gap-2 text-zinc-500">
-          <LogoMark height={9} />
-          breachflag.get_issues(&quot;my-saas-app&quot;)
-        </p>
-        <div className="text-zinc-300">
-          <p>3 high issues:</p>
-          <ul className="mt-1 space-y-0.5 text-zinc-400">
-            <li><span className="text-red-500">1.</span> Profiles table readable by anyone</li>
-            <li><span className="text-red-500">2.</span> AI chat endpoint has no limit</li>
-            <li><span className="text-red-500">3.</span> Users can&rsquo;t delete their account</li>
-          </ul>
-          <p className="mt-2">Want me to fix the profiles table first?</p>
-        </div>
-        <p className="text-zinc-100">
-          <span className="text-zinc-500">&gt; </span>Yes, then ask BreachFlag to check again.
-        </p>
-        <p className="flex items-center gap-2 text-zinc-500">
-          <LogoMark height={9} />
-          breachflag.rescan(&quot;my-saas-app&quot;)
-        </p>
-        <p className="text-zinc-300">
-          Fixed. BreachFlag rescanned: <span className="text-zinc-100">the profiles table is now private.</span>
-        </p>
-      </div>
-    </figure>
-  );
-}
 
 function AlertIcon({ i }: { i: number }) {
   const paths = [
@@ -296,9 +147,9 @@ export default function Home() {
         </div>
         <div className={`${CONTAINER} pb-8 sm:pb-12`}>
 
-          <div className="mt-12 grid grid-cols-1 items-center gap-14 lg:mt-20 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-12">
+          <div className="mt-12 grid grid-cols-1 items-center gap-14 lg:mt-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] lg:gap-16 xl:gap-20">
             <div>
-              <h1 className="text-[2.6rem] leading-[1.04] font-semibold min-[380px]:text-5xl tracking-tight sm:text-6xl lg:text-[2.6rem] lg:whitespace-nowrap xl:text-[3.05rem]">
+              <h1 className="text-[2.6rem] leading-[1.04] font-semibold min-[380px]:text-5xl tracking-tight sm:text-6xl lg:text-[2.6rem] lg:whitespace-nowrap xl:text-[2.95rem]">
                 Your software works.
                 <span className="block text-zinc-400 dark:text-zinc-500">
                   Now check it&rsquo;s
@@ -328,7 +179,7 @@ export default function Home() {
                 Read-only. BreachFlag never changes your code or settings.
               </p>
             </div>
-            <SampleReport />
+            <HeroScan />
           </div>
         </div>
       </section>
@@ -397,7 +248,9 @@ export default function Home() {
             {RISKS.map((risk) => (
               <div key={risk.name} className="glass flex flex-col rounded-2xl p-6 sm:p-7">
                 <dt className="mt-4 text-lg font-semibold">{risk.name}</dt>
-                <dd className="order-first text-4xl font-semibold tracking-tight text-red-500 tabular-nums">{risk.stat}</dd>
+                <dd className="order-first text-4xl font-semibold tracking-tight text-red-500 tabular-nums">
+                  <SlotText text={risk.stat} />
+                </dd>
                 <dd className="mt-2 leading-relaxed text-zinc-400">{risk.text}</dd>
               </div>
             ))}
