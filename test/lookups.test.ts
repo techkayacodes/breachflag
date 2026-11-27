@@ -39,8 +39,8 @@ test("finds dangling subdomains, lapsed ICO registration and app store issues", 
     }),
   });
   const got = new Set(r.findings.map((f) => f.checkId));
-  for (const id of ["SEC-31", "PRV-18", "APP-15", "APP-18", "APP-21", "APP-23", "APP-03"]) assert.ok(got.has(id), `expected ${id}, got ${[...got]}`);
-  for (const id of ["SEC-31", "PRV-18", "APP-15", "APP-03"]) assert.ok(r.ran.includes(id));
+  for (const id of ["HST-06", "PRV-18", "APP-15", "APP-18", "APP-21", "APP-23", "APP-03"]) assert.ok(got.has(id), `expected ${id}, got ${[...got]}`);
+  for (const id of ["HST-06", "PRV-18", "APP-15", "APP-03"]) assert.ok(r.ran.includes(id));
 });
 
 test("lookups that can't reach anything don't claim to have run", async () => {

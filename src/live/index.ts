@@ -9,6 +9,7 @@ import { detectProfile, type AppProfile } from "@/coverage/profile";
 import { HOST_VENDORS, OVERLAY_HOSTS, TRACKING_COOKIES, vendorFor, type HostVendor } from "./vendors";
 
 import { LIVE_CHECK_IDS, LIVE_TEXT_IDS } from "./ids";
+import { toCatalogFindings, toCatalogIds } from "@/lib/catalog";
 
 export { CLEARABLE_BY_LIVE, LIVE_CHECK_IDS } from "./ids";
 
@@ -619,7 +620,7 @@ export async function runLiveCheck(siteUrl: string, opts: LiveOptions = {}): Pro
     const dns = await emailDnsProbe(site);
     findings.push(...dns.findings);
 
-    return { findings, checksRun: ran.size, pages, passed, ran: [...ran], profile, text: allText.slice(0, 200_000) };
+    return { findings: toCatalogFindings(findings), checksRun: ran.size, pages, passed: toCatalogIds(passed), ran: toCatalogIds(ran), profile, text: allText.slice(0, 200_000) };
   } finally {
     await browser.close();
   }

@@ -7,6 +7,9 @@ export function SiteFooter() {
     <footer className="border-t border-zinc-200 py-8 text-sm text-zinc-500 dark:border-zinc-800">
       <div className={`${CONTAINER} flex flex-col gap-3`}>
         <nav aria-label="Legal" className="flex gap-4">
+          <Link href="/checks" className="underline-offset-4 hover:underline">
+            Every check
+          </Link>
           <Link href="/privacy" className="underline-offset-4 hover:underline">
             Privacy
           </Link>

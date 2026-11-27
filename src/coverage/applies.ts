@@ -73,10 +73,9 @@ const RULES: Record<string, Rule> = {
   "AIX-18": need("aiMedia", "Your app doesn't generate voices or faces"),
   "AIX-24": need("trainsModels", "You don't train your own models"),
   // Security
-  "SEC-21": AI,
-  "SEC-22": AI,
+  "AIS-01": AI,
+  "AIS-02": AI,
   "SEC-29": any(need("software", "You don't sell downloadable software"), MOBILE),
-  "SEC-30": MOBILE,
   "SEC-33": sector("hardware", "You don't make connected devices"),
   // Accessibility
   "ACC-09": need("media", "Your site has no video or audio"),
@@ -135,6 +134,19 @@ const RULES: Record<string, Rule> = {
   "APP-24": () => null, // Google sign-in applies to websites too
   "APP-25": () => null, // builder and host terms apply to every app
   "APP-26": need("extension", "You don't make a browser extension"),
+  // Security
+  ...Object.fromEntries(["AIS-01", "AIS-02", "AIS-03", "AIS-04", "AIS-05", "AIS-06", "AIS-07", "AIS-08", "AIS-09", "CST-01", "CST-02", "CST-03", "CST-04", "CST-05", "CST-06"].map((id) => [id, AI])),
+  ...Object.fromEntries(["PMT-01", "PMT-02", "PMT-03", "PMT-04", "PMT-05", "PMT-06", "PMT-07", "PMT-08", "PMT-09", "PMT-10", "PMT-11"].map((id) => [id, PAY])),
+  "CST-07": any(need("accounts", "Your app has no sign-up"), PAY),
+  "CST-08": EMAIL,
+  "CST-09": SMS,
+  "CST-22": any(PAY, AI),
+  "CST-23": need("accounts", "Your app has no sign-in"),
+  ...Object.fromEntries(["AUT-01", "AUT-02", "AUT-04", "AUT-05", "AUT-06", "AUT-07", "AUT-08", "AUT-09", "AUT-12", "AUT-13", "AUT-14", "AUT-15", "AUT-16", "AUT-18", "AUT-19", "ABU-01"].map((id) => [id, need("accounts", "Your app has no sign-in")])),
+  "AUT-17": need("b2b", "Your app has no teams or invites"),
+  "DAT-16": need("b2b", "Your app has no teams or organisations"),
+  "ABU-06": need("email", "Your app doesn't send email"),
+  "KEY-13": MOBILE,
 };
 
 /** Null when the check applies to this app, otherwise the reason it doesn't. */

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PASS_DAYS, PLANS } from "@/lib/billing";
+import { COMPLIANCE, SECURITY_CHECKS } from "@/lib/catalog";
 import { createClient } from "@/lib/supabase/server";
 import { startCheckout } from "../actions";
 
@@ -12,7 +13,7 @@ type BuySearchParams = Promise<{ repo?: string; cancelled?: string; error?: stri
 
 const FEATURES = {
   pass: [
-    "All 323 checks on your code and live site",
+    `All ${COMPLIANCE.length} compliance and ${SECURITY_CHECKS.length} security checks`,
     "One prompt your AI builder can use to fix every issue",
     `Scan again as often as you like for ${PASS_DAYS} days`,
   ],

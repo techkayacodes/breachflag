@@ -15,7 +15,7 @@ import { LIVE_EXTRA_IDS, LIVE_TEXT_IDS } from "@/live/ids";
 import { runLookups } from "@/lookups";
 import { aiProvider, runAiReview } from "@/ai/review";
 import { runEvidence } from "@/evidence";
-import { BASELINE } from "@/lib/baseline-data";
+import { CATALOG, toCatalogIds } from "@/lib/catalog";
 import { verifySite } from "@/lib/site-verify";
 import { CHECK_IDS, scanRepository, type ScanResult } from "@/scanner";
 import type { Finding } from "@/scanner/types";
@@ -126,9 +126,9 @@ export async function runScan(
 
   const ranSoFar = new Set([...result.ran, ...(live.result?.ran ?? []), ...lookups.ran, ...ai.ran]);
   // Evidence checks for everything still open. Live-only checks stay "needs your live site".
-  const liveOnlyIds = new Set([...LIVE_CHECK_IDS, ...LIVE_EXTRA_IDS, ...LIVE_TEXT_IDS, ...(ids.domains.length ? [] : ["SEC-31"])].filter((id) => !result.ran.includes(id)));
+  const liveOnlyIds = new Set(toCatalogIds([...LIVE_CHECK_IDS, ...LIVE_EXTRA_IDS, ...LIVE_TEXT_IDS, ...(ids.domains.length ? [] : ["SEC-31"])]).filter((id) => !result.ran.includes(id)));
   const found = new Set(findings.map((f) => f.checkId));
-  const open = BASELINE.map((b) => b.id).filter((id) => !ranSoFar.has(id) && !found.has(id) && !(liveOnlyIds.has(id) && !live.result));
+  const open = CATALOG.map((b) => b.id).filter((id) => !ranSoFar.has(id) && !found.has(id) && !(liveOnlyIds.has(id) && !live.result));
   const evidence = runEvidence(result.corpus, profile, open, live.result?.text);
   findings.push(...evidence.findings.map(({ noEvidence: _n, ...f }) => ({ ...f, source: "evidence" })));
 

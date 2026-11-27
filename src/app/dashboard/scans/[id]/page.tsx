@@ -5,7 +5,8 @@ import { Suspense } from "react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { areaOf, areaOrder } from "@/lib/areas";
 import { AllChecks } from "./all-checks";
-import { decodeResults, tally, type AppProfile } from "@/coverage";
+import { decodeResults, tallyPillar, type AppProfile } from "@/coverage";
+import { PILLARS, pillarOf, toCatalogId, type Pillar } from "@/lib/catalog";
 import { FixPanel } from "./fix-panel";
 import { buildFixPrompt } from "@/lib/fix-prompt";
 import { createClient } from "@/lib/supabase/server";
@@ -170,6 +171,8 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
   for (const f of open) if (f.source !== "evidence") openCounts[f.severity]++;
 
   // Group by area; areas with the most serious open issues come first.
+  // Older scans stored security findings under SEC-xx IDs.
+  for (const f of all) f.check_id = toCatalogId(f.check_id);
   const groups = new Map<string, Finding[]>();
   for (const f of all) {
     const area = areaOf(f.check_id);
@@ -252,30 +255,43 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
 
       <ScopeNote scan={scan} />
 
-      {Object.keys(results).length > 0 && <Coverage counts={tally(results)} />}
-
-      {all.length === 0 ? (
-        <p className="mt-10 text-zinc-300">
-          No issues found by the checks we ran. That&apos;s a good sign, but it
-          doesn&apos;t mean your app is compliant.
-        </p>
-      ) : (
-        sortedGroups.map(([area, list]) => (
-          <section key={area} className="mt-12">
-            <h2 className="text-lg font-semibold">
-              {area}
-              <span className="ml-2 text-sm font-normal text-zinc-500">
-                {list.filter((f) => !f.resolved_at).length} open
+      {PILLARS.map((pillar) => {
+        const pillarGroups = sortedGroups.filter(([, list]) => pillarOf(list[0].check_id) === pillar.id);
+        const openHere = pillarGroups.reduce((n, [, list]) => n + list.filter((f) => !f.resolved_at).length, 0);
+        return (
+          <section key={pillar.id} className="mt-14 border-t border-zinc-800 pt-8" aria-labelledby={`pillar-${pillar.id}`}>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id={`pillar-${pillar.id}`} className="text-2xl font-semibold tracking-tight">
+                {pillar.name}
+              </h2>
+              <span className="text-sm text-zinc-500">
+                {pillar.count} checks, {openHere} open
               </span>
-            </h2>
-            <ol className="mt-4 space-y-4">
-              {list.map((f) => (
-                <FindingCard key={f.id} finding={f} scanId={scan.id} />
-              ))}
-            </ol>
+            </div>
+            <p className="mt-1 text-sm text-zinc-400">{pillar.blurb}</p>
+            {Object.keys(results).length > 0 && <Coverage pillar={pillar.id} counts={tallyPillar(results, pillar.id)} />}
+            {pillarGroups.length === 0 ? (
+              <p className="mt-6 text-zinc-300">No {pillar.name.toLowerCase()} issues found by the checks we ran.</p>
+            ) : (
+              pillarGroups.map(([area, list]) => (
+                <section key={area} className="mt-10">
+                  <h3 className="text-lg font-semibold">
+                    {area}
+                    <span className="ml-2 text-sm font-normal text-zinc-500">
+                      {list.filter((f) => !f.resolved_at).length} open
+                    </span>
+                  </h3>
+                  <ol className="mt-4 space-y-4">
+                    {list.map((f) => (
+                      <FindingCard key={f.id} finding={f} scanId={scan.id} />
+                    ))}
+                  </ol>
+                </section>
+              ))
+            )}
           </section>
-        ))
-      )}
+        );
+      })}
 
       {Object.keys(results).length > 0 && scan.summary?.profile && (
         <AllChecks results={results} profile={scan.summary.profile} />
@@ -374,7 +390,7 @@ function FindingCard({ finding: f, scanId }: { finding: Finding; scanId: string 
   );
 }
 
-function Coverage({ counts }: { counts: ReturnType<typeof tally> }) {
+function Coverage({ counts }: { counts: ReturnType<typeof tallyPillar>; pillar: Pillar }) {
   const rows: [string, number, string][] = [
     ["Issues found", counts.issue, "text-red-500"],
     ["No evidence found", counts.no_evidence, "text-zinc-200"],
@@ -384,9 +400,8 @@ function Coverage({ counts }: { counts: ReturnType<typeof tally> }) {
   if (counts.needs_site) rows.push(["Need your live site", counts.needs_site, "text-zinc-500"]);
   if (counts.pending) rows.push(["Not checked yet", counts.pending, "text-zinc-500"]);
   return (
-    <div className="mt-6 rounded-xl border border-zinc-800 p-5">
-      <p className="font-medium">All 323 checks</p>
-      <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
+    <div className="mt-5 rounded-xl border border-zinc-800 p-5">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
         {rows.map(([label, n, cls]) => (
           <div key={label} className="flex items-baseline justify-between gap-3">
             <dt className="text-zinc-400">{label}</dt>
