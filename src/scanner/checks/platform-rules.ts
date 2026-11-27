@@ -37,7 +37,7 @@ export const platformRulesCheck: Check = {
   ids: [
     "KID-01", "KID-06", "KID-07", "KID-08", "KID-09", "KID-14", "KID-15", "KID-16", "KID-17",
     "UGC-04", "UGC-10", "UGC-13", "UGC-18",
-    "APP-02", "APP-07", "APP-09", "APP-12", "APP-14", "APP-17", "APP-24",
+    "APP-02", "APP-05", "APP-07", "APP-09", "APP-12", "APP-14", "APP-17", "APP-24",
     "IPL-01", "IPL-07", "IPL-09",
     "SCT-05", "SCT-07", "SCT-19",
   ],
@@ -120,6 +120,9 @@ export const platformRulesCheck: Check = {
       if (extPay && !IAP.test(all + JSON.stringify(ctx.packageJson ?? {}))) {
         out.push(issue("APP-09", "Digital purchases sent outside the App Store", "Apple and Google generally require their own billing for digital goods and subscriptions in the app, apart from specific exceptions and regions.", "Use in-app purchases (RevenueCat makes this easier), or check you qualify for an exception before linking out.", extPay));
       }
+    }
+    if (kind.android && profile.accounts && !/(delete (your |my )?account|account deletion|data deletion|request deletion)/i.test(words) && !ctx.allPaths.some((p) => /delete-?account|account-?deletion|data-?deletion/i.test(p))) {
+      out.push(issue("APP-05", "No web page for deleting an account", "Google Play requires apps with accounts to offer a public web page where people can ask for their account and data to be deleted, linked from the Data safety form.", "Publish a page (for example /delete-account) explaining how to delete an account and data, with a form or email, and add its link in Play Console.", anyFile));
     }
     if (kind.mobile) {
       const wall = first(files.filter((f) => !/(^|\/)(api|server|actions?)\b|route\.[jt]s$|actions?\.[jt]s$/.test(f.path)), LOGIN_WALL);

@@ -2,10 +2,13 @@ import { chromium } from "playwright";
 import { secretsCheck } from "@/scanner/checks/secrets";
 import type { Finding, RepoContext } from "@/scanner/types";
 import { emailDnsProbe, headerAndFileProbes, sourceMapProbe, supabaseProbe, type ProbeOptions } from "./probes";
-import { newSafeContext, visitAfterReject, visitPage, type Visit } from "./visit";
+import { newSafeContext, probeInteractions, visitAfterReject, visitPage, type Visit } from "./visit";
+import { legalTextCheck } from "@/scanner/checks/legal-text";
+import { billingFlowsCheck } from "@/scanner/checks/billing-flows";
+import { detectProfile, type AppProfile } from "@/coverage/profile";
 import { HOST_VENDORS, OVERLAY_HOSTS, TRACKING_COOKIES, vendorFor, type HostVendor } from "./vendors";
 
-import { LIVE_CHECK_IDS } from "./ids";
+import { LIVE_CHECK_IDS, LIVE_TEXT_IDS } from "./ids";
 
 export { CLEARABLE_BY_LIVE, LIVE_CHECK_IDS } from "./ids";
 
@@ -15,6 +18,10 @@ export type LiveResult = {
   pages: string[];
   /** IDs the live site passed, used to drop matching code-only findings. */
   passed: string[];
+  /** IDs the live check actually evaluated. */
+  ran: string[];
+  /** What the live pages say the app does, merged with the code's profile. */
+  profile?: AppProfile;
 };
 
 export type LiveOptions = ProbeOptions & { executablePath?: string };
@@ -95,6 +102,7 @@ export async function runLiveCheck(siteUrl: string, opts: LiveOptions = {}): Pro
         checksRun: 0,
         pages,
         passed,
+        ran: [],
       };
     }
 
@@ -104,9 +112,30 @@ export async function runLiveCheck(siteUrl: string, opts: LiveOptions = {}): Pro
     const privacy = privacyHref ? await visitPage(context, privacyHref, { audit: false, collectBundles: false }) : undefined;
     const terms = termsHref && termsHref !== privacyHref ? await visitPage(context, termsHref, { audit: false, collectBundles: false }) : undefined;
     for (const p of [privacy, terms]) if (p?.ok) pages.push(p.url);
+    // Other pages worth reading: pricing, sign-up, contact, cookies, accessibility, account deletion.
+    const EXTRA: [string, RegExp, boolean][] = [
+      ["pricing", /^(pricing|plans|upgrade|buy|subscribe)$|\/(pricing|plans)\b/i, true],
+      ["signup", /^(sign ?up|register|get started|create (an )?account|join( now)?|start free|try (it )?free)$|\/(signup|sign-up|register|join)\b/i, true],
+      ["contact", /^(contact( us)?|support|help)$|\/(contact|support)\b/i, false],
+      ["cookies", /cookie (policy|notice)|\/cookies?\b/i, false],
+      ["accessibility", /accessibility/i, false],
+      ["deletion", /delete (your )?account|account deletion|data deletion|delete my data/i, false],
+    ];
+    const extra: Record<string, Visit> = {};
+    const seenHref = new Set([site.href, privacy?.url, terms?.url].filter(Boolean) as string[]);
+    for (const [name, re, audit] of EXTRA) {
+      const href = findLink(home, re) ?? findLink(privacy ?? home, re);
+      if (!href || seenHref.has(href) || new URL(href).origin !== site.origin) continue;
+      seenHref.add(href);
+      const v = await visitPage(context, href, { audit, collectBundles: false });
+      if (v.ok) {
+        extra[name] = v;
+        pages.push(v.url);
+      }
+    }
     const legalText = [privacy?.text ?? "", terms?.text ?? ""].join("\n");
-    const allText = [home.text, legalText].join("\n");
-    const allLinks = [...home.links, ...(privacy?.links ?? []), ...(terms?.links ?? [])];
+    const allText = [home.text, legalText, ...Object.values(extra).map((v) => v.text)].join("\n");
+    const allLinks = [...home.links, ...(privacy?.links ?? []), ...(terms?.links ?? []), ...Object.values(extra).flatMap((v) => v.links)];
 
     // --- Cookies and tracking (before any consent click) ---
     const trackers = vendorsIn(home.requests, ["analytics", "advertising", "session-replay"]);
@@ -450,11 +479,145 @@ export async function runLiveCheck(siteUrl: string, opts: LiveOptions = {}): Pro
       });
     }
 
+    // --- Keyboard, focus, media and flows ---
+    const ran = new Set<string>(LIVE_CHECK_IDS);
+    const keys = await probeInteractions(context, site.href);
+    if (keys) {
+      if (banner) {
+        if (!keys.bannerReachable) {
+          findings.push({
+            checkId: "CKS-25",
+            severity: "med",
+            title: "Cookie banner can't be reached with the keyboard",
+            detail: "We pressed Tab through your homepage and never reached the banner's buttons. Keyboard and screen reader users can't make a choice.",
+            fix: "Put the banner early in the page's focus order (or move focus to it when it opens), and use real <button> elements with clear names.",
+            file: site.href,
+          });
+        } else passed.push("CKS-25");
+      }
+      if (keys.focused >= 3 && keys.withIndicator / keys.focused < 0.5) {
+        findings.push({
+          checkId: "ACC-05",
+          severity: "high",
+          title: "No visible focus on most links and buttons",
+          detail: `We tabbed through ${keys.focused} elements on your homepage and only ${keys.withIndicator} showed a visible focus style. Keyboard users can't see where they are.`,
+          fix: "Add a clear focus style, for example :focus-visible { outline: 2px solid; outline-offset: 2px; }, and don't remove outlines without a replacement.",
+          file: site.href,
+        });
+      }
+      if (keys.pointerOnly.count > 0) {
+        findings.push({
+          checkId: "ACC-04",
+          severity: "high",
+          title: `${keys.pointerOnly.count} clickable element${keys.pointerOnly.count === 1 ? "" : "s"} keyboards can't reach`,
+          detail: `These look clickable (pointer cursor) but aren't links or buttons and can't be reached with Tab. First example: ${keys.pointerOnly.sample}.`,
+          fix: "Use <button> or <a> for anything clickable, or add role, tabindex=\"0\" and keyboard handlers.",
+          file: site.href,
+          evidence: keys.pointerOnly.sample,
+        });
+      }
+      const noCaptions = keys.videos.find((v) => !v.track && !v.muted);
+      if (noCaptions) {
+        findings.push({ checkId: "ACC-09", severity: "high", title: "Video on your live site has no captions", detail: "A video with sound has no captions track.", fix: "Add captions (a <track kind=\"captions\"> file) or burn them into the video.", file: site.href, evidence: noCaptions.src });
+      }
+      const auto = keys.videos.find((v) => v.autoplay && !v.controls);
+      if (auto) {
+        findings.push({ checkId: "ACC-13", severity: "med", title: "Video plays by itself with no controls", detail: "Moving content that starts automatically must be easy to pause or stop.", fix: "Add controls, or a pause button, and don't autoplay with sound.", file: site.href, evidence: auto.src });
+      }
+      for (const id of ["ACC-04", "ACC-05", "ACC-09", "ACC-13", "CKS-25"]) ran.add(id);
+    }
+    const flows = [extra.signup, extra.pricing].filter(Boolean) as Visit[];
+    if (flows.length) {
+      ran.add("ACC-17");
+      const blocking = flows.flatMap((v) => v.axe.filter((a) => ["label", "button-name", "select-name", "aria-required-attr", "aria-input-field-name", "link-name"].includes(a.id)).map((a) => ({ v, a })));
+      if (blocking.length) {
+        const { v, a } = blocking[0];
+        findings.push({
+          checkId: "ACC-17",
+          severity: "high",
+          title: "Sign-up or checkout can't be completed with a screen reader",
+          detail: `On ${new URL(v.url).pathname}, an accessibility audit found: ${a.help}. Screen reader users can't tell what to enter or press.`,
+          fix: "Give every field a label and every button a name on your sign-up, pricing and checkout pages.",
+          file: v.url,
+          evidence: a.target,
+        });
+      }
+    }
+    if (sells) {
+      ran.add("PAY-06").add("PAY-30");
+      const recurring = /(\/month|per month|\/mo\b|\/year|per year|monthly|annually|subscription)/i.test(allText);
+      if (recurring && !allLinks.some((l) => /withdraw|cancel (your )?(contract|subscription|plan) here|cancel subscription/i.test(l.text)) && !/withdraw from (the|this|your) contract|withdrawal (button|function)/i.test(allText)) {
+        findings.push({
+          checkId: "PAY-06",
+          severity: "med",
+          title: "No withdrawal button for EU customers",
+          detail: "From 19 June 2026, EU consumers who sign up online must be able to withdraw using a clearly labelled button, available for the whole 14-day period, with a two-step confirmation.",
+          fix: "Add a \"Withdraw from contract\" (or \"Cancel contract here\") button in account settings or the footer, with a confirmation step and an email receipt.",
+          file: site.href,
+        });
+      }
+      const missing = [!/refund/i.test(allText) && "a refund policy", !termsHref && "terms", !(hasEmail || findLink(home, /contact|support/i)) && "contact details"].filter(Boolean) as string[];
+      if (missing.length) {
+        findings.push({
+          checkId: "PAY-30",
+          severity: "high",
+          title: "Site doesn't meet payment provider rules",
+          detail: `Stripe, PayPal and card networks require sites that take payments to show ${missing.join(", ")}. Missing these can get your account paused.`,
+          fix: "Add a refund policy, terms and a contact email, all linked from your footer and checkout.",
+          file: site.href,
+        });
+      }
+    }
+    if (privacy?.ok) {
+      ran.add("PRV-31");
+      const hurdle = /(must|need to|have to) (log ?in|sign ?in|have an account|create an account)[^.]{0,80}(request|exercise|opt.?out)|(copy|scan|photo) of (your )?(passport|id card|driving licen[cs]e|government id)|notari[sz]ed/i.exec(privacy.text);
+      if (hurdle) {
+        findings.push({
+          checkId: "PRV-31",
+          severity: "med",
+          title: "Privacy requests need an account or ID",
+          detail: `Your policy says: "${hurdle[0].slice(0, 100)}". US state laws don't let you require an account to opt out, and asking for ID by default is excessive.`,
+          fix: "Accept opt-outs and requests by email or a simple form, and only ask for extra details when you genuinely can't confirm who someone is.",
+          file: privacy.url,
+          evidence: hurdle[0].slice(0, 100),
+        });
+      }
+    }
+
+    // --- Text checks on the live pages (for policies and pricing hosted outside the code) ---
+    const pageFiles = [
+      { name: "home", v: home },
+      { name: "privacy", v: privacy },
+      { name: "terms", v: terms },
+      ...Object.entries(extra).map(([name, v]) => ({ name, v })),
+    ].filter((p) => p.v?.ok && p.v.html);
+    const liveCtx = {
+      files: pageFiles.map((p) => ({ path: `live/${p.name}.html`, content: p.v!.html })),
+      allPaths: pageFiles.map((p) => `live/${p.name}.html`),
+      lockPackages: [],
+      options: {},
+    } as RepoContext;
+    const urlFor = new Map(pageFiles.map((p) => [`live/${p.name}.html`, p.v!.url]));
+    const profile = detectProfile(liveCtx);
+    for (const check of [legalTextCheck, billingFlowsCheck]) {
+      try {
+        const covered = new Set((check.coverage ? check.coverage(liveCtx) : check.ids).filter((id) => LIVE_TEXT_IDS.includes(id)));
+        if (check === billingFlowsCheck && !profile.payments) continue;
+        for (const id of covered) ran.add(id);
+        for (const f of await check.run(liveCtx)) {
+          if (!covered.has(f.checkId)) continue;
+          findings.push({ ...f, file: urlFor.get(f.file ?? "") ?? site.href, line: undefined, fromLiveText: true });
+        }
+      } catch {
+        // a text check failing must not sink the live check
+      }
+    }
+
     // --- Email domain ---
     const dns = await emailDnsProbe(site);
     findings.push(...dns.findings);
 
-    return { findings, checksRun: LIVE_CHECK_IDS.length, pages, passed };
+    return { findings, checksRun: ran.size, pages, passed, ran: [...ran], profile };
   } finally {
     await browser.close();
   }

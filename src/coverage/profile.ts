@@ -188,3 +188,13 @@ export function detectProfile(ctx: RepoContext, liveText = ""): AppProfile {
     sectors: SECTORS.filter(([, re]) => re.test(text)).map(([s]) => s),
   };
 }
+
+/** Combines what the code and the live site say: a feature seen in either counts. */
+export function mergeProfiles(a: AppProfile, b: AppProfile): AppProfile {
+  const out = { ...a } as Record<string, unknown>;
+  for (const [k, v] of Object.entries(b)) {
+    if (typeof v === "boolean") out[k] = Boolean(out[k]) || v;
+  }
+  out.sectors = [...new Set([...a.sectors, ...b.sectors])];
+  return out as AppProfile;
+}

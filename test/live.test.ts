@@ -43,6 +43,11 @@ test("live check finds problems on a bad site", { timeout: 120_000, skip: hasBro
     assert.ok(ids.has(id), `expected ${id}, got ${[...ids].sort().join(", ")}`);
   }
   assert.ok(r.passed.includes("PRV-01"), "privacy link was found on the live site");
+  for (const id of ["ACC-04", "ACC-09", "ACC-13", "ACC-17", "PAY-06", "PAY-25", "PRV-31", "PRV-02"]) {
+    assert.ok(ids.has(id), `expected deeper live check ${id}, got ${[...ids].sort().join(", ")}`);
+  }
+  assert.ok(r.pages.some((p) => p.includes("/pricing/")) && r.pages.some((p) => p.includes("/signup/")), "visits pricing and sign-up");
+  assert.ok(r.ran.includes("PRV-02"), "re-runs policy text checks on the live privacy page");
   for (const f of r.findings) {
     assert.ok(!/sk_live_\w{16,}/.test(f.evidence ?? ""), "never shows a full secret");
   }
