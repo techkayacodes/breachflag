@@ -151,7 +151,7 @@ function SampleReport() {
               <p className="mt-0.5 truncate text-[13px] text-zinc-500">
                 <span
                   className={`font-semibold ${
-                    issue.severity === "High" ? "text-red-600" : "text-zinc-700 dark:text-zinc-300"
+                    issue.severity === "High" ? "text-red-500" : "text-zinc-700 dark:text-zinc-300"
                   }`}
                 >
                   {issue.severity}
@@ -321,11 +321,26 @@ export default function Home() {
           </div>
           <div>
             <h2 className={H2}>Pay once, or stay covered</h2>
-            <p className="mt-5 max-w-xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
-              Buy a one-off full scan, or subscribe and we re-check every time
-              you change your code and tell you when something new needs
-              fixing. Prices will be announced at launch.
-            </p>
+            <dl className="mt-6 grid max-w-xl gap-6 sm:grid-cols-2">
+              <div className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
+                <dt className="font-semibold">One-off scan</dt>
+                <dd className="mt-1 text-3xl font-semibold tracking-tight">£4.99</dd>
+                <dd className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  A full scan of one app, a pull request with every fix we can
+                  make, and re-scans for 7 days while you fix the rest.
+                </dd>
+              </div>
+              <div className="rounded-xl border border-zinc-200 p-5 dark:border-zinc-600">
+                <dt className="font-semibold">Monthly</dt>
+                <dd className="mt-1 text-3xl font-semibold tracking-tight">
+                  £9.99<span className="text-base font-normal text-zinc-500"> a month</span>
+                </dd>
+                <dd className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+                  We re-check every time you change your code and flag anything
+                  new straight away. Per app, cancel any time.
+                </dd>
+              </div>
+            </dl>
           </div>
         </div>
       </section>

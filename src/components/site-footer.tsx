@@ -13,11 +13,23 @@ export function SiteFooter() {
           <Link href="/terms" className="underline-offset-4 hover:underline">
             Terms
           </Link>
+          <Link href="/accessibility" className="underline-offset-4 hover:underline">
+            Accessibility
+          </Link>
         </nav>
         <p className="max-w-3xl">
           {BUSINESS.tradingName} is a trading name of {BUSINESS.owner},{" "}
-          {BUSINESS.status}. {BUSINESS.address}. ICO registration{" "}
-          {BUSINESS.icoNumber}.
+          {BUSINESS.status}. {BUSINESS.address}.
+          {BUSINESS.email ? (
+            <>
+              {" "}
+              <a href={`mailto:${BUSINESS.email}`} className="underline underline-offset-2 hover:text-white">
+                {BUSINESS.email}
+              </a>
+              .
+            </>
+          ) : null}{" "}
+          ICO registration {BUSINESS.icoNumber}.
         </p>
         <p>BreachFlag runs automated checks. It is not legal advice.</p>
       </div>

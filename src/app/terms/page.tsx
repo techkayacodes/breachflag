@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { H2, LegalPage, List } from "@/components/legal-page";
-import { BUSINESS } from "@/lib/business";
+import { BUSINESS, contactRoute } from "@/lib/business";
 
 export const metadata: Metadata = { title: "Terms of use | BreachFlag" };
 
@@ -8,30 +8,31 @@ export default function TermsPage() {
   return (
     <LegalPage title="Terms of use">
       <p>
-        These terms apply when you use BreachFlag. By using the site you agree
-        to them.
+        These terms apply when you use BreachFlag. By creating an account or
+        buying a plan you agree to them. Please read them, especially the parts
+        about what a report can tell you and your right to cancel.
       </p>
 
       <H2>Who we are</H2>
       <p>
         {BUSINESS.tradingName} is a trading name of {BUSINESS.owner},{" "}
         {BUSINESS.status}. Postal address: {BUSINESS.address}.
+        {BUSINESS.email ? ` Email: ${BUSINESS.email}.` : ""}
       </p>
 
       <H2>What BreachFlag does</H2>
       <p>
-        BreachFlag runs automated checks on websites, apps and code and reports
-        possible compliance issues. Its reports are information to help you,
-        not legal advice, and using BreachFlag does not create a lawyer and
-        client relationship.
+        BreachFlag runs automated checks on the code, live site and answers
+        you give it, and reports possible compliance and security issues. It
+        can also open a pull request in your repository with changes that fix
+        some of them. Its reports are information to help you, not legal
+        advice, and using BreachFlag does not create a lawyer and client
+        relationship.
       </p>
 
       <H2>What a report can and cannot tell you</H2>
       <List>
-        <li>
-          Automated checks can miss issues, and can flag things that turn out
-          to be fine.
-        </li>
+        <li>Automated checks can miss issues, and can flag things that turn out to be fine.</li>
         <li>
           &quot;No issues found&quot; means none were found in the checks we
           ran. It does not mean your product complies with the law.
@@ -41,43 +42,128 @@ export default function TermsPage() {
           assurance, or before acting on anything serious, speak to a qualified
           lawyer or compliance professional.
         </li>
-        <li>
-          Laws and platform rules change. A report reflects our checks on the
-          day it was run.
-        </li>
+        <li>Laws and platform rules change. A report reflects our checks on the day it was run.</li>
       </List>
+
+      <H2>Your account</H2>
+      <p>
+        You sign in with GitHub. Keep your GitHub account secure, as anyone who
+        can sign in to it can use your BreachFlag account. You must be 18 or
+        over to buy a plan.
+      </p>
 
       <H2>What you can scan</H2>
       <p>
-        Only submit websites, apps or code that you own or are authorised to
-        test. Do not use BreachFlag to scan anyone else&apos;s product without
-        permission, to overload a site, or for any unlawful purpose. We may
-        refuse or stop scans that break these terms.
+        Only connect repositories and add websites that you own or are
+        authorised to test. By adding a live site you confirm that, and you
+        authorise us to visit it with our scanner and, if it uses Supabase, to
+        test whether its tables can be read with its public key. We only count
+        rows and never download them. Do not use BreachFlag to test anyone
+        else&apos;s product without permission, to overload a site, or for any
+        unlawful purpose. We may refuse or stop scans that break these terms.
+      </p>
+
+      <H2>Fixes we make to your code</H2>
+      <p>
+        When you click &quot;Fix everything we can&quot;, we create a new branch
+        and open a pull request in your repository. We never merge it or change
+        your existing branches. Review every change before you merge it: once
+        you merge, the changes are yours and you are responsible for them.
+      </p>
+
+      <H2>Plans and prices</H2>
+      <List>
+        <li>
+          <strong>One-off scan, £4.99:</strong> scans of one app for 7 days from
+          purchase, including fix pull requests.
+        </li>
+        <li>
+          <strong>Monthly, £9.99 a month per app:</strong> scans of one app,
+          including automatic re-scans when your code changes. It renews every
+          month on the date you subscribed until you cancel.
+        </li>
+      </List>
+      <p>
+        Prices include VAT where it applies. Payments are taken by Stripe. We
+        will give you at least 30 days&apos; notice by email before we change
+        the price of your subscription, and you can cancel before the new price
+        applies.
+      </p>
+
+      <H2>Cancelling and refunds</H2>
+      <List>
+        <li>
+          <strong>Monthly plan:</strong> cancel any time from Settings. You keep
+          access until the end of the month you&apos;ve paid for, and won&apos;t be
+          charged again. If you cancel within 14 days of first subscribing,
+          contact us and we&apos;ll refund that first payment in full.
+        </li>
+        <li>
+          <strong>One-off scan:</strong> if you&apos;re a consumer in the UK or
+          EU you normally have 14 days to cancel. When you buy, you ask us to
+          start straight away and agree that your right to cancel ends once
+          your scan has been completed. Before that, contact us to cancel and
+          we&apos;ll refund you in full.
+        </li>
+        <li>
+          <strong>If something goes wrong:</strong> if a scan fails or a report
+          is faulty because of us, we&apos;ll re-run it or, if we can&apos;t put
+          it right, refund you. This doesn&apos;t affect your statutory rights.
+        </li>
+      </List>
+      <p>
+        We refund to the payment method you used, within 14 days of agreeing
+        the refund.
       </p>
 
       <H2>The service</H2>
       <p>
-        BreachFlag is in early development. We provide it as it is, may change
-        or pause it, and do not promise it will always be available or free
-        of errors.
+        We aim to keep BreachFlag available and working, but we may change,
+        improve or pause parts of it, and can&apos;t promise it will always be
+        free of errors. If we stop offering a paid feature you&apos;re using,
+        we&apos;ll refund any part of your payment for time you can&apos;t use.
       </p>
 
       <H2>Our responsibility to you</H2>
       <p>
+        If you use BreachFlag as a consumer, you keep all your statutory
+        rights, and we are responsible for loss that is a foreseeable result of
+        our breaking these terms or failing to use reasonable care and skill.
+      </p>
+      <p>
+        If you use BreachFlag for a business, our total liability to you in any
+        12 months is limited to the amount you paid us in those 12 months, and
+        we are not liable for loss of profit, revenue or data, or for indirect
+        losses.
+      </p>
+      <p>
         Nothing in these terms limits any liability that the law does not allow
         us to limit, including liability for death or personal injury caused by
-        negligence or for fraud. If you use BreachFlag as a consumer, you keep
-        all your statutory rights.
+        negligence, or for fraud.
       </p>
 
-      <H2>Law</H2>
+      <H2>Ending your account</H2>
+      <p>
+        You can delete your account at any time from Settings, which also
+        cancels any subscription. We may suspend or close accounts that break
+        these terms, and will tell you why unless the law prevents us.
+      </p>
+
+      <H2>Changes to these terms</H2>
+      <p>
+        We may update these terms as BreachFlag changes. For changes that
+        affect you, we&apos;ll email you at least 30 days before they take
+        effect. If you don&apos;t agree, you can cancel before then.
+      </p>
+
+      <H2>Law and disputes</H2>
       <p>
         These terms are governed by the law of England and Wales. If you live
-        elsewhere in the UK, you may also bring a claim in your local courts.
+        elsewhere in the UK, you may also bring a claim in your local courts,
+        and if you live in the EU you keep the protection of your local
+        consumer law. If you have a complaint, contact us first {contactRoute()}
+        {" "}and we&apos;ll try to put it right.
       </p>
-
-      <H2>Contact</H2>
-      <p>Write to us at the postal address above.</p>
     </LegalPage>
   );
 }
