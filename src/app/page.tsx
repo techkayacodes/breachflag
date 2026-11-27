@@ -9,13 +9,18 @@ import { CATALOG, PILLARS } from "@/lib/catalog";
 
 type Severity = "High" | "Medium" | "Low";
 
-const SAMPLE_ISSUES: { severity: Severity; title: string; where: string }[] = [
-  { severity: "High", title: "Tracking tools load before cookie consent", where: "src/app/layout.tsx" },
-  { severity: "High", title: "Table “profiles” can be read by anyone", where: "supabase/migrations/0001.sql" },
-  { severity: "High", title: "AI chat endpoint anyone can call, with no limit", where: "src/app/api/chat/route.ts" },
-  { severity: "High", title: "Users can sign up but can’t delete their account", where: "No delete option found" },
-  { severity: "Medium", title: "Stripe key deleted, but still in your Git history", where: "Commit 3f2a9c1, .env" },
-  { severity: "Low", title: "Page language not set for screen readers", where: "src/app/layout.tsx" },
+const SAMPLE_ISSUES: { severity: Severity; title: string; area: "Compliance" | "Security" }[] = [
+  { severity: "High", title: "Profiles table readable by anyone", area: "Security" },
+  { severity: "High", title: "Tracking runs before consent", area: "Compliance" },
+  { severity: "High", title: "AI chat endpoint has no limit", area: "Security" },
+  { severity: "High", title: "Users can\u2019t delete their account", area: "Compliance" },
+  { severity: "Medium", title: "Stripe key in your Git history", area: "Security" },
+  { severity: "Low", title: "Page language not set", area: "Compliance" },
+];
+
+const SAMPLE_PILLARS = [
+  { name: "Compliance", issues: 3, clear: 241 },
+  { name: "Security", issues: 3, clear: 128 },
 ];
 
 const FLAG_COLOUR: Record<Severity, string> = {
@@ -26,26 +31,32 @@ const FLAG_COLOUR: Record<Severity, string> = {
 
 const RISKS = [
   {
+    stat: "\u00a317.5m",
     name: "Fines",
     text: "UK and EU privacy law applies from your first user, whatever your size. Since February 2026, UK fines for cookie and marketing breaches can reach \u00a317.5 million or 4% of turnover.",
   },
   {
+    stat: "3,000+",
     name: "Claims and lawsuits",
     text: "Accessibility and tracking claims are now routine in the US. Over 3,000 website accessibility lawsuits were filed in federal courts in 2025, and small apps are not exempt.",
   },
   {
+    stat: "Same day",
     name: "Removal from the app stores",
     text: "Apple and Google pull apps that have no privacy policy or no way to delete an account. Store rules are not law, but a takedown stops your revenue the same day.",
   },
   {
+    stat: "72 hours",
     name: "Data breaches",
     text: "An open database or a leaked key is a security problem and a legal one. Once personal data leaks, you have 72 hours to report it under UK and EU law.",
   },
   {
+    stat: "No cap",
     name: "Surprise bills",
     text: "An AI endpoint with no limit, or a sign-up form bots can hammer, lets strangers spend your OpenAI, hosting and SMS credit. Missing limits are the most common flaw in AI-built apps.",
   },
   {
+    stat: "1 report",
     name: "Lost trust",
     text: "Customers, investors and buyers ask how you handle data. A clear record of what you checked and fixed makes those conversations short.",
   },
@@ -92,11 +103,11 @@ const STEPS = [
   },
 ];
 
-function Flag({ severity, className = "" }: { severity: Severity; className?: string }) {
+// One chevron from the BreachFlag mark, coloured by severity.
+function SeverityMark({ severity, className = "" }: { severity: Severity; className?: string }) {
   return (
-    <svg aria-hidden="true" viewBox="0 0 20 24" width="20" height="24" className={className}>
-      <rect x="2" y="1" width="2" height="22" rx="1" className="fill-zinc-900 dark:fill-zinc-100" />
-      <path d="M4 2h14l-4 5 4 5H4z" fill={FLAG_COLOUR[severity]} />
+    <svg aria-hidden="true" viewBox="-12 0 24 32" width="9" height="12" className={className}>
+      <polygon points="0,0 12,0 0,16 12,32 0,32 -12,16" fill={FLAG_COLOUR[severity]} />
     </svg>
   );
 }
@@ -118,43 +129,86 @@ function GitHubButton() {
 }
 
 function SampleReport() {
+  const selected = SAMPLE_ISSUES[0];
   return (
-    <figure className="rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-      <figcaption className="flex items-baseline justify-between gap-4 border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
-        <span className="font-semibold">Scan of my-saas-app</span>
-        <span className="text-sm text-zinc-500">6 issues found</span>
-      </figcaption>
-      <ul>
-        {SAMPLE_ISSUES.map((issue, i) => (
-          <li
-            key={issue.title}
-            className="flag-raise flex gap-3 border-b border-zinc-100 px-5 py-3 last:border-b-0 dark:border-zinc-800"
-            style={{ animationDelay: `${250 + i * 140}ms` }}
-          >
-            <Flag severity={issue.severity} className="mt-0.5 shrink-0" />
-            <div className="min-w-0">
-              <p className="text-[15px] leading-snug font-medium">{issue.title}</p>
-              <p className="mt-0.5 truncate text-[13px] text-zinc-500">
-                <span
-                  className={`font-semibold ${
-                    issue.severity === "High" ? "text-red-500" : "text-zinc-700 dark:text-zinc-300"
-                  }`}
-                >
-                  {issue.severity}
-                </span>
-                <span className="px-1.5 text-zinc-300 dark:text-zinc-600" aria-hidden="true">/</span>
-                {issue.where}
-              </p>
-            </div>
-          </li>
-        ))}
-      </ul>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-b-xl border-t border-zinc-200 bg-zinc-50 px-5 py-3 dark:border-zinc-800 dark:bg-zinc-950">
-        <span className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white dark:bg-white dark:text-zinc-900">
-          Copy fix prompt
+    <figure className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-2xl shadow-black/50">
+      <figcaption className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-zinc-800 px-5 py-3.5">
+        <span className="flex items-center gap-2 font-semibold">
+          <LogoMark height={11} />
+          my-saas-app
         </span>
-        <span className="text-xs text-zinc-500">Example report</span>
+        <span className="text-[13px] text-zinc-500">Scanned 2 minutes ago</span>
+      </figcaption>
+
+      <div className="grid grid-cols-2 gap-px bg-zinc-800">
+        {SAMPLE_PILLARS.map((p) => {
+          const total = p.issues + p.clear;
+          return (
+            <div key={p.name} className="bg-zinc-900 px-5 py-4">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-sm text-zinc-400">{p.name}</span>
+                <span className="whitespace-nowrap text-sm font-semibold text-red-500">{p.issues} issues</span>
+              </div>
+              <div className="mt-2.5 flex h-1.5 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
+                <span className="bg-red-600" style={{ width: `${Math.max(6, (p.issues / total) * 100)}%` }} />
+                <span className="flex-1 bg-zinc-700" />
+              </div>
+              <p className="mt-2 text-xs text-zinc-500">{p.clear} checks clear</p>
+            </div>
+          );
+        })}
       </div>
+
+      <div className="grid border-t border-zinc-800 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+        <ul className="border-b border-zinc-800 md:border-r md:border-b-0">
+          {SAMPLE_ISSUES.map((issue, i) => (
+            <li
+              key={issue.title}
+              className={`flag-raise flex items-start gap-2.5 border-b border-zinc-800/70 px-4 py-2 last:border-b-0 ${
+                i === 0 ? "bg-zinc-800/60" : ""
+              } ${i > 2 ? "hidden md:flex" : ""}`}
+              style={{ animationDelay: `${250 + i * 120}ms` }}
+            >
+              <SeverityMark severity={issue.severity} className="mt-1 shrink-0" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13.5px] leading-snug font-medium">{issue.title}</p>
+                <p className="mt-0.5 text-xs text-zinc-500">
+                  <span className={issue.severity === "High" ? "text-red-500" : "text-zinc-400"}>{issue.severity}</span>
+                  <span className="px-1.5 text-zinc-600" aria-hidden="true">/</span>
+                  {issue.area}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+
+        <div className="flex flex-col gap-3.5 p-4">
+          <div>
+            <p className="text-[13.5px] font-semibold">{selected.title}</p>
+            <p className="mt-1 text-xs leading-relaxed text-zinc-400">
+              Anyone with your public key can download every user&rsquo;s email and
+              name. That&rsquo;s a data breach you&rsquo;d have to report.
+            </p>
+          </div>
+          <pre className="overflow-hidden rounded-md border border-zinc-800 bg-black px-3 py-2.5 font-mono text-[11px] leading-relaxed text-zinc-400">
+            <span className="block text-zinc-600">supabase/migrations/0001.sql</span>
+            <span className="block">create table profiles (</span>
+            <span className="block">  email text, name text</span>
+            <span className="-mx-3 block bg-red-950/60 px-3 text-red-300">);  -- no row level security</span>
+          </pre>
+          <div className="rounded-md border border-zinc-800 bg-zinc-950 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-zinc-300">Fix prompt for your AI</span>
+              <span className="rounded bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-900">Copy</span>
+            </div>
+            <p className="mt-1.5 text-[11.5px] leading-relaxed text-zinc-500">
+              Turn on row level security for the profiles table and add a
+              policy so each user can only read their own row&hellip;
+            </p>
+          </div>
+        </div>
+      </div>
+      <p className="border-t border-zinc-800 px-5 py-2 text-right text-[11px] text-zinc-600">Example report</p>
     </figure>
   );
 }
@@ -179,11 +233,14 @@ export default function Home() {
             </Link>
           </nav>
 
-          <div className="mt-16 grid grid-cols-1 items-center gap-14 lg:mt-24 lg:grid-cols-[1.3fr_1fr]">
+          <div className="mt-16 grid grid-cols-1 items-center gap-14 lg:mt-24 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-12">
             <div>
-              <h1 className="text-[2.6rem] leading-[1.02] font-semibold min-[380px]:text-5xl tracking-tight sm:text-6xl xl:text-[4rem]">
-                Your app works.
-                <span className="block text-zinc-400 xl:whitespace-nowrap dark:text-zinc-500">Now check it&rsquo;s legal and safe.</span>
+              <h1 className="text-[2.6rem] leading-[1.04] font-semibold min-[380px]:text-5xl tracking-tight sm:text-6xl lg:text-[2.6rem] lg:whitespace-nowrap xl:text-[3.05rem]">
+                Your software works.
+                <span className="block text-zinc-400 dark:text-zinc-500">
+                  Now check it&rsquo;s
+                  <span className="block">legal and safe.</span>
+                </span>
               </h1>
               <p className="mt-7 max-w-[34rem] text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
                 BreachFlag checks apps built with Lovable, Base44, Bolt and Cursor
@@ -213,44 +270,9 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="border-t border-zinc-200 dark:border-zinc-800">
-        <div className={`${CONTAINER} py-20 sm:py-28`}>
-          <div className="grid gap-12 lg:grid-cols-[1fr_1.2fr] lg:gap-20">
-            <div>
-              <h2 className={H2}>Why this matters</h2>
-              <div className="mt-5 max-w-xl space-y-4 text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
-                <p>
-                  AI builders make it easy to ship an app in a weekend. They
-                  add sign-ups, analytics and payments in seconds, but not the
-                  privacy policy, cookie consent or database rules those
-                  features legally need.
-                </p>
-                <p>
-                  The good news: most of what we find takes minutes to fix
-                  once you know it&rsquo;s there. Getting it right early also
-                  makes your app easier to trust, easier to get approved on the
-                  app stores, and easier to sell or raise money for later.
-                </p>
-              </div>
-            </div>
-            <dl className="grid gap-x-10 gap-y-10 sm:grid-cols-2">
-              {RISKS.map((risk) => (
-                <div key={risk.name}>
-                  <dt className="flex items-start gap-2.5 text-lg font-semibold">
-                    <span aria-hidden="true" className="mt-[0.6rem] h-2 w-2 shrink-0 rounded-full bg-red-600" />
-                    {risk.name}
-                  </dt>
-                  <dd className="mt-2 leading-relaxed text-zinc-600 dark:text-zinc-400">{risk.text}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        </div>
-      </section>
-
       <section id="what-we-check" className="border-t border-zinc-200 dark:border-zinc-800">
         <div className={`${CONTAINER} py-20 sm:py-28`}>
-          <h2 className={`max-w-2xl ${H2}`}>Two things we check, {CATALOG.length} checks in all</h2>
+          <h2 className={`max-w-2xl ${H2}`}>{CATALOG.length}-point checks</h2>
           <p className="mt-4 max-w-2xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
             Every scan runs every check that applies to your app. Each one ends
             with a clear result: issue found, no evidence found, no issue found,
@@ -294,6 +316,29 @@ export default function Home() {
               See all {CATALOG.length} checks
             </Link>
           </p>
+        </div>
+      </section>
+
+      <section className="border-t border-zinc-200 dark:border-zinc-800">
+        <div className={`${CONTAINER} py-20 sm:py-28`}>
+          <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr] lg:items-baseline lg:gap-20">
+            <h2 className={H2}>Why this matters</h2>
+            <p className="max-w-2xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
+              AI builders add sign-ups, analytics and payments in seconds, but
+              not the privacy policy, cookie consent or database rules those
+              features need. The good news: most of what we find takes minutes
+              to fix once you know it&rsquo;s there.
+            </p>
+          </div>
+          <dl className="mt-14 grid gap-px overflow-hidden rounded-xl border border-zinc-800 bg-zinc-800 sm:grid-cols-2 lg:grid-cols-3">
+            {RISKS.map((risk) => (
+              <div key={risk.name} className="flex flex-col bg-black p-6 sm:p-7">
+                <dt className="mt-4 text-lg font-semibold">{risk.name}</dt>
+                <dd className="order-first text-4xl font-semibold tracking-tight text-red-500 tabular-nums">{risk.stat}</dd>
+                <dd className="mt-2 leading-relaxed text-zinc-400">{risk.text}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </section>
 
