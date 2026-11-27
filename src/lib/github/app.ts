@@ -122,13 +122,17 @@ export function verifyWebhookSignature(body: string, signature: string | null): 
 export async function latestCommit(
   token: string,
   fullName: string,
-): Promise<{ sha: string; branch: string }> {
-  const repo = await github<{ default_branch: string }>(`/repos/${fullName}`, token);
+): Promise<{ sha: string; branch: string; private: boolean; protected: boolean | null }> {
+  const repo = await github<{ default_branch: string; private: boolean }>(`/repos/${fullName}`, token);
   const ref = await github<{ sha: string }>(
     `/repos/${fullName}/commits/${encodeURIComponent(repo.default_branch)}`,
     token,
   );
-  return { sha: ref.sha, branch: repo.default_branch };
+  const branch = await github<{ protected?: boolean }>(
+    `/repos/${fullName}/branches/${encodeURIComponent(repo.default_branch)}`,
+    token,
+  ).catch(() => null);
+  return { sha: ref.sha, branch: repo.default_branch, private: Boolean(repo.private), protected: branch?.protected ?? null };
 }
 
 /** Downloads a gzipped tarball of the repository at one commit. */

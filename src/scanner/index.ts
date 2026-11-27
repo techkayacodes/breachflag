@@ -18,6 +18,9 @@ import { billingFlowsCheck } from "./checks/billing-flows";
 import { aiSafetyCheck } from "./checks/ai-safety";
 import { accessibilityCodeCheck } from "./checks/accessibility-code";
 import { platformRulesCheck } from "./checks/platform-rules";
+import { secAccessCheck } from "./checks/sec-access";
+import { secAbuseCheck } from "./checks/sec-abuse";
+import { secPlatformCheck } from "./checks/sec-platform";
 import type { Check, Finding, RepoContext, ScanOptions } from "./types";
 import { detectProfile, type AppProfile } from "@/coverage/profile";
 import { identifiersFrom, type Identifiers } from "@/lookups";
@@ -45,6 +48,9 @@ export const CHECKS: Check[] = [
   aiSafetyCheck,
   accessibilityCodeCheck,
   platformRulesCheck,
+  secAccessCheck,
+  secAbuseCheck,
+  secPlatformCheck,
 ];
 
 /** Every baseline check ID the code scanner can currently report. */
@@ -64,6 +70,8 @@ export type ScanResult = {
   aiPack: string;
   /** Docs, policies and code to search for evidence. */
   corpus: EvidenceCorpus;
+  /** Package names from package.json, for registry lookups. */
+  packages: string[];
   findings: Finding[];
   vendors: string[];
   filesScanned: number;
@@ -119,6 +127,7 @@ export async function scanContext(ctx: RepoContext): Promise<ScanResult> {
     profile,
     aiPack: buildPack(ctx, profile, vendors),
     corpus: buildCorpus(ctx),
+    packages: Object.keys({ ...(ctx.packageJson?.dependencies ?? {}), ...(ctx.packageJson?.devDependencies ?? {}) }),
     findings: toCatalogFindings(findings),
     vendors,
     filesScanned: ctx.files.length,

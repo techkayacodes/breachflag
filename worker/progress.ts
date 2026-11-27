@@ -118,4 +118,7 @@ export const CHECK_LABELS: Record<string, string> = {
   "app-structure": "Checking pages and app structure",
   "app-store": "Checking App Store and Google Play rules",
   "platform-rules": "Checking user content, children and licences",
+  "sec-access": "Checking data access, keys and sign-in",
+  "sec-abuse": "Checking for ways to run up your bills or abuse your app",
+  "sec-platform": "Checking packages, build pipeline and hosting setup",
 };

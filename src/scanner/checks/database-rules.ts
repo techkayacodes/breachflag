@@ -16,7 +16,7 @@ function isPublic(schema: string | undefined): boolean {
 
 export const databaseRulesCheck: Check = {
   name: "database-rules",
-  ids: ["SEC-01"],
+  ids: ["SEC-01", "DAT-13"],
   run(ctx) {
     const findings: Finding[] = [];
     // Row level security only matters when the database is reachable from the
@@ -87,7 +87,7 @@ export const databaseRulesCheck: Check = {
       if (!/(^|\/)(firestore|storage|database)\.rules$|\.rules$/.test(f.path)) continue;
       for (const m of f.content.matchAll(OPEN_FIREBASE)) {
         findings.push({
-          checkId: "SEC-01",
+          checkId: "DAT-13",
           severity: "high",
           title: "Firebase rules allow anyone to read or write",
           detail: `${f.path} contains a rule that allows access with no condition, so anyone can reach that data.`,
