@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "scan": "tsx scripts/scan.ts",
+    "build:cli": "node packages/cli/build.mjs",
     "test": "tsx --conditions=react-server --test test/*.test.ts",
     "worker": "tsx --conditions=react-server worker/index.ts"
   },
@@ -30,6 +31,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/web-push": "^3.6.4",
+    "esbuild": "^0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",

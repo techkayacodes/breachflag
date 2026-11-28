@@ -1,0 +1,37 @@
+# Publishes `npx breachflag` to npm.
+# To release: bump "version" in packages/cli/package.json, merge, then push a tag
+# like cli-v0.1.0 (or create a release with that tag on GitHub).
+# Needs one repo secret: NPM_TOKEN (an npm "Automation" or granular publish token).
+name: Publish CLI
+
+on:
+  push:
+    tags: ["cli-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # npm provenance: shows the package was built from this repo
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:cli
+      - name: Smoke test
+        run: |
+          node packages/cli/dist/cli.js --version
+          node packages/cli/dist/cli.js test/fixtures/leaky-app --fail-on high > /dev/null && exit 1 || true
+          node packages/cli/dist/cli.js test/fixtures/clean-app --json > /dev/null
+      - run: cp LICENSE packages/cli/LICENSE
+      - run: npm publish --provenance --access public
+        working-directory: packages/cli
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
