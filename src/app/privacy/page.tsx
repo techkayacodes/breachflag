@@ -63,7 +63,7 @@ export default function PrivacyPage() {
           customer ID, the plan you bought, and when it starts and ends.
         </li>
         <li>
-          <strong>If you&apos;re on the monthly plan:</strong> we may email you
+          <strong>If you have Protection:</strong> we may email you
           when a code change introduces new issues.
         </li>
       </List>

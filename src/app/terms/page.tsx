@@ -73,13 +73,14 @@ export default function TermsPage() {
       <H2>Plans and prices</H2>
       <List>
         <li>
-          <strong>One-off scan, £4.99:</strong> scans of one app for 7 days from
-          purchase, including fix prompts.
+          <strong>Your first full scan:</strong> free, once per account,
+          including the fix prompt.
         </li>
         <li>
-          <strong>Monthly, £9.99 a month per app:</strong> scans of one app,
-          including automatic re-scans when your code changes. It renews every
-          month on the date you subscribed until you cancel.
+          <strong>Protection, £4.99 a month or £49 a year per app:</strong>{" "}
+          full scans of one app, including automatic re-scans when your code
+          changes, daily checks and alerts. It renews every month or year on
+          the date you subscribed until you cancel.
         </li>
       </List>
       <p>
@@ -92,17 +93,11 @@ export default function TermsPage() {
       <H2>Cancelling and refunds</H2>
       <List>
         <li>
-          <strong>Monthly plan:</strong> cancel any time from Settings. You keep
-          access until the end of the month you&apos;ve paid for, and won&apos;t be
-          charged again. If you cancel within 14 days of first subscribing,
-          contact us and we&apos;ll refund that first payment in full.
-        </li>
-        <li>
-          <strong>One-off scan:</strong> if you&apos;re a consumer in the UK or
-          EU you normally have 14 days to cancel. When you buy, you ask us to
-          start straight away and agree that your right to cancel ends once
-          your scan has been completed. Before that, contact us to cancel and
-          we&apos;ll refund you in full.
+          <strong>Protection:</strong> cancel any time from Settings. You keep
+          access until the end of the month or year you&apos;ve paid for, and
+          won&apos;t be charged again. If you cancel within 14 days of first
+          subscribing, contact us and we&apos;ll refund that first payment in
+          full.
         </li>
         <li>
           <strong>If something goes wrong:</strong> if a scan fails or a report

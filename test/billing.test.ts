@@ -24,7 +24,7 @@ function fakeDb(tables: Record<string, Record<string, unknown>[]>) {
       gt: (c: string, v: string) => ((rows = rows.filter((r) => String(r[c]) > v)), b),
       maybeSingle: () => Promise.resolve({ data: rows[0] ?? null }),
       upsert: (row: unknown, opts?: unknown) => (writes.push({ table, op: "upsert", row, opts }), Promise.resolve({ error: null })),
-      then: (res: (v: unknown) => unknown) => res({ data: rows }),
+      then: (res: (v: unknown) => unknown) => res({ data: rows, count: rows.length }),
     });
     return b;
   };
@@ -52,6 +52,34 @@ test("monthly plan is preferred, expired and cancelled plans don't count", async
   assert.equal((await activeEntitlement(db, "u1", "o/a"))?.plan, "monthly");
   assert.equal(await activeEntitlement(db, "u1", "o/b"), null);
   assert.equal(await activeEntitlement(db, "u1", "o/c"), null);
+});
+
+test("first full scan is free, then a plan is needed; failed scans don't count", async () => {
+  const { canScan, firstScanFree } = await import("../src/lib/billing");
+  const none = fakeDb({ scans: [], entitlements: [] }).db;
+  assert.ok(await firstScanFree(none, "u1"));
+  assert.ok(await canScan(none, user("stranger"), "o/a"));
+  const failedOnly = fakeDb({ scans: [{ user_id: "u1", status: "failed" }], entitlements: [] }).db;
+  assert.ok(await canScan(failedOnly, user("stranger"), "o/a"));
+  const scanned = fakeDb({ scans: [{ user_id: "u1", status: "done" }], entitlements: [] }).db;
+  assert.ok(!(await firstScanFree(scanned, "u1")));
+  assert.ok(!(await canScan(scanned, user("stranger"), "o/a")));
+});
+
+test("checkout prices: £4.99 a month or £49 a year, inline unless a price ID is set", async () => {
+  const { lineItem, PLANS } = await import("../src/lib/billing");
+  assert.deepEqual(Object.keys(PLANS), ["monthly", "yearly"]);
+  const m = lineItem("monthly");
+  assert.equal(m.price_data?.unit_amount, 499);
+  assert.equal(m.price_data?.recurring?.interval, "month");
+  assert.equal(lineItem("yearly").price_data?.unit_amount, 4900);
+  assert.equal(lineItem("yearly").price_data?.recurring?.interval, "year");
+  process.env.STRIPE_PRICE_YEARLY = "price_123";
+  try {
+    assert.deepEqual(lineItem("yearly"), { price: "price_123", quantity: 1 });
+  } finally {
+    delete process.env.STRIPE_PRICE_YEARLY;
+  }
 });
 
 test("billing off: every app can scan and counts as monthly", async () => {

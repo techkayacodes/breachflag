@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { listInstallationRepos, uninstall } from "@/lib/github/app";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { queueScan } from "@/lib/scans";
-import { canScan, customerFor, grantFromSession, PLANS, priceId, stripe, type PlanId } from "@/lib/billing";
+import { canScan, customerFor, grantFromSession, lineItem, PLANS, stripe, type PlanId } from "@/lib/billing";
 import { headers } from "next/headers";
 import { verifySite } from "@/lib/site-verify";
 import { hostIsPublic, normaliseSiteUrl } from "@/lib/url-safety";
@@ -214,7 +214,7 @@ export async function startCheckout(formData: FormData) {
       mode: PLANS[plan].mode,
       customer,
       client_reference_id: user.id,
-      line_items: [{ price: priceId(plan), quantity: 1 }],
+      line_items: [lineItem(plan)],
       metadata: { user_id: user.id, repo, plan },
       ...(PLANS[plan].mode === "subscription"
         ? { subscription_data: { metadata: { user_id: user.id, repo, plan } } }
@@ -225,7 +225,7 @@ export async function startCheckout(formData: FormData) {
       custom_text: {
         terms_of_service_acceptance: {
           message:
-            "I agree to the [Terms](https://breachflag.com/terms) and ask for my scan to start straight away. I understand I lose my 14-day right to cancel once the service has been fully provided.",
+            "I agree to the [Terms](https://breachflag.com/terms) and ask for Protection to start straight away. If I cancel within 14 days of first subscribing, I can ask for a full refund of that first payment.",
         },
       },
       success_url: `${base}/dashboard/buy/success?session_id={CHECKOUT_SESSION_ID}`,

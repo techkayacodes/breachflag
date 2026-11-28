@@ -2,7 +2,8 @@
 // Runs the same code scanner as breachflag.com, offline. Nothing is uploaded
 // and no account is needed. Built into one file by packages/cli/build.mjs.
 import path from "node:path";
-import { stat } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
+import { spawn } from "node:child_process";
 import { scanRepository } from "../../../src/scanner";
 import { CATALOG } from "../../../src/lib/catalog";
 import type { Finding, Severity } from "../../../src/scanner/types";
@@ -18,6 +19,7 @@ Scans the app in [folder] (default: this folder) on your computer.
 Nothing is uploaded and no account is needed.
 
 Options
+  --full            Open the full scan for this app in your browser
   --json            Print the results as JSON
   --fail-on <level> Exit with code 1 if anything this serious is found
                     (high, med or low). Handy in CI.
@@ -29,13 +31,55 @@ Full scan (code history, live site, AI review, daily checks): https://breachflag
 `;
 
 const ORDER: Severity[] = ["high", "med", "low"];
-const FULL_SCAN_URL = "https://breachflag.com/?ref=cli";
+const SITE = "https://breachflag.com/";
+
+/** The GitHub repository ("owner/name") this folder belongs to, from .git/config. */
+export async function githubRepo(dir: string): Promise<string | null> {
+  let d = dir;
+  for (let i = 0; i < 6; i++) {
+    const config = await readFile(path.join(d, ".git", "config"), "utf8").catch(() => null);
+    if (config) {
+      const origin = config.split(/\n(?=\[)/).find((s) => /^\[remote "origin"\]/.test(s)) ?? config;
+      const m = origin.match(/url\s*=\s*\S*github\.com[:/]([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?\s*$/m);
+      return m ? `${m[1]}/${m[2]}` : null;
+    }
+    const up = path.dirname(d);
+    if (up === d) break;
+    d = up;
+  }
+  return null;
+}
+
+/**
+ * The personal link to the full scan: lands on breachflag.com with this check's
+ * results, and its button starts the full scan on this repository after sign-in.
+ */
+export function fullScanUrl(o: { repo: string | null; issues: number; high: number; ran: number; total: number }): string {
+  const u = new URL(SITE);
+  u.searchParams.set("ref", "cli");
+  if (o.repo) u.searchParams.set("repo", o.repo);
+  u.searchParams.set("issues", String(o.issues));
+  u.searchParams.set("high", String(o.high));
+  u.searchParams.set("ran", String(o.ran));
+  u.searchParams.set("total", String(o.total));
+  return u.toString().replace("%2F", "/");
+}
+
+function openInBrowser(url: string) {
+  const [cmd, args] =
+    process.platform === "darwin" ? ["open", [url]] : process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] : ["xdg-open", [url]];
+  try {
+    spawn(cmd, args, { stdio: "ignore", detached: true }).on("error", () => undefined).unref();
+  } catch {
+    // No browser here (CI, a server): the link is printed anyway.
+  }
+}
 
 /**
  * What this quick check couldn't do, and what the full scan adds. Lines use
  * {colour:text} markers. Up to two nudges tied to what was actually found.
  */
-export function fullScanNote(checksRun: number, findings: Finding[], vendors: string[]): string[] {
+export function fullScanNote(checksRun: number, findings: Finding[], vendors: string[], url: string, repo: string | null): string[] {
   const total = CATALOG.length;
   const nudges: string[] = [];
   if (findings.some((f) => f.checkId.startsWith("KEY-")))
@@ -56,19 +100,22 @@ export function fullScanNote(checksRun: number, findings: Finding[], vendors: st
     "  • public record and package vulnerability checks",
     "  • daily monitoring, alerts and one prompt that fixes everything",
     "",
-    `Free during the beta: {bold:${FULL_SCAN_URL}}`,
+    `Your first full scan is free${repo ? ` and starts on ${repo} by itself` : ""}:`,
+    `{bold:${url}}`,
+    "{dim:Or run npx breachflag --full to open it.}",
     "{dim:Automated checks, not legal advice.}",
   ];
 }
 const LABEL: Record<Severity, string> = { high: "HIGH", med: "MEDIUM", low: "LOW" };
 
 function parse(argv: string[]) {
-  const opts = { dir: ".", json: false, color: Boolean(process.stdout.isTTY) && !process.env.NO_COLOR, failOn: undefined as Severity | undefined };
+  const opts = { dir: ".", json: false, full: false, color: Boolean(process.stdout.isTTY) && !process.env.NO_COLOR, failOn: undefined as Severity | undefined };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "-h" || a === "--help") return { ...opts, help: true };
     if (a === "-v" || a === "--version") return { ...opts, version: true };
     if (a === "--json") opts.json = true;
+    else if (a === "--full") opts.full = true;
     else if (a === "--no-color") opts.color = false;
     else if (a === "--fail-on") {
       const level = (argv[++i] ?? "").toLowerCase().replace("medium", "med") as Severity;
@@ -96,11 +143,14 @@ async function main() {
 
   const result = await scanRepository(dir);
   const findings = result.findings.filter((f) => !f.noEvidence);
+  const repo = await githubRepo(dir);
+  const url = fullScanUrl({ repo, issues: findings.length, high: result.counts.high, ran: result.checksRun, total: CATALOG.length });
+  if (opts.full) openInBrowser(url);
   const failed = opts.failOn ? findings.some((f) => ORDER.indexOf(f.severity) <= ORDER.indexOf(opts.failOn!)) : false;
 
   if (opts.json) {
     const { counts, vendors, filesScanned, checksRun } = result;
-    const fullScan = { checksRun, checksTotal: CATALOG.length, url: FULL_SCAN_URL };
+    const fullScan = { checksRun, checksTotal: CATALOG.length, repo, url };
     console.log(JSON.stringify({ version: __VERSION__, filesScanned, checksRun, counts, vendors, findings, fullScan }, null, 2));
     process.exitCode = failed ? 1 : 0;
     return;
@@ -126,7 +176,7 @@ async function main() {
     out.push("", p.bold(`${findings.length} issue${findings.length === 1 ? "" : "s"} found: `) + `${p.red(`${high} high`)}, ${p.yellow(`${med} medium`)}, ${low} low`);
   }
 
-  const full = fullScanNote(result.checksRun, findings, result.vendors);
+  const full = fullScanNote(result.checksRun, findings, result.vendors, url, repo);
   out.push("", ...full.map((l) => l.replace(/\{(\w+):([^}]*)\}/g, (_, k: keyof ReturnType<typeof paint>, t: string) => p[k](t))), "");
   console.log(out.join("\n"));
   process.exitCode = failed ? 1 : 0;
@@ -137,7 +187,10 @@ process.stdout.on("error", (err: NodeJS.ErrnoException) => {
   throw err;
 });
 
-main().catch((err: Error) => {
-  console.error(`breachflag: ${err.message}`);
-  process.exit(2);
-});
+// Tests import this file for its helpers without running the CLI.
+if (!process.env.BREACHFLAG_CLI_NO_RUN) {
+  main().catch((err: Error) => {
+    console.error(`breachflag: ${err.message}`);
+    process.exit(2);
+  });
+}

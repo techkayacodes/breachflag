@@ -30,6 +30,7 @@ It checks your code on your own computer. Nothing is uploaded and no account is 
 
 
 - `npx breachflag path/to/app` scans another folder
+- `npx breachflag --full` opens the full scan for this app in your browser
 - `npx breachflag --json` prints the results as JSON
 - `npx breachflag --fail-on high` exits with code 1 if anything high is found, handy in CI
 
@@ -47,7 +48,7 @@ It checks your code on your own computer. Nothing is uploaded and no account is 
 | Public record and package vulnerability checks | | ✅ |
 | One prompt that fixes everything | | ✅ |
 | Daily monitoring and alerts | | ✅ |
-| Price | Free forever | Free during the beta |
+| Price | Free forever | First full scan free, then £4.99 a month or £49 a year (all free during the beta) |
 
 ## What it checks
 

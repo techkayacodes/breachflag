@@ -6,16 +6,40 @@ import { billingOn } from "./billing-mode";
 
 export { billingOn };
 
-// Plans: a one-off 7-day pass for one app, or a monthly subscription per app.
+// Pricing (28 Nov 2026): every account's first full scan is free. After that,
+// one plan per app, "Protection": £4.99 a month or £49 a year. It covers full
+// scans, scans on every push, daily checks, alerts, the fix prompt and MCP.
+// Checkout builds the prices inline, so Stripe only needs STRIPE_SECRET_KEY and
+// STRIPE_WEBHOOK_SECRET: no products or price IDs to set up. STRIPE_PRICE_MONTHLY
+// and STRIPE_PRICE_YEARLY, if set, are used instead.
+// Old one-off passes ("pass") and £9.99 subscriptions keep working until they end.
 
 export const PASS_DAYS = 7;
 const GRACE_MS = 24 * 3600 * 1000;
 
 export const PLANS = {
-  pass: { name: "One-off scan", price: "£4.99", envPrice: "STRIPE_PRICE_ONE_OFF", mode: "payment" as const },
-  monthly: { name: "Monthly", price: "£9.99 a month", envPrice: "STRIPE_PRICE_MONTHLY", mode: "subscription" as const },
+  monthly: {
+    name: "Monthly",
+    price: "£4.99",
+    per: "a month",
+    pence: 499,
+    interval: "month" as const,
+    envPrice: "STRIPE_PRICE_MONTHLY",
+    mode: "subscription" as const,
+  },
+  yearly: {
+    name: "Yearly",
+    price: "£49",
+    per: "a year",
+    pence: 4900,
+    interval: "year" as const,
+    envPrice: "STRIPE_PRICE_YEARLY",
+    mode: "subscription" as const,
+  },
 };
 export type PlanId = keyof typeof PLANS;
+/** What an entitlement row records. Both plans are stored as "monthly" (any subscription); "pass" is legacy. */
+export type EntitlementPlan = "pass" | "monthly";
 
 let client: Stripe | undefined;
 export function stripe(): Stripe {
@@ -25,10 +49,32 @@ export function stripe(): Stripe {
   return client;
 }
 
-export function priceId(plan: PlanId): string {
-  const id = process.env[PLANS[plan].envPrice];
-  if (!id) throw new Error(`${PLANS[plan].envPrice} is not set`);
-  return id;
+/** The Checkout line item: a Stripe price ID from the environment if one is set, otherwise built inline. */
+export function lineItem(plan: PlanId): Stripe.Checkout.SessionCreateParams.LineItem {
+  const p = PLANS[plan];
+  const id = process.env[p.envPrice];
+  if (id) return { price: id, quantity: 1 };
+  return {
+    quantity: 1,
+    price_data: {
+      currency: "gbp",
+      unit_amount: p.pence,
+      recurring: { interval: p.interval },
+      product_data: { name: "BreachFlag Protection", description: "Full scans, scans on every push, daily checks and alerts for one app." },
+      // Prices are shown including VAT.
+      tax_behavior: "inclusive",
+    },
+  };
+}
+
+/** True if the user has never had a full scan, so their first one is free. Failed scans don't count. */
+export async function firstScanFree(db: SupabaseClient, userId: string): Promise<boolean> {
+  const { count } = await db
+    .from("scans")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId)
+    .neq("status", "failed");
+  return (count ?? 0) === 0;
 }
 
 /** GitHub usernames that never pay (the owner's own testing). */
@@ -38,7 +84,7 @@ export function isFreeAccount(user: User): boolean {
   return Boolean(login && list.includes(login));
 }
 
-export type Entitlement = { plan: PlanId; paid_until: string; status: string };
+export type Entitlement = { plan: EntitlementPlan; paid_until: string; status: string };
 
 /** The best current entitlement for an app, if any. */
 export async function activeEntitlement(db: SupabaseClient, userId: string, repo: string): Promise<Entitlement | null> {
@@ -56,7 +102,12 @@ export async function activeEntitlement(db: SupabaseClient, userId: string, repo
 }
 
 export async function canScan(db: SupabaseClient, user: User, repo: string): Promise<boolean> {
-  return !billingOn() || isFreeAccount(user) || (await activeEntitlement(db, user.id, repo)) !== null;
+  return (
+    !billingOn() ||
+    isFreeAccount(user) ||
+    (await activeEntitlement(db, user.id, repo)) !== null ||
+    (await firstScanFree(db, user.id))
+  );
 }
 
 /** Finds or creates the user's Stripe customer. */
@@ -81,7 +132,7 @@ function periodEnd(sub: Stripe.Subscription): Date {
 export async function grantFromSession(admin: SupabaseClient, session: Stripe.Checkout.Session): Promise<void> {
   const userId = session.metadata?.user_id;
   const repo = session.metadata?.repo;
-  const plan = session.metadata?.plan as PlanId | undefined;
+  const plan = session.metadata?.plan;
   if (!userId || !repo || !plan || session.status !== "complete") return;
 
   if (session.mode === "payment") {

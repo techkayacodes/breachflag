@@ -6,17 +6,23 @@ import { queueScan } from "@/lib/scans";
 import { canScan } from "@/lib/billing";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { startWantedScan } from "@/lib/start-wanted";
+import { cleanRepo, WANTED_REPO_COOKIE } from "@/lib/wanted-repo";
 
 // GitHub sends the user here after they install BreachFlag or change which
 // repositories it can see. We only save the connection after checking that
 // the installation belongs to the signed-in user's own GitHub account.
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
-  const done = (status: string) => {
-    const res = NextResponse.redirect(`${origin}/dashboard?github=${status}`);
+  const go = (path: string) => {
+    const res = NextResponse.redirect(`${origin}${path}`);
     res.cookies.delete({ name: STATE_COOKIE, path: "/api/github" });
+    if (wanted) res.cookies.delete({ name: WANTED_REPO_COOKIE, path: "/" });
     return res;
   };
+  const done = (status: string) => go(`/dashboard?github=${status}`);
+  // The repository they came to scan (from the free check's personal link), if any.
+  const wanted = cleanRepo(request.cookies.get(WANTED_REPO_COOKIE)?.value);
 
   const supabase = await createClient();
   const {
@@ -35,7 +41,10 @@ export async function GET(request: NextRequest) {
     .maybeSingle();
 
   // Repository list changed on an installation this user already owns.
-  if (existing?.user_id === user.id) return done("updated");
+  if (existing?.user_id === user.id) {
+    const next = wanted ? await startWantedScan(admin, user, wanted, [installationId]) : null;
+    return next ? go(next) : done("updated");
+  }
   if (existing) return done("taken");
 
   // New installation: the state must match the one we set when they clicked Connect.
@@ -63,6 +72,12 @@ export async function GET(request: NextRequest) {
     suspended_at: installation.suspended_at,
   });
   if (error) return done("error");
+
+  // They came to scan a particular repository and shared it: start that one.
+  if (wanted) {
+    const next = await startWantedScan(admin, user, wanted, [installation.id]);
+    if (next) return go(next);
+  }
 
   // One repository shared: start scanning it straight away and show the report.
   const repos = await listInstallationRepos(installation.id).catch(() => []);

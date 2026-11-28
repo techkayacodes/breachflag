@@ -2,6 +2,8 @@ import Link from "next/link";
 import { LogoMark } from "@/components/logo";
 import { CONTAINER } from "@/components/container";
 import { scanMyApp } from "./login/actions";
+import { Suspense } from "react";
+import { CliWelcome } from "@/components/cli-welcome";
 import { AREAS } from "@/lib/areas";
 import { CATALOG, PILLARS } from "@/lib/catalog";
 import { HeroScan } from "@/components/landing/hero-scan";
@@ -149,6 +151,9 @@ export default function Home() {
 
           <div className="mt-12 grid grid-cols-1 items-center gap-14 lg:mt-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] lg:gap-16 xl:gap-20">
             <div>
+              <Suspense fallback={null}>
+                <CliWelcome />
+              </Suspense>
               <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-zinc-800 px-3 py-1 text-sm text-zinc-400">
                 <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-600" />
                 Beta: still being built
