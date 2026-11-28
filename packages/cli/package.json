@@ -1,6 +1,6 @@
 {
   "name": "breachflag",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Compliance and security checks for AI-built apps. Run npx breachflag in your app's folder.",
   "keywords": ["security", "compliance", "gdpr", "privacy", "scanner", "lovable", "cursor", "vibe-coding", "ai"],
   "homepage": "https://breachflag.com",
