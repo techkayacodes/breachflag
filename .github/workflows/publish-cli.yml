@@ -1,7 +1,8 @@
 # Publishes `npx breachflag` to npm.
 # To release: bump "version" in packages/cli/package.json, merge, then push a tag
 # like cli-v0.1.0 (or create a release with that tag on GitHub).
-# Needs one repo secret: NPM_TOKEN (an npm "Automation" or granular publish token).
+# Publishes with npm trusted publishing: no token. On npmjs.com the package's
+# Settings > Trusted Publisher trusts thomaslrw/breachflag, workflow publish-cli.yml.
 name: Publish CLI
 
 on:
@@ -11,7 +12,7 @@ on:
 
 permissions:
   contents: read
-  id-token: write # npm provenance: shows the package was built from this repo
+  id-token: write # trusted publishing: GitHub proves to npm that this repo is publishing
 
 jobs:
   publish:
@@ -22,6 +23,7 @@ jobs:
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
+      - run: npm install -g npm@latest # trusted publishing needs npm 11.5.1 or newer
       - run: npm ci
       - run: npm test
       - run: npm run build:cli
@@ -33,5 +35,3 @@ jobs:
       - run: cp LICENSE packages/cli/LICENSE
       - run: npm publish --provenance --access public
         working-directory: packages/cli
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
