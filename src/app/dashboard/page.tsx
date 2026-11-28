@@ -7,6 +7,7 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { billingOn } from "@/lib/billing-mode";
 import { listInstallationRepos, type Repo } from "@/lib/github/app";
 import { createClient } from "@/lib/supabase/server";
+import { appPath } from "@/lib/dashboard-data";
 import { startScan } from "./actions";
 
 export const metadata: Metadata = { title: "Your apps | BreachFlag" };
@@ -279,7 +280,9 @@ function AppCard({
   return (
     <li className="flex flex-col rounded-xl p-5 glass">
       <div className="min-w-0">
-        <p className="truncate text-lg font-semibold">{name}</p>
+        <Link href={appPath(repo.full_name)} className="block truncate text-lg font-semibold hover:underline decoration-red-600 underline-offset-4">
+          {name}
+        </Link>
         <p className="truncate text-sm text-zinc-500">
           {owner}
           {repo.private ? ", private" : ", public"}
@@ -348,10 +351,10 @@ function AppCard({
       <div className="mt-5 flex flex-wrap items-center gap-3">
         {scan && (scan.status === "done" || busy) && (
           <Link
-            href={`/dashboard/scans/${scan.id}`}
+            href={busy ? `/dashboard/scans/${scan.id}` : appPath(repo.full_name)}
             className={`${BUTTON} bg-white text-zinc-900 hover:bg-zinc-200`}
           >
-            {busy ? "View progress" : "View report"}
+            {busy ? "View progress" : "Open"}
           </Link>
         )}
         {!busy && (
