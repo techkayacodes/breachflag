@@ -107,7 +107,7 @@ const MCP_STEPS = [
 ];
 
 const ALERTS = [
-  { title: "Phone and browser", text: "Push notifications, on by default for monthly plans." },
+  { title: "Phone and browser", text: "Push notifications, on by default when your app is watched." },
   { title: "Slack or Discord", text: "Straight into the channel your team already watches." },
   { title: "Weekly email", text: "A short summary, if you want one. Off unless you turn it on." },
 ];
@@ -149,6 +149,10 @@ export default function Home() {
 
           <div className="mt-12 grid grid-cols-1 items-center gap-14 lg:mt-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] lg:gap-16 xl:gap-20">
             <div>
+              <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-zinc-800 px-3 py-1 text-sm text-zinc-400">
+                <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-600" />
+                Beta: still being built
+              </p>
               <h1 className="text-[2.6rem] leading-[1.04] font-semibold min-[380px]:text-5xl tracking-tight sm:text-6xl lg:text-[2.6rem] lg:whitespace-nowrap xl:text-[2.95rem]">
                 Your software works.
                 <span className="block text-zinc-400 dark:text-zinc-500">
@@ -284,7 +288,7 @@ export default function Home() {
                 </li>
               ))}
             </ol>
-            <p className="mt-8 text-sm text-zinc-500">Included with the monthly plan. BreachFlag itself still never touches your code.</p>
+            <p className="mt-8 text-sm text-zinc-500">BreachFlag itself still never touches your code.</p>
           </div>
           <AgentChat />
         </div>
@@ -373,29 +377,19 @@ export default function Home() {
             </p>
           </div>
           <div>
-            <h2 className={H2}>Pay once, or stay covered</h2>
-            <dl className="mt-6 grid max-w-xl gap-6 sm:grid-cols-2">
-              <div className="glass rounded-2xl p-5">
-                <dt className="font-semibold">One-off scan</dt>
-                <dd className="mt-1 text-3xl font-semibold tracking-tight text-red-500">£4.99</dd>
-                <dd className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-                  A full scan of one app, a ready-made fix prompt for your AI
-                  builder, and re-scans for 7 days while you fix the rest.
-                </dd>
-              </div>
-              <div className="glass rounded-2xl p-5">
-                <dt className="font-semibold">Monthly</dt>
-                <dd className="mt-1 text-3xl font-semibold tracking-tight text-red-500">
-                  £9.99<span className="text-base font-normal text-zinc-500"> a month</span>
-                </dd>
-                <dd className="mt-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
-                  Checked every day and on every code change. Alerts on your
-                  phone, Slack or Discord only when something new
-                  appears, and your coding agent (Claude, Cursor) sees the
-                  issues too. Per app, cancel any time.
-                </dd>
-              </div>
-            </dl>
+            <h2 className={H2}>In beta, and still being built</h2>
+            <p className="mt-5 max-w-xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
+              BreachFlag is new and changing every week. Checks are being added
+              and tuned, so some results may change between scans. If something
+              looks wrong or you have an idea, email{" "}
+              <a
+                href="mailto:contact@breachflag.com"
+                className="underline decoration-red-600 decoration-2 underline-offset-4 hover:decoration-zinc-900 dark:hover:decoration-white"
+              >
+                contact@breachflag.com
+              </a>
+              . Every message gets read.
+            </p>
           </div>
         </div>
       </section>
