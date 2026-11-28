@@ -1,24 +1,20 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { billingOn } from "../src/lib/billing-mode";
 
 // Daily watching for apps on the monthly plan. Once an app's last scan is
 // more than a day old, queue a fresh one. Code changes are already scanned on
 // every push; the daily scan catches what changes without a push: the live
 // site, certificates and domains, new vulnerabilities in packages, and
-// updated rules.
+// updated rules. With billing off, every app that has been scanned is watched.
 
 const DAY_MS = 24 * 3600_000;
 
 export type WatchedApp = { user_id: string; repo: string };
 
 export async function queueDailyScans(db: SupabaseClient, now = new Date()): Promise<number> {
-  const { data: plans } = await db
-    .from("entitlements")
-    .select("user_id, repo")
-    .eq("plan", "monthly")
-    .in("status", ["active", "trialing", "past_due"])
-    .gt("paid_until", now.toISOString());
+  const apps = billingOn() ? await monthlyApps(db, now) : await scannedApps(db);
   let queued = 0;
-  for (const app of (plans ?? []) as WatchedApp[]) {
+  for (const app of apps) {
     const { data: last } = await db
       .from("scans")
       .select("id, status, created_at, installation_id")
@@ -49,6 +45,33 @@ export async function queueDailyScans(db: SupabaseClient, now = new Date()): Pro
     if (!error) queued++;
   }
   return queued;
+}
+
+async function monthlyApps(db: SupabaseClient, now: Date): Promise<WatchedApp[]> {
+  const { data } = await db
+    .from("entitlements")
+    .select("user_id, repo")
+    .eq("plan", "monthly")
+    .in("status", ["active", "trialing", "past_due"])
+    .gt("paid_until", now.toISOString());
+  return (data ?? []) as WatchedApp[];
+}
+
+/** Every repo someone has scanned, once each. */
+async function scannedApps(db: SupabaseClient): Promise<WatchedApp[]> {
+  const { data } = await db
+    .from("scans")
+    .select("user_id, target")
+    .eq("target_type", "repo")
+    .not("installation_id", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(5000);
+  const seen = new Map<string, WatchedApp>();
+  for (const r of (data ?? []) as { user_id: string; target: string }[]) {
+    const key = `${r.user_id}:${r.target}`;
+    if (!seen.has(key)) seen.set(key, { user_id: r.user_id, repo: r.target });
+  }
+  return [...seen.values()];
 }
 
 export type Change = { checkId: string; title: string; severity: "high" | "med" | "low" };

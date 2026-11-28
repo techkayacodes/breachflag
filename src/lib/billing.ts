@@ -2,6 +2,9 @@ import "server-only";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import Stripe from "stripe";
 import { githubLogin } from "./github/identity";
+import { billingOn } from "./billing-mode";
+
+export { billingOn };
 
 // Plans: a one-off 7-day pass for one app, or a monthly subscription per app.
 
@@ -39,6 +42,8 @@ export type Entitlement = { plan: PlanId; paid_until: string; status: string };
 
 /** The best current entitlement for an app, if any. */
 export async function activeEntitlement(db: SupabaseClient, userId: string, repo: string): Promise<Entitlement | null> {
+  // Billing off: every app is treated as on the monthly plan.
+  if (!billingOn()) return { plan: "monthly", paid_until: "9999-12-31T00:00:00.000Z", status: "active" };
   const { data } = await db
     .from("entitlements")
     .select("plan, paid_until, status")
@@ -51,7 +56,7 @@ export async function activeEntitlement(db: SupabaseClient, userId: string, repo
 }
 
 export async function canScan(db: SupabaseClient, user: User, repo: string): Promise<boolean> {
-  return isFreeAccount(user) || (await activeEntitlement(db, user.id, repo)) !== null;
+  return !billingOn() || isFreeAccount(user) || (await activeEntitlement(db, user.id, repo)) !== null;
 }
 
 /** Finds or creates the user's Stripe customer. */

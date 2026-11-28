@@ -4,6 +4,7 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 import Stripe from "stripe";
 
 process.env.FREE_GITHUB_LOGINS = "ThomasLRW, someone";
+process.env.STRIPE_SECRET_KEY ??= "sk_test_placeholder"; // billing on for these tests
 const user = (login: string) =>
   ({ id: "u1", identities: [{ provider: "github", identity_data: { user_name: login } }] }) as unknown as User;
 
@@ -51,6 +52,19 @@ test("monthly plan is preferred, expired and cancelled plans don't count", async
   assert.equal((await activeEntitlement(db, "u1", "o/a"))?.plan, "monthly");
   assert.equal(await activeEntitlement(db, "u1", "o/b"), null);
   assert.equal(await activeEntitlement(db, "u1", "o/c"), null);
+});
+
+test("billing off: every app can scan and counts as monthly", async () => {
+  const { activeEntitlement, canScan } = await import("../src/lib/billing");
+  const { db } = fakeDb({ entitlements: [] });
+  process.env.BREACHFLAG_BILLING = "off";
+  try {
+    assert.equal((await activeEntitlement(db, "u1", "o/none"))?.plan, "monthly");
+    assert.ok(await canScan(db, user("stranger"), "o/none"));
+  } finally {
+    delete process.env.BREACHFLAG_BILLING;
+  }
+  assert.equal(await activeEntitlement(db, "u1", "o/none"), null);
 });
 
 test("a paid one-off checkout grants a 7-day pass, once", async () => {

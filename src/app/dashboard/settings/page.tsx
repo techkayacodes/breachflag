@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { billingOn } from "@/lib/billing-mode";
 import { githubLogin } from "@/lib/github/identity";
 import { createClient } from "@/lib/supabase/server";
 import { deleteAccount, openBillingPortal } from "../actions";
@@ -224,7 +225,11 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
 
       <section className="mt-10 border-t border-zinc-800 pt-6">
         <h2 className="text-lg font-semibold">Plans and billing</h2>
-        {plans && plans.length > 0 ? (
+        {!billingOn() ? (
+          <p className="mt-3 text-sm text-zinc-400">
+            Billing is off. Every connected app gets full scans, daily checks and alerts.
+          </p>
+        ) : plans && plans.length > 0 ? (
           <ul className="mt-3 space-y-2 text-sm">
             {plans.map((p) => (
               <li key={`${p.repo}-${p.plan}-${p.paid_until}`} className="flex flex-wrap justify-between gap-2">
