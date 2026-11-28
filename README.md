@@ -1,12 +1,14 @@
 # BreachFlag
 
+[![npm](https://img.shields.io/npm/v/breachflag?color=cb3837)](https://www.npmjs.com/package/breachflag) [![downloads](https://img.shields.io/npm/dw/breachflag)](https://www.npmjs.com/package/breachflag) [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![GitHub stars](https://img.shields.io/github/stars/thomaslrw/breachflag?style=social)](https://github.com/thomaslrw/breachflag)
+
 **Your AI-built app works. Now check it's legal and safe.**
 
 BreachFlag scans apps built with Lovable, Base44, Bolt, Cursor and Claude Code for the things AI builders skip: leaked keys, open databases, trackers with no cookie consent, missing privacy policies, no way to delete an account, AI endpoints anyone can run up a bill on, and hundreds more. Every issue comes with why it matters and how to fix it, plus one prompt you can paste into your own AI builder to fix them all.
 
-[**Try it at breachflag.com**](https://breachflag.com) · [See every check](https://breachflag.com/checks) · Free and open source (MIT)
+**Try it:** `npx breachflag` · [breachflag.com](https://breachflag.com) · [See every check](https://breachflag.com/checks) · Free and open source (MIT)
 
-![BreachFlag scanning an app](docs/screenshot.png)
+![npx breachflag finding issues in an app](docs/demo.gif)
 
 ## Try it in 30 seconds
 
@@ -52,6 +54,9 @@ BreachFlag runs automated checks. It's not legal advice or a penetration test, a
 ## Two ways to use it
 
 **1. The hosted version: [breachflag.com](https://breachflag.com)**
+
+![breachflag.com](docs/screenshot.png)
+
 Connect GitHub (read-only, you pick the repos) and BreachFlag runs every check on your code and its history, visits your live site like a normal visitor, and shows the results as it goes. It can watch your app every day and on every push, alert you on your phone, Slack or Discord, and let your coding agent read the results over MCP.
 
 **2. Run the whole thing yourself**
