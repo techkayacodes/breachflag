@@ -112,7 +112,7 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
       <section id="alerts" className="mt-10 scroll-mt-8 border-t border-zinc-800 pt-6">
         <h2 className="text-lg font-semibold">Alerts</h2>
         <p className="mt-2 text-sm text-zinc-400">
-          Apps on the monthly plan are checked every day and on every code change. We only alert you when something new
+          Apps with Protection are checked every day and on every code change. We only alert you when something new
           appears or gets worse. Each alert links to the report and its fix prompt.
         </p>
         {alerts && ALERT_MESSAGES[alerts] && (
@@ -237,8 +237,8 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
                 <span className="text-zinc-400">
                   {p.plan === "monthly"
                     ? p.status === "active" || p.status === "trialing"
-                      ? "Monthly plan"
-                      : `Monthly plan (${p.status})`
+                      ? "Protection"
+                      : `Protection (${p.status})`
                     : `One-off pass until ${new Date(p.paid_until as string).toLocaleDateString("en-GB", { dateStyle: "medium" })}`}
                 </span>
               </li>

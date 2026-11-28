@@ -29,3 +29,24 @@ test("cli: a missing folder is a clear error", () => {
   assert.equal(out.status, 2);
   assert.match(out.stderr, /isn't a folder/);
 });
+
+test("cli: finds the GitHub repo from .git/config, https or ssh, from a subfolder", async () => {
+  const { mkdtemp, mkdir, writeFile } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const path = await import("node:path");
+  const root = await mkdtemp(path.join(tmpdir(), "bf-"));
+  await mkdir(path.join(root, ".git"));
+  await mkdir(path.join(root, "web"));
+  process.env.BREACHFLAG_CLI_NO_RUN = "1";
+  const { githubRepo, fullScanUrl } = await import("../packages/cli/src/cli");
+  await writeFile(path.join(root, ".git", "config"), '[core]\n\tbare = false\n[remote "origin"]\n\turl = https://github.com/sam/habit-app.git\n');
+  assert.equal(await githubRepo(path.join(root, "web")), "sam/habit-app");
+  await writeFile(path.join(root, ".git", "config"), '[remote "origin"]\n\turl = git@github.com:sam/habit.app\n');
+  assert.equal(await githubRepo(root), "sam/habit.app");
+  await writeFile(path.join(root, ".git", "config"), '[remote "origin"]\n\turl = https://gitlab.com/sam/x.git\n');
+  assert.equal(await githubRepo(root), null);
+  assert.equal(
+    fullScanUrl({ repo: "sam/habit-app", issues: 24, high: 12, ran: 279, total: 442 }),
+    "https://breachflag.com/?ref=cli&repo=sam/habit-app&issues=24&high=12&ran=279&total=442",
+  );
+});

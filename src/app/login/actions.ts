@@ -1,8 +1,9 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { cleanRepo, WANTED_REPO_COOKIE, WANTED_REPO_COOKIE_OPTIONS } from "@/lib/wanted-repo";
 
 async function siteOrigin(): Promise<string> {
   const h = await headers();
@@ -29,8 +30,12 @@ export async function signInWithGitHub() {
 }
 
 // The homepage button: signed-in people carry on where they left off,
-// everyone else signs in with GitHub first.
-export async function scanMyApp() {
+// everyone else signs in with GitHub first. When they came from the free
+// check's personal link, the repository is remembered so the full scan can
+// start on it by itself after sign-in.
+export async function scanMyApp(formData?: FormData) {
+  const repo = cleanRepo(formData?.get("repo"));
+  if (repo) (await cookies()).set(WANTED_REPO_COOKIE, repo, WANTED_REPO_COOKIE_OPTIONS);
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   if (data?.claims) redirect("/dashboard/start");

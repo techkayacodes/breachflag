@@ -12,6 +12,7 @@ Run it in your app's folder, or ask Claude, Cursor or any AI coding assistant to
 
 ```bash
 npx breachflag path/to/app   # scan another folder
+npx breachflag --full        # open the full scan for this app
 npx breachflag --json        # results as JSON
 npx breachflag --fail-on high  # exit 1 if anything high is found (for CI)
 ```
@@ -30,7 +31,7 @@ npx breachflag --fail-on high  # exit 1 if anything high is found (for CI)
 | Public record and package vulnerability checks | | ✅ |
 | One prompt that fixes everything | | ✅ |
 | Daily monitoring and alerts | | ✅ |
-| Price | Free forever | Free during the beta |
+| Price | Free forever | First full scan free, then £4.99 a month or £49 a year (all free during the beta) |
 
 
 Automated checks, not legal advice. MIT licensed. Source: [github.com/thomaslrw/breachflag](https://github.com/thomaslrw/breachflag)
