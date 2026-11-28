@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { diffFindings, queueDailyScans } from "../worker/watch";
 
+process.env.STRIPE_SECRET_KEY ??= "sk_test_placeholder"; // billing on unless a test turns it off
+
 test("diff: new, worse and fixed, ignoring no-evidence items", () => {
   const before = [
     { checkId: "DAT-01", title: "Table open", severity: "high" as const },
@@ -46,4 +48,33 @@ test("daily watch queues only stale monthly apps", async () => {
   assert.equal(n, 1);
   assert.equal((inserted[0] as { target: string; summary: { trigger: string } }).target, "me/old");
   assert.equal((inserted[0] as { summary: { trigger: string } }).summary.trigger, "daily");
+});
+
+test("billing off: every scanned repo is watched, once each", async () => {
+  const now = new Date("2026-11-28T09:00:00Z");
+  const inserted: { target: string }[] = [];
+  const q = (table: string) => {
+    const chain = {
+      select: () => chain,
+      eq: () => chain,
+      not: () => chain,
+      order: () => chain,
+      limit: () => chain,
+      maybeSingle: async () =>
+        table === "scans"
+          ? { data: { id: "s", status: "done", created_at: "2026-11-26T06:00:00Z", installation_id: 1 } }
+          : { data: { id: 1, suspended_at: null } },
+      insert: async (row: { target: string }) => (inserted.push(row), { error: null }),
+      then: (r: (v: unknown) => void) =>
+        r({ data: [{ user_id: "u", target: "me/a" }, { user_id: "u", target: "me/a" }, { user_id: "u", target: "me/b" }] }),
+    };
+    return chain;
+  };
+  process.env.BREACHFLAG_BILLING = "off";
+  try {
+    assert.equal(await queueDailyScans({ from: q } as never, now), 2);
+  } finally {
+    delete process.env.BREACHFLAG_BILLING;
+  }
+  assert.deepEqual(inserted.map((r) => r.target).sort(), ["me/a", "me/b"]);
 });

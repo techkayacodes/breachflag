@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { PASS_DAYS, PLANS } from "@/lib/billing";
+import { billingOn, PASS_DAYS, PLANS } from "@/lib/billing";
 import { COMPLIANCE, SECURITY_CHECKS } from "@/lib/catalog";
 import { createClient } from "@/lib/supabase/server";
 import { startCheckout } from "../actions";
@@ -28,6 +28,8 @@ const FEATURES = {
 };
 
 export default function BuyPage({ searchParams }: { searchParams: BuySearchParams }) {
+  // Nothing to buy when billing is off.
+  if (!billingOn()) redirect("/dashboard");
   return (
     <div className="max-w-3xl">
       <Link href="/dashboard" className="text-sm text-zinc-400 hover:text-white">

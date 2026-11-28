@@ -4,6 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { billingOn } from "@/lib/billing-mode";
 import { listInstallationRepos, type Repo } from "@/lib/github/app";
 import { createClient } from "@/lib/supabase/server";
 import { startScan } from "./actions";
@@ -282,7 +283,9 @@ function AppCard({
         <p className="truncate text-sm text-zinc-500">
           {owner}
           {repo.private ? ", private" : ", public"}
-          {plan
+          {!billingOn()
+            ? ", watched daily"
+            : plan
             ? plan.plan === "monthly"
               ? ", watched daily"
               : `, pass until ${new Date(plan.paid_until).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`
