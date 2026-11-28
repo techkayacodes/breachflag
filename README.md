@@ -10,30 +10,29 @@ BreachFlag scans apps built with Lovable, Base44, Bolt, Cursor and Claude Code f
 
 ## Try it in 30 seconds
 
-Scan any project on your own computer. Nothing is uploaded and no account is needed.
+In your app's folder, run:
 
 ```bash
-git clone https://github.com/thomaslrw/breachflag
-cd breachflag
-npm install
-npm run scan -- ../path/to/your-app
+npx breachflag
 ```
 
-You get a report in your terminal:
+It checks your code on your own computer. Nothing is uploaded and no account is needed. You get a report in your terminal:
 
 ```
-Issues found: 11 high, 10 medium, 2 low
-Services detected: Google Analytics / Tag Manager, Hotjar, OpenAI, Stripe
-
-[HIGH] CKS-02 Tracking tools with no cookie consent
+[HIGH] Tracking tools with no cookie consent
   Fix: Add a consent banner with equally clear Accept and Reject buttons, and only
   load these tools after the visitor accepts.
 
-[HIGH] KEY-04 Secret exposed to the browser through a public variable (src/app/page.tsx:5)
+[HIGH] Secret exposed to the browser through a public variable src/app/page.tsx:5
+  Found: NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY
   Fix: Rename the variable without the public prefix and only read it in server code.
+
+23 issues found: 11 high, 10 medium, 2 low
 ```
 
-Add `--json` for raw output.
+- `npx breachflag path/to/app` scans another folder
+- `npx breachflag --json` prints the results as JSON
+- `npx breachflag --fail-on high` exits with code 1 if anything high is found, handy in CI
 
 ## What it checks
 
@@ -70,6 +69,7 @@ your repo ──► src/scanner   reads the code, config and Git history
 
 - `src/app`: the website and dashboard (Next.js App Router)
 - `src/scanner`: the code scanner. No Next.js imports, so it runs anywhere
+- `packages/cli`: `npx breachflag`, the scanner bundled into one file
 - `src/live`: live site checks
 - `worker`: the scan worker (runs scans, daily watching and alerts)
 - `supabase/migrations`: the database
@@ -91,7 +91,8 @@ You need Node 20+, a [Supabase](https://supabase.com) project and a [GitHub App]
 npm install
 cp .env.example .env.local
 npm run dev     # http://localhost:3000
-npm test        # scanner, billing and worker tests
+npm test        # scanner, CLI, billing and worker tests
+npm run build:cli && node packages/cli/dist/cli.js ../your-app   # try the CLI locally
 ```
 
 The keys in `test/fixtures` are fake.

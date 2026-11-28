@@ -1,0 +1,14 @@
+{
+  "name": "breachflag",
+  "version": "0.1.0",
+  "description": "Compliance and security checks for AI-built apps. Run npx breachflag in your app's folder.",
+  "keywords": ["security", "compliance", "gdpr", "privacy", "scanner", "lovable", "cursor", "vibe-coding", "ai"],
+  "homepage": "https://breachflag.com",
+  "repository": { "type": "git", "url": "git+https://github.com/thomaslrw/breachflag.git", "directory": "packages/cli" },
+  "bugs": "https://github.com/thomaslrw/breachflag/issues",
+  "license": "MIT",
+  "author": "Thomas Whitehead",
+  "bin": { "breachflag": "dist/cli.js" },
+  "files": ["dist", "README.md", "LICENSE"],
+  "engines": { "node": ">=18" }
+}
