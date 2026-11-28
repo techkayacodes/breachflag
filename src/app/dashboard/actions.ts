@@ -11,6 +11,7 @@ import { verifySite } from "@/lib/site-verify";
 import { hostIsPublic, normaliseSiteUrl } from "@/lib/url-safety";
 import { randomBytes } from "node:crypto";
 import { createClient } from "@/lib/supabase/server";
+import { DISMISS_REASONS } from "@/lib/dismiss-reasons";
 
 // Queues a scan of one repository. The scan server on Railway picks it up.
 export async function startScan(formData: FormData) {
@@ -66,6 +67,49 @@ export async function toggleResolved(formData: FormData) {
     .update({ resolved_at: resolved ? new Date().toISOString() : null })
     .eq("id", findingId);
   revalidatePath(`/dashboard/scans/${scanId}`);
+  revalidatePath("/dashboard/app", "layout");
+}
+
+// Marks an issue "Not relevant" for an app, so it stays out of the to-do list,
+// the counts and the fix prompt on this and later scans. Undone with restoreIssue.
+export async function dismissIssue(formData: FormData) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const repo = String(formData.get("repo") ?? "");
+  const checkId = String(formData.get("check_id") ?? "").slice(0, 40);
+  const file = String(formData.get("file") ?? "").slice(0, 500);
+  const reason = String(formData.get("reason") ?? "");
+  if (!checkId || !(await ownsRepo(repo))) redirect("/dashboard");
+  await createAdminClient()
+    .from("dismissed_issues")
+    .upsert(
+      { user_id: user.id, repo, check_id: checkId, file, reason: DISMISS_REASONS.includes(reason) ? reason : null },
+      { onConflict: "user_id,repo,check_id,file" },
+    );
+  revalidatePath("/dashboard/app", "layout");
+}
+
+export async function restoreIssue(formData: FormData) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const repo = String(formData.get("repo") ?? "");
+  const checkId = String(formData.get("check_id") ?? "");
+  const file = String(formData.get("file") ?? "");
+  if (!(await ownsRepo(repo))) redirect("/dashboard");
+  await createAdminClient()
+    .from("dismissed_issues")
+    .delete()
+    .eq("user_id", user.id)
+    .eq("repo", repo)
+    .eq("check_id", checkId)
+    .eq("file", file);
+  revalidatePath("/dashboard/app", "layout");
 }
 
 // Deletes the account: removes BreachFlag from their GitHub account, then

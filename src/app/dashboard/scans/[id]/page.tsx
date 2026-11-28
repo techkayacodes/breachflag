@@ -11,6 +11,7 @@ import { PILLARS, pillarOf, toCatalogId, type Pillar } from "@/lib/catalog";
 import { FixPanel } from "./fix-panel";
 import { buildFixPrompt } from "@/lib/fix-prompt";
 import { createClient } from "@/lib/supabase/server";
+import { appPath } from "@/lib/dashboard-data";
 import { startScan, toggleResolved } from "../../actions";
 
 export const metadata: Metadata = { title: "Scan report | BreachFlag" };
@@ -83,9 +84,6 @@ export default function ScanPage({
 }) {
   return (
     <div className="max-w-3xl">
-      <Link href="/dashboard" className="text-sm text-zinc-400 hover:text-white">
-        Back to your apps
-      </Link>
       <Suspense fallback={<p className="mt-8 text-sm text-zinc-500">Loading report…</p>}>
         <Report params={params} searchParams={searchParams} />
       </Suspense>
@@ -126,10 +124,16 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
   if (!scan) notFound();
 
   const name = scan.target.split("/")[1] ?? scan.target;
+  const back = (
+    <Link href={appPath(scan.target)} className="mb-6 inline-block text-sm text-zinc-400 hover:text-white">
+      Back to {name}
+    </Link>
+  );
 
   if (scan.status === "queued" || scan.status === "running") {
     return (
-      <section className="mt-8" aria-live="polite">
+      <section aria-live="polite">
+        {back}
         <AutoRefresh />
         <h1 className="text-3xl font-semibold tracking-tight">{name}</h1>
         <div className="mt-8 rounded-xl p-5 glass">
@@ -155,7 +159,8 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
 
   if (scan.status === "failed") {
     return (
-      <section className="mt-8">
+      <section>
+        {back}
         <h1 className="text-3xl font-semibold tracking-tight">{name}</h1>
         <p role="alert" className="mt-6 rounded-lg bg-red-950 p-4 text-red-100">
           {scan.summary?.error ?? "The scan didn't finish. Please try again."}
@@ -205,7 +210,8 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
     : null;
 
   return (
-    <section className="mt-8">
+    <section>
+      {back}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-3xl font-semibold tracking-tight">{name}</h1>

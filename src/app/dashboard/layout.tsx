@@ -1,57 +1,33 @@
-import Link from "next/link";
-import { LogoMark } from "@/components/logo";
 import { Suspense } from "react";
-import { CONTAINER } from "@/components/container";
 import { ReadOnlyNote } from "@/components/read-only-note";
+import { listApps } from "@/lib/dashboard-data";
 import { githubLogin } from "@/lib/github/identity";
 import { createClient } from "@/lib/supabase/server";
 import { signOut } from "../login/actions";
-import { DashboardNav } from "./nav";
+import { Sidebar } from "./sidebar";
 
+// Sidebar on the left (a menu on phones), the page on the right.
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
-    <>
-      <header className="glass-bar sticky top-0 z-40">
-        <div className={`${CONTAINER} flex items-center justify-between gap-4 py-4`}>
-          <div className="flex items-center gap-6">
-            <Link href="/dashboard" className="flex items-center gap-2 font-semibold tracking-tight">
-              <LogoMark height={13} />
-              BreachFlag
-            </Link>
-            <Suspense fallback={null}>
-              <DashboardNav />
-            </Suspense>
-          </div>
-          <Suspense fallback={null}>
-            <Account />
-          </Suspense>
+    <div className="flex min-h-screen flex-col lg:flex-row">
+      <Suspense fallback={<div className="hidden w-64 shrink-0 border-r border-zinc-900 lg:block" />}>
+        <SidebarData />
+      </Suspense>
+      <main className="min-w-0 flex-1 px-4 py-8 sm:px-8 sm:py-10 lg:px-12">
+        <div className="mx-auto max-w-5xl">
+          {children}
+          <ReadOnlyNote className="mt-16 border-t border-zinc-900 pt-6" />
         </div>
-      </header>
-      <main className={`${CONTAINER} flex-1 py-10 sm:py-12`}>
-        {children}
-        <ReadOnlyNote className="mt-16 border-t border-zinc-900 pt-6" />
       </main>
-    </>
+    </div>
   );
 }
 
-async function Account() {
+async function SidebarData() {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return null;
-  return (
-    <div className="flex items-center gap-3">
-      <span className="hidden text-sm text-zinc-500 sm:inline">{githubLogin(user) ?? user.email}</span>
-      <form action={signOut}>
-        <button
-          type="submit"
-          className="whitespace-nowrap rounded-lg px-3 py-1.5 text-sm text-zinc-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 glass-button"
-        >
-          Sign out
-        </button>
-      </form>
-    </div>
-  );
+  const { apps } = user ? await listApps(supabase) : { apps: [] };
+  return <Sidebar apps={apps.map((a) => a.repo.full_name)} login={user ? (githubLogin(user) ?? user.email ?? null) : null} signOut={signOut} />;
 }
