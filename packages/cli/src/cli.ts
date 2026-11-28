@@ -75,37 +75,54 @@ function openInBrowser(url: string) {
   }
 }
 
-/**
- * What this quick check couldn't do, and what the full scan adds. Lines use
- * {colour:text} markers. Up to two nudges tied to what was actually found.
- */
-export function fullScanNote(checksRun: number, findings: Finding[], vendors: string[], url: string, repo: string | null): string[] {
-  const total = CATALOG.length;
-  const nudges: string[] = [];
+/** The one tip most worth showing, tied to what was actually found. */
+function tip(findings: Finding[], vendors: string[]): string | null {
   if (findings.some((f) => f.checkId.startsWith("KEY-")))
-    nudges.push("You had a secret in your code. If it was ever committed, it's still in your Git history. The full scan reads every commit.");
+    return "You had a secret in your code. If it was ever committed, it's still in your Git history.";
   if (findings.some((f) => f.checkId.startsWith("CKS-")))
-    nudges.push("The full scan visits your live site to see which trackers really load before anyone clicks Accept.");
-  if (nudges.length < 2 && vendors.some((v) => /supabase/i.test(v)))
-    nudges.push("The full scan can check your live Supabase rules (read-only), not just the files in your code.");
+    return "Only a visit to your live site shows what really loads before anyone clicks Accept.";
+  if (vendors.some((v) => /supabase/i.test(v))) return "Your live Supabase rules can differ from the files in your code.";
+  return null;
+}
+
+/**
+ * The block that opens every report: what's still unchecked and the personal
+ * link to check it. Lines use {colour:text} markers.
+ */
+export function fullScanIntro(o: { checksRun: number; issues: number; high: number; findings: Finding[]; vendors: string[]; url: string; repo: string | null }): string[] {
+  const total = CATALOG.length;
+  const left = total - o.checksRun;
+  const found = o.issues
+    ? `{bold:${o.issues} issue${o.issues === 1 ? "" : "s"} found}${o.high ? ` {red:(${o.high} high)}` : ""}`
+    : "{green:No issues in the quick checks}";
+  const t = tip(o.findings, o.vendors);
+  return [
+    `  ${found}`,
+    `  {bold:${left} of ${total} checks not run yet}`,
+    "",
+    "  This quick check only reads your code. Still unchecked:",
+    "    • your live site, as a real visitor sees it",
+    "    • your Git history, where deleted keys still live",
+    "    • an AI review of your privacy policy, terms and copy",
+    "    • public records and known-vulnerable packages",
+    ...(t ? ["", `  {yellow:→} ${t}`] : []),
+    "",
+    `  {bold:Run the other ${left} checks, free:}`,
+    `  {bold:${o.url}}`,
+    `  {dim:${o.repo ? `Sign in with GitHub and it starts on ${o.repo} by itself.` : "Sign in with GitHub and pick your app."} Or run npx breachflag --full.}`,
+  ];
+}
+
+/** The short reminder that closes every report. */
+export function fullScanOutro(o: { checksRun: number; issues: number; url: string }): string[] {
+  const left = CATALOG.length - o.checksRun;
   return [
     "{dim:──────────────────────────────────────────────────────────────}",
-    `{bold:This quick check ran ${checksRun} of ${total} checks,} on your code, on this computer.`,
-    ...nudges.slice(0, 2).map((n) => `{yellow:→} ${n}`),
-    "",
-    `{bold:The full scan runs all ${total}} and adds:`,
-    "  • a visit to your live site, like a real user",
-    "  • your Git history, for keys you deleted but never revoked",
-    "  • an AI review of your privacy policy, terms and copy",
-    "  • public record and package vulnerability checks",
-    "  • daily monitoring, alerts and one prompt that fixes everything",
-    "",
-    `Your first full scan is free${repo ? ` and starts on ${repo} by itself` : ""}:`,
-    `{bold:${url}}`,
-    "{dim:Or run npx breachflag --full to open it.}",
+    `${o.issues ? `${o.issues} issue${o.issues === 1 ? "" : "s"} found. ` : ""}{bold:${left} checks still to run}, free: {bold:${o.url}}`,
     "{dim:Automated checks, not legal advice.}",
   ];
 }
+
 const LABEL: Record<Severity, string> = { high: "HIGH", med: "MEDIUM", low: "LOW" };
 
 function parse(argv: string[]) {
@@ -157,14 +174,17 @@ async function main() {
   }
 
   const p = paint(opts.color);
+  const fmt = (l: string) => l.replace(/\{(\w+):([^}]*)\}/g, (_, k: keyof ReturnType<typeof paint>, t: string) => p[k](t));
   const sev = (s: Severity) => (s === "high" ? p.red : s === "med" ? p.yellow : p.dim)(`[${LABEL[s]}]`);
+  const { high, med, low } = result.counts;
   const out: string[] = [];
-  out.push("", p.bold("BreachFlag") + p.dim(` v${__VERSION__}`) + `  scanned ${result.filesScanned} files in ${opts.dir}`);
-  if (result.vendors.length) out.push(p.dim(`Services found: ${result.vendors.join(", ")}`));
+  out.push("", p.bold("BreachFlag quick check") + p.dim(` v${__VERSION__}`) + `  ${repo ?? opts.dir} · ${result.filesScanned} files`, "");
+  out.push(...fullScanIntro({ checksRun: result.checksRun, issues: findings.length, high, findings, vendors: result.vendors, url, repo }).map(fmt));
 
-  if (!findings.length) {
-    out.push("", p.green("No issues found by the quick checks."));
-  } else {
+  if (findings.length) {
+    out.push("", p.dim("──────────────────────────────────────────────────────────────"));
+    out.push(p.bold(`What the quick check found: `) + `${p.red(`${high} high`)}, ${p.yellow(`${med} medium`)}, ${low} low`);
+    if (result.vendors.length) out.push(p.dim(`Services found: ${result.vendors.join(", ")}`));
     const sorted = [...findings].sort((a: Finding, b: Finding) => ORDER.indexOf(a.severity) - ORDER.indexOf(b.severity));
     for (const f of sorted) {
       const where = f.file ? p.dim(` ${f.file}${f.line ? `:${f.line}` : ""}`) : "";
@@ -172,12 +192,9 @@ async function main() {
       if (f.evidence) out.push(p.dim(`  Found: ${f.evidence}`));
       out.push(`  Fix: ${f.fix}`);
     }
-    const { high, med, low } = result.counts;
-    out.push("", p.bold(`${findings.length} issue${findings.length === 1 ? "" : "s"} found: `) + `${p.red(`${high} high`)}, ${p.yellow(`${med} medium`)}, ${low} low`);
   }
 
-  const full = fullScanNote(result.checksRun, findings, result.vendors, url, repo);
-  out.push("", ...full.map((l) => l.replace(/\{(\w+):([^}]*)\}/g, (_, k: keyof ReturnType<typeof paint>, t: string) => p[k](t))), "");
+  out.push("", ...fullScanOutro({ checksRun: result.checksRun, issues: findings.length, url }).map(fmt), "");
   console.log(out.join("\n"));
   process.exitCode = failed ? 1 : 0;
 }

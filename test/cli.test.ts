@@ -18,8 +18,11 @@ test("cli: finds issues, prints JSON, and --fail-on sets the exit code", () => {
   assert.ok(json.findings.length > 0);
   const clean = spawnSync("node", [cli, "test/fixtures/leaky-app", "--no-color"], { encoding: "utf8" });
   assert.equal(clean.status, 0);
-  assert.match(clean.stdout, /This quick check ran \d+ of \d+ checks/);
-  assert.match(clean.stdout, /Git history\. The full scan reads every commit/, "a found key gets the history nudge");
+  const head = clean.stdout.split("What the quick check found")[0];
+  assert.match(head, /\d+ of \d+ checks not run yet/, "the report opens with what's still unchecked");
+  assert.match(head, /breachflag\.com\/\?ref=cli/, "and the personal link, before the issues");
+  assert.match(head, /still in your Git history/, "a found key gets the history tip");
+  assert.match(clean.stdout, /\d+ checks still to run, free: https:\/\/breachflag\.com/, "and closes with it");
   assert.match(clean.stdout, /breachflag\.com\/\?ref=cli/);
   assert.equal(json.fullScan.checksTotal > json.fullScan.checksRun, true);
 });
