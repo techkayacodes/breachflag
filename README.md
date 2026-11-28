@@ -8,29 +8,26 @@ BreachFlag scans apps built with Lovable, Base44, Bolt, Cursor and Claude Code f
 
 **Try it:** `npx breachflag` · [breachflag.com](https://breachflag.com) · [See every check](https://breachflag.com/checks) · Free and open source (MIT)
 
-![npx breachflag finding issues in an app](docs/demo.gif)
+![Asking Claude to run npx breachflag on an app and fix everything high](docs/ask-claude.gif)
 
 ## Try it in 30 seconds
 
-In your app's folder, run:
+**Easiest:** open your app in Claude Code, Cursor or any AI coding assistant and ask:
+
+> Run npx breachflag on my app and fix everything high
+
+It runs the scan, reads the report and starts fixing.
+
+**Or run it yourself** in your app's folder:
 
 ```bash
 npx breachflag
 ```
 
-It checks your code on your own computer. Nothing is uploaded and no account is needed. You get a report in your terminal:
+It checks your code on your own computer. Nothing is uploaded and no account is needed.
 
-```
-[HIGH] Tracking tools with no cookie consent
-  Fix: Add a consent banner with equally clear Accept and Reject buttons, and only
-  load these tools after the visitor accepts.
+![npx breachflag finding issues in an app](docs/demo.gif)
 
-[HIGH] Secret exposed to the browser through a public variable src/app/page.tsx:5
-  Found: NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY
-  Fix: Rename the variable without the public prefix and only read it in server code.
-
-23 issues found: 11 high, 10 medium, 2 low
-```
 
 - `npx breachflag path/to/app` scans another folder
 - `npx breachflag --json` prints the results as JSON
