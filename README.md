@@ -33,6 +33,22 @@ It checks your code on your own computer. Nothing is uploaded and no account is 
 - `npx breachflag --json` prints the results as JSON
 - `npx breachflag --fail-on high` exits with code 1 if anything high is found, handy in CI
 
+## Free check vs full scan
+
+| | `npx breachflag` (free) | [breachflag.com](https://breachflag.com) full scan |
+| --- | --- | --- |
+| Where it runs | Your computer. Nothing uploaded | BreachFlag's servers, read-only GitHub access |
+| Checks | About 280 code checks | All 442 |
+| Keys, database rules, cookies, privacy, payments, accessibility in your code | ✅ | ✅ |
+| A fix for every issue | ✅ | ✅ |
+| Your live site, visited like a real user | | ✅ |
+| Git history: keys you deleted but never revoked | | ✅ |
+| AI review of your privacy policy, terms and copy | | ✅ |
+| Public record and package vulnerability checks | | ✅ |
+| One prompt that fixes everything | | ✅ |
+| Daily monitoring and alerts | | ✅ |
+| Price | Free forever | Free during the beta |
+
 ## What it checks
 
 | Area | Examples |
