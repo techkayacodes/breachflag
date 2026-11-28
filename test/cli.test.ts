@@ -18,7 +18,10 @@ test("cli: finds issues, prints JSON, and --fail-on sets the exit code", () => {
   assert.ok(json.findings.length > 0);
   const clean = spawnSync("node", [cli, "test/fixtures/leaky-app", "--no-color"], { encoding: "utf8" });
   assert.equal(clean.status, 0);
-  assert.match(clean.stdout, /breachflag\.com/);
+  assert.match(clean.stdout, /This quick check ran \d+ of \d+ checks/);
+  assert.match(clean.stdout, /Git history\. The full scan reads every commit/, "a found key gets the history nudge");
+  assert.match(clean.stdout, /breachflag\.com\/\?ref=cli/);
+  assert.equal(json.fullScan.checksTotal > json.fullScan.checksRun, true);
 });
 
 test("cli: a missing folder is a clear error", () => {

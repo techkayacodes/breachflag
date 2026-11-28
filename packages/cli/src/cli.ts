@@ -29,6 +29,37 @@ Full scan (code history, live site, AI review, daily checks): https://breachflag
 `;
 
 const ORDER: Severity[] = ["high", "med", "low"];
+const FULL_SCAN_URL = "https://breachflag.com/?ref=cli";
+
+/**
+ * What this quick check couldn't do, and what the full scan adds. Lines use
+ * {colour:text} markers. Up to two nudges tied to what was actually found.
+ */
+export function fullScanNote(checksRun: number, findings: Finding[], vendors: string[]): string[] {
+  const total = CATALOG.length;
+  const nudges: string[] = [];
+  if (findings.some((f) => f.checkId.startsWith("KEY-")))
+    nudges.push("You had a secret in your code. If it was ever committed, it's still in your Git history. The full scan reads every commit.");
+  if (findings.some((f) => f.checkId.startsWith("CKS-")))
+    nudges.push("The full scan visits your live site to see which trackers really load before anyone clicks Accept.");
+  if (nudges.length < 2 && vendors.some((v) => /supabase/i.test(v)))
+    nudges.push("The full scan can check your live Supabase rules (read-only), not just the files in your code.");
+  return [
+    "{dim:──────────────────────────────────────────────────────────────}",
+    `{bold:This quick check ran ${checksRun} of ${total} checks,} on your code, on this computer.`,
+    ...nudges.slice(0, 2).map((n) => `{yellow:→} ${n}`),
+    "",
+    `{bold:The full scan runs all ${total}} and adds:`,
+    "  • a visit to your live site, like a real user",
+    "  • your Git history, for keys you deleted but never revoked",
+    "  • an AI review of your privacy policy, terms and copy",
+    "  • public record and package vulnerability checks",
+    "  • daily monitoring, alerts and one prompt that fixes everything",
+    "",
+    `Free during the beta: {bold:${FULL_SCAN_URL}}`,
+    "{dim:Automated checks, not legal advice.}",
+  ];
+}
 const LABEL: Record<Severity, string> = { high: "HIGH", med: "MEDIUM", low: "LOW" };
 
 function parse(argv: string[]) {
@@ -69,7 +100,8 @@ async function main() {
 
   if (opts.json) {
     const { counts, vendors, filesScanned, checksRun } = result;
-    console.log(JSON.stringify({ version: __VERSION__, filesScanned, checksRun, counts, vendors, findings }, null, 2));
+    const fullScan = { checksRun, checksTotal: CATALOG.length, url: FULL_SCAN_URL };
+    console.log(JSON.stringify({ version: __VERSION__, filesScanned, checksRun, counts, vendors, findings, fullScan }, null, 2));
     process.exitCode = failed ? 1 : 0;
     return;
   }
@@ -94,14 +126,8 @@ async function main() {
     out.push("", p.bold(`${findings.length} issue${findings.length === 1 ? "" : "s"} found: `) + `${p.red(`${high} high`)}, ${p.yellow(`${med} medium`)}, ${low} low`);
   }
 
-  out.push(
-    "",
-    p.dim("This was a quick check of your code, on your computer."),
-    `The full scan runs all ${CATALOG.length} checks, including your Git history and live site, an AI review,`,
-    `daily monitoring and one prompt to fix everything: ${p.bold("https://breachflag.com")}`,
-    p.dim("Automated checks, not legal advice."),
-    "",
-  );
+  const full = fullScanNote(result.checksRun, findings, result.vendors);
+  out.push("", ...full.map((l) => l.replace(/\{(\w+):([^}]*)\}/g, (_, k: keyof ReturnType<typeof paint>, t: string) => p[k](t))), "");
   console.log(out.join("\n"));
   process.exitCode = failed ? 1 : 0;
 }
