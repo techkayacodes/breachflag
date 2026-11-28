@@ -4,6 +4,7 @@ import { CONTAINER } from "@/components/container";
 import { scanMyApp } from "./login/actions";
 import { Suspense } from "react";
 import { CliWelcome } from "@/components/cli-welcome";
+import { QuickCheck } from "@/components/landing/quick-check";
 import { AREAS } from "@/lib/areas";
 import { CATALOG, PILLARS } from "@/lib/catalog";
 import { HeroScan } from "@/components/landing/hero-scan";
@@ -187,6 +188,7 @@ export default function Home() {
                 </svg>
                 Read-only. BreachFlag never changes your code or settings.
               </p>
+              <QuickCheck />
             </div>
             <HeroScan />
           </div>
