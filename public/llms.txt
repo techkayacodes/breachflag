@@ -1,0 +1,30 @@
+# BreachFlag
+
+> BreachFlag is an open source compliance and security scanner for apps built with AI tools like Lovable, Base44, Bolt, Cursor and Claude Code. It finds the issues that can get an app fined, sued, hacked or hit with a surprise bill, and gives a fix for each one.
+
+BreachFlag runs automated checks. It is not legal advice or a penetration test, and it never says an app is "compliant". It reports what it found. It is read-only and never changes a user's code.
+
+## Two ways to use it
+
+- Free quick check: run `npx breachflag` in an app's folder, or ask an AI coding assistant to "run npx breachflag on my app and fix everything high". About 280 code checks run on the user's own computer. Nothing is uploaded and no account is needed. Needs Node.js.
+- Full scan at https://breachflag.com: connect GitHub (read-only). Runs all 442 checks, including Git history, a visit to the live site, an AI review of the privacy policy and terms, package vulnerability checks, one prompt that fixes everything, and optional daily monitoring with alerts. Free while in beta.
+
+## What it checks
+
+- Privacy and cookies (GDPR, UK GDPR, ePrivacy): trackers that load before consent, privacy policies that don't match what the app collects, no way to delete an account
+- Security: keys in code or Git history, database tables anyone can read (for example open Supabase row level security), other users' data reachable by changing an ID, paid features unlocked in the browser
+- Surprise bills: AI endpoints with no limits, sign-up forms bots can abuse
+- Consumer law and payments: subscription, renewal and refund wording, the 14-day right to cancel
+- Accessibility: screen reader and keyboard access
+- AI and app stores: telling users when they're talking to AI, store rules that get apps removed
+
+## Links
+
+- [Home](https://breachflag.com): what BreachFlag does and how to start a scan
+- [Every check](https://breachflag.com/checks): the full list of checks
+- [Source code](https://github.com/thomaslrw/breachflag): MIT licensed and self-hostable
+- [npm package](https://www.npmjs.com/package/breachflag): the free CLI
+- [Privacy](https://breachflag.com/privacy)
+- [Terms](https://breachflag.com/terms)
+
+Contact: contact@breachflag.com
