@@ -265,6 +265,7 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
             siteUrl: scan.summary?.live?.url,
             findings: open,
           })}
+          scanAgain={<ScanAgain scan={scan} />}
         />
       )}
 
