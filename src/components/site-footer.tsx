@@ -10,6 +10,9 @@ export function SiteFooter() {
           <Link href="/checks" className="underline-offset-4 hover:underline">
             Every check
           </Link>
+          <Link href="/guides" className="underline-offset-4 hover:underline">
+            Guides
+          </Link>
           <Link href="/privacy" className="underline-offset-4 hover:underline">
             Privacy
           </Link>

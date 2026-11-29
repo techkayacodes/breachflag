@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { H2, LegalPage } from "@/components/legal-page";
 import { AREAS } from "@/lib/areas";
 import { CATALOG, PILLARS } from "@/lib/catalog";
+import { checkPath } from "@/lib/check-guides";
+import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Every check we run | BreachFlag",
@@ -29,6 +31,10 @@ export default function ChecksPage() {
             </a>
           </span>
         ))}
+        . New to this? Start with the{" "}
+        <Link href="/guides" className="underline underline-offset-4">
+          guides
+        </Link>
         .
       </p>
       {PILLARS.map((pillar) => (
@@ -49,7 +55,9 @@ export default function ChecksPage() {
                 <ul className="space-y-3 px-4 pb-4">
                   {items.map((c) => (
                     <li key={c.id} className="text-sm">
-                      <p className="text-zinc-200">{c.check}</p>
+                      <Link href={checkPath(c.id)} className="text-zinc-200 underline-offset-4 hover:underline">
+                        {c.check}
+                      </Link>
                       <p className="mt-0.5 text-xs text-zinc-500">
                         {SEVERITY[c.severity]}. {c.rule}
                       </p>
