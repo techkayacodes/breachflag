@@ -120,7 +120,9 @@ The keys in `test/fixtures` are fake.
 
 ## Contributing
 
-Issues and pull requests are welcome, especially new checks. A good check has a clear title, says why it matters in plain words, and gives a fix someone can paste into their AI builder. Keep each change in its own pull request.
+Issues and pull requests are welcome, especially new checks. A good check has a clear title, says why it matters in plain words, and gives a fix someone can paste into their AI builder. Keep each change in its own pull request. See [CONTRIBUTING.md](CONTRIBUTING.md) to get started, or pick up a [good first issue](https://github.com/thomaslrw/breachflag/labels/good%20first%20issue). Found a false positive? [Report it here](https://github.com/thomaslrw/breachflag/issues/new?template=false-positive.yml).
+
+Found a security issue in BreachFlag itself? See [SECURITY.md](SECURITY.md).
 
 ## Licence
 

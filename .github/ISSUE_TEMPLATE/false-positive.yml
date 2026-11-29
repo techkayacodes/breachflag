@@ -1,0 +1,35 @@
+name: False positive
+description: BreachFlag flagged something that isn't a real issue
+labels: ["false positive"]
+body:
+  - type: input
+    id: check
+    attributes:
+      label: Check ID or title
+      description: For example KEY-01, or the issue title from the report.
+    validations:
+      required: true
+  - type: textarea
+    id: found
+    attributes:
+      label: What BreachFlag said
+      description: Paste the finding, including the file and line if shown. Remove any real secrets.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it isn't a real issue
+    validations:
+      required: true
+  - type: textarea
+    id: code
+    attributes:
+      label: A small code sample (optional)
+      description: The smallest snippet that triggers it. Never paste real keys.
+      render: text
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did you run it?
+      options: ["npx breachflag", "breachflag.com full scan", "Self-hosted"]
