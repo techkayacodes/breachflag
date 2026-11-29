@@ -97,6 +97,7 @@ async function Issues({ params, searchParams }: { params: AppParams; searchParam
             <FixPanel
               count={open.length}
               prompt={buildFixPrompt({ repo, branch: latest.summary?.branch, siteUrl: latest.summary?.live?.url, findings: open })}
+              scanAgain={<ScanButton repo={repo} installationId={app.installationId} label="Scan again" />}
             />
           )}
 

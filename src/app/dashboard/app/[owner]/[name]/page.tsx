@@ -101,6 +101,14 @@ async function Overview({ params }: { params: AppParams }) {
             <Stat label="Not relevant" value={dismissed} />
           </dl>
 
+          {open.length > 0 && (
+            <FixPanel
+              count={open.length}
+              prompt={buildFixPrompt({ repo, branch: latest.summary?.branch, siteUrl: latest.summary?.live?.url, findings: open })}
+              scanAgain={running ? undefined : <ScanButton repo={repo} installationId={app.installationId} label="Scan again" />}
+            />
+          )}
+
           <Trend scans={done} />
 
           <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
@@ -115,12 +123,6 @@ async function Overview({ params }: { params: AppParams }) {
             />
           </div>
 
-          {open.length > 0 && (
-            <FixPanel
-              count={open.length}
-              prompt={buildFixPrompt({ repo, branch: latest.summary?.branch, siteUrl: latest.summary?.live?.url, findings: open })}
-            />
-          )}
         </>
       )}
     </section>
