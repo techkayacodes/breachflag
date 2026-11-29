@@ -1,0 +1,21 @@
+name: Suggest a check
+description: An issue BreachFlag should look for
+labels: ["new check"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What should BreachFlag look for?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it matters
+      description: The law, rule or risk behind it, with a link if you have one.
+  - type: textarea
+    id: example
+    attributes:
+      label: An example (optional)
+      description: Code or a page that shows the problem. Never paste real keys.
+      render: text
