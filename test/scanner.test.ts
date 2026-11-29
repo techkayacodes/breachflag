@@ -60,6 +60,11 @@ test("second leaky web app: finds the new code checks", async () => {
     assert.ok(found.has(id), `expected ${id}, got ${[...found].sort().join(", ")}`);
   }
   assert.ok(!found.has("PRV-01") && !found.has("PRV-11"), "privacy page and delete account exist");
+  const chatFinding = r.findings.find((f) => f.checkId === "CKS-16");
+  assert.ok(chatFinding, "expected CKS-16 finding");
+  for (const widget of ["Intercom", "Freshchat", "Olark", "Gorgias", "Help Scout Beacon"]) {
+    assert.ok(chatFinding.title.includes(widget), `expected CKS-16 to name ${widget}, got: ${chatFinding.title}`);
+  }
 });
 
 test("no network means no vulnerability lookup", async () => {
