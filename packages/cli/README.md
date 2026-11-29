@@ -10,6 +10,8 @@ npx breachflag
 
 Run it in your app's folder, or ask Claude, Cursor or any AI coding assistant to "run npx breachflag on my app and fix everything high". It checks your code on your own computer for leaked keys, open database rules, trackers with no cookie consent, a missing privacy policy, no way to delete an account and much more, then tells you how to fix each one. Nothing is uploaded and no account is needed.
 
+**Needs Node.js.** If you get "command not found", install the LTS version free from [nodejs.org](https://nodejs.org) (about 2 minutes), then restart your terminal or AI assistant and try again. Or skip it and run the [full scan on breachflag.com](https://breachflag.com) with GitHub instead, no Node.js needed.
+
 ```bash
 npx breachflag path/to/app   # scan another folder
 npx breachflag --full        # open the full scan for this app
