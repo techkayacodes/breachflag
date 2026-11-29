@@ -68,8 +68,12 @@ export default function PrivacyPage() {
         </li>
       </List>
       <p>
-        We do not use analytics, advertising or tracking tools, and we do not
-        sell or share your data for advertising. We do not use your code or
+        To understand how the site is used, we use Vercel Web Analytics. It
+        counts page views and where visitors came from without cookies or
+        anything stored on your device, and it does not identify you or follow
+        you across other sites. Signed-in pages are not counted. Vercel discards the information it uses to
+        count unique visitors within 24 hours. We do not use advertising or
+        tracking tools, and we do not sell or share your data for advertising. We do not use your code or
         your data to train AI models.
       </p>
 
@@ -78,6 +82,12 @@ export default function PrivacyPage() {
         <li>
           To give you an account, run the scans and fixes you ask for, and take
           payment: to perform our contract with you.
+        </li>
+        <li>
+          To count visits with Vercel Web Analytics and improve the site: our
+          legitimate interest in knowing how the site is used, which has very
+          little impact on you because it uses no cookies and does not identify
+          you.
         </li>
         <li>
           To keep the service secure, prevent misuse and fix problems: our
