@@ -194,7 +194,8 @@ async function main() {
     }
   }
 
-  out.push("", ...fullScanOutro({ checksRun: result.checksRun, issues: findings.length, url }).map(fmt), "");
+  out.push("", ...fullScanOutro({ checksRun: result.checksRun, issues: findings.length, url }).map(fmt));
+  out.push("", p.dim("Found this useful? Star BreachFlag on GitHub: https://github.com/thomaslrw/breachflag"), "");
   console.log(out.join("\n"));
   process.exitCode = failed ? 1 : 0;
 }
