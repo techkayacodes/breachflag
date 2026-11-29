@@ -2,7 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/breachflag?color=cb3837)](https://www.npmjs.com/package/breachflag) [![downloads](https://img.shields.io/npm/dw/breachflag)](https://www.npmjs.com/package/breachflag) [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) [![GitHub stars](https://img.shields.io/github/stars/thomaslrw/breachflag?style=social)](https://github.com/thomaslrw/breachflag)
 
-**Your AI-built app works. Now check it's legal and safe.**
+**Your software works. Now check it's legal and safe.**
 
 BreachFlag scans apps built with Lovable, Base44, Bolt, Cursor and Claude Code for the things AI builders skip: leaked keys, open databases, trackers with no cookie consent, missing privacy policies, no way to delete an account, AI endpoints anyone can run up a bill on, and hundreds more. Every issue comes with why it matters and how to fix it, plus one prompt you can paste into your own AI builder to fix them all.
 
