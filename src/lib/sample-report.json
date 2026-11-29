@@ -1,0 +1,218 @@
+{
+  "app": "demo-saas",
+  "filesScanned": 6,
+  "checksRun": 279,
+  "counts": {
+    "high": 12,
+    "med": 10,
+    "low": 2
+  },
+  "vendors": [
+    "Google Analytics / Tag Manager",
+    "Hotjar",
+    "OpenAI",
+    "Stripe"
+  ],
+  "findings": [
+    {
+      "checkId": "CKS-02",
+      "severity": "high",
+      "title": "Tracking tools with no cookie consent",
+      "detail": "The code loads Google Analytics / Tag Manager, Hotjar, but we found no cookie consent banner or consent tool. In the UK and EU these tools need the visitor's agreement before they run.",
+      "fix": "Add a consent banner with equally clear Accept and Reject buttons, and only load these tools after the visitor accepts. Our live site check confirms what actually fires."
+    },
+    {
+      "checkId": "CKS-15",
+      "severity": "high",
+      "title": "Session recording tool in use",
+      "detail": "Hotjar records what visitors do on the page. Without consent, and without masking of typed text, this can capture personal data and passwords. In the US it has led to wiretapping claims.",
+      "fix": "Only start recording after consent, mask all input fields in the tool's settings, and name the tool in your privacy policy."
+    },
+    {
+      "checkId": "KEY-04",
+      "severity": "high",
+      "title": "Secret exposed to the browser through a public variable",
+      "detail": "NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY uses a public prefix, so its value is built into the code sent to every visitor's browser. The name suggests it holds a secret.",
+      "fix": "Rename the variable without the public prefix and only read it in server code (an API route, server action or edge function). If the value was already deployed, revoke and replace it.",
+      "file": "src/app/page.tsx",
+      "line": 5,
+      "evidence": "NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY"
+    },
+    {
+      "checkId": "KEY-07",
+      "severity": "high",
+      "title": "Environment file committed to the repository",
+      "detail": ".env contains settings with values and is stored in the repository. These files usually hold passwords and API keys.",
+      "fix": "Delete the file from the repository, add it to .gitignore, and move the values to your host's environment settings. Revoke any keys it contained, as they remain in the repository history.",
+      "file": ".env"
+    },
+    {
+      "checkId": "MKT-03",
+      "severity": "high",
+      "title": "Marketing consent box is ticked by default",
+      "detail": "src/app/page.tsx has a marketing or newsletter checkbox that starts ticked. Consent to marketing must be an active choice, so a pre-ticked box is not valid consent.",
+      "fix": "Leave the box unticked by default and only send marketing to people who tick it.",
+      "file": "src/app/page.tsx",
+      "line": 16,
+      "evidence": "<input type=\"checkbox\" name=\"newsletter\" defaultChecked />"
+    },
+    {
+      "checkId": "PAY-05",
+      "severity": "high",
+      "title": "14-day right to cancel not explained",
+      "detail": "UK and EU consumers can cancel online purchases within 14 days. For digital content that starts straight away, you need their express consent and acknowledgement that they lose that right.",
+      "fix": "Explain the 14-day right in your terms, and at checkout ask customers to agree that access starts now and the right ends once it does.",
+      "file": "package.json"
+    },
+    {
+      "checkId": "PRV-01",
+      "severity": "high",
+      "title": "No link to a privacy policy found",
+      "detail": "We could not find a privacy policy page, or a link to one, anywhere in the code. If yours lives on another site, link to it from the app's footer and sign-up form so users can find it. Any app that collects personal data, even just an email address or analytics, must have one that is easy to find.",
+      "fix": "Add a /privacy page that explains what you collect, why, who you share it with, how long you keep it and how people can use their rights. Link it from the footer and the sign-up form."
+    },
+    {
+      "checkId": "PRV-11",
+      "severity": "high",
+      "title": "Users can sign up but cannot delete their account",
+      "detail": "The app has sign-up, but we found no way for users to delete their account. People have a right to have their data erased, and Apple and Google require in-app account deletion.",
+      "fix": "Add a Delete account option in settings that removes the user and their data, or clearly explains how to request it."
+    },
+    {
+      "checkId": "DAT-01",
+      "severity": "high",
+      "title": "Database policy lets everyone through",
+      "detail": "A row level security policy in supabase/migrations/0001.sql uses \"using (true)\", which allows the action for every row. If it applies to signed-out or all users, the table is effectively public.",
+      "fix": "Limit the policy to the rows the user owns, for example using ((select auth.uid()) = user_id), and restrict it to the authenticated role.",
+      "file": "supabase/migrations/0001.sql",
+      "line": 4,
+      "evidence": "create policy \"anyone\" on public.notes for select using (true)"
+    },
+    {
+      "checkId": "DAT-01",
+      "severity": "high",
+      "title": "Table \"profiles\" has no row level security",
+      "detail": "The table profiles is created without row level security being switched on. In Supabase, anyone with your public key, which is in every visitor's browser, can then read and change every row.",
+      "fix": "Add \"alter table public.profiles enable row level security;\" and create policies that only let each user reach their own rows.",
+      "file": "supabase/migrations/0001.sql",
+      "line": 1
+    },
+    {
+      "checkId": "KEY-01",
+      "severity": "high",
+      "title": "Stripe live secret key in the code",
+      "detail": "A stripe live secret key is written directly into src/app/page.tsx. Anyone with access to the code, or anyone visiting the app, since this file is sent to the browser, can use it.",
+      "fix": "Revoke this key with the provider now and create a new one, as anyone who has seen the code can use it. Store the new key in your host's environment variables (server side only) and remove it from the code. If the repository was ever public, treat the old key as leaked.",
+      "file": "src/app/page.tsx",
+      "line": 4,
+      "evidence": "sk_live_…[redacted]"
+    },
+    {
+      "checkId": "PMT-01",
+      "severity": "high",
+      "title": "Stripe webhook does not check the signature",
+      "detail": "src/app/api/stripe/webhook/route.ts handles Stripe events but never verifies they came from Stripe. Anyone could send a fake \"payment succeeded\" event and unlock paid features.",
+      "fix": "Verify each event with stripe.webhooks.constructEvent(rawBody, signature, webhookSecret) before acting on it.",
+      "file": "src/app/api/stripe/webhook/route.ts"
+    },
+    {
+      "checkId": "ABU-01",
+      "severity": "med",
+      "title": "No bot check on sign-up",
+      "detail": "Bots can create accounts as fast as they like, filling your database with fake users and abusing free features.",
+      "fix": "Add Cloudflare Turnstile (free) to sign-up, or turn on Supabase's built-in CAPTCHA for auth.",
+      "file": "src/app/page.tsx",
+      "line": 1
+    },
+    {
+      "checkId": "ACC-01",
+      "severity": "med",
+      "title": "1 image without alt text",
+      "detail": "Screen readers cannot describe images that have no alt text, which fails accessibility standards (WCAG 1.1.1).",
+      "fix": "Add an alt attribute describing each image, or alt=\"\" for purely decorative ones.",
+      "file": "src/app/page.tsx",
+      "line": 14
+    },
+    {
+      "checkId": "AIX-01",
+      "severity": "med",
+      "title": "AI features found: check what you tell users",
+      "detail": "The app uses OpenAI. Users should be told when they are dealing with AI and what data is sent to the provider.",
+      "fix": "Label AI-generated content and AI chat clearly, and explain in your privacy policy what is sent to the AI provider."
+    },
+    {
+      "checkId": "CKS-14",
+      "severity": "med",
+      "title": "Google Consent Mode not set up",
+      "detail": "Google Analytics or Tag Manager is in use, but the code never sends Google the visitor's consent choice. Google requires this for UK and EU visitors when its ads or measurement features are used.",
+      "fix": "Set gtag('consent', 'default', {...}) to denied before the tags load, and send an update when the visitor accepts in your banner."
+    },
+    {
+      "checkId": "LGL-06",
+      "severity": "med",
+      "title": "No link to terms of service found",
+      "detail": "We could not find a terms of service page, or a link to one, anywhere in the code. If yours lives on another site, link to it from the app. Without terms you have no agreed rules for using the app, refunds or limits on your liability.",
+      "fix": "Add a /terms page and link it from the footer and at sign-up or checkout."
+    },
+    {
+      "checkId": "LGL-07",
+      "severity": "med",
+      "title": "Users never agree to your terms",
+      "detail": "People can sign up without seeing a line like \"By signing up you agree to our Terms\". Terms nobody agreed to are hard to rely on if there's a dispute.",
+      "fix": "Add \"By creating an account you agree to our Terms and Privacy Policy\" with links next to the sign-up button, and save the date and terms version on the user's record.",
+      "file": "src/app/page.tsx",
+      "line": 10,
+      "evidence": "signUp"
+    },
+    {
+      "checkId": "PRV-30",
+      "severity": "med",
+      "title": "Global Privacy Control signal not honoured",
+      "detail": "The app runs Hotjar but never checks the Global Privacy Control signal some browsers send. If you have users in California, Colorado, Connecticut or about ten other US states, you must treat it as an opt-out of sale and sharing.",
+      "fix": "Check navigator.globalPrivacyControl before loading advertising or tracking tools, and treat true as \"do not sell or share\". If you have no US users, you can ignore this."
+    },
+    {
+      "checkId": "HST-04",
+      "severity": "med",
+      "title": "Raw HTML inserted without cleaning",
+      "detail": "src/app/page.tsx inserts HTML directly into the page. If any of it comes from users, an attacker can run scripts in other people's browsers.",
+      "fix": "Avoid inserting raw HTML. If you must, clean it first with DOMPurify.",
+      "file": "src/app/page.tsx",
+      "line": 15,
+      "evidence": "dangerouslySetInnerHTML"
+    },
+    {
+      "checkId": "MON-02",
+      "severity": "med",
+      "title": "No logging or error tracking",
+      "detail": "Without logs or alerts you can't tell if data was accessed or leaked, or report a breach within 72 hours.",
+      "fix": "Add error tracking (for example Sentry) and keep logs of sign-ins and admin actions, without putting personal data in them.",
+      "file": "package.json"
+    },
+    {
+      "checkId": "SUP-02",
+      "severity": "med",
+      "title": "No lockfile",
+      "detail": "Without a lockfile, every build installs whatever versions are newest that day, so a compromised package update goes straight into your app.",
+      "fix": "Commit package-lock.json (or your package manager's lockfile) and use npm ci in builds.",
+      "file": "package.json"
+    },
+    {
+      "checkId": "ACC-10",
+      "severity": "low",
+      "title": "Page language not set",
+      "detail": "The <html> tag in src/app/layout.tsx has no lang attribute, so screen readers may read the page in the wrong accent or language.",
+      "fix": "Add lang=\"en\" (or your language) to the <html> tag.",
+      "file": "src/app/layout.tsx",
+      "line": 3
+    },
+    {
+      "checkId": "LGL-03",
+      "severity": "low",
+      "title": "No owner name or address on the site",
+      "detail": "Sole traders using a business name must show their own name and an address for documents, and online sellers must give a geographic address.",
+      "fix": "Add your name and a contact address to the footer or contact page. A business address service is fine.",
+      "file": "src/app/layout.tsx"
+    }
+  ]
+}

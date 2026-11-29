@@ -6,9 +6,12 @@ import { BUSINESS } from "@/lib/business";
 export function LegalPage({
   title,
   children,
+  dated = true,
 }: {
   title: string;
   children: ReactNode;
+  /** Show the legal pages' "Last updated" date. Off for guides and reports. */
+  dated?: boolean;
 }) {
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
@@ -17,9 +20,11 @@ export function LegalPage({
         BreachFlag
       </Link>
       <h1 className="mt-6 text-3xl font-semibold tracking-tight">{title}</h1>
-      <p className="mt-2 text-sm text-zinc-500">
-        Last updated {BUSINESS.legalUpdated}
-      </p>
+      {dated && (
+        <p className="mt-2 text-sm text-zinc-500">
+          Last updated {BUSINESS.legalUpdated}
+        </p>
+      )}
       <div className="legal mt-8 flex flex-col gap-4 leading-relaxed text-zinc-700 dark:text-zinc-300">
         {children}
       </div>

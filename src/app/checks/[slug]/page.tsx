@@ -51,7 +51,7 @@ export default async function CheckPage({ params }: { params: Promise<{ slug: st
   const { item, guide } = found;
 
   return (
-    <LegalPage title={guide?.title ?? item.check}>
+    <LegalPage title={guide?.title ?? item.check} dated={false}>
       <p className="text-sm text-zinc-500">
         <Link href="/checks" className="underline underline-offset-4">
           Every check

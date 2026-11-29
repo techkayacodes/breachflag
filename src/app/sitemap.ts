@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { CHECK_GUIDES } from "@/lib/check-guides";
 import { TOPIC_GUIDES } from "@/lib/topic-guides";
 
-const PAGES = ["", "/checks", "/guides", "/privacy", "/terms", "/accessibility"];
+const PAGES = ["", "/checks", "/guides", "/sample-report", "/privacy", "/terms", "/accessibility"];
 
 // Only written-up check pages are listed; the rest are noindex until they get one.
 export default function sitemap(): MetadataRoute.Sitemap {

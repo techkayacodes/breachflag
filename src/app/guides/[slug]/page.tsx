@@ -26,7 +26,7 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
   if (!topic) notFound();
 
   return (
-    <LegalPage title={topic.title}>
+    <LegalPage title={topic.title} dated={false}>
       {topic.intro.map((p) => (
         <p key={p}>{p}</p>
       ))}
