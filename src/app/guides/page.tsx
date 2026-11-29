@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function GuidesPage() {
   return (
-    <LegalPage title="Guides">
+    <LegalPage title="Guides" dated={false}>
       <p>Checklists and fixes for the issues that come up most in apps built with AI tools.</p>
       <H2>Checklists</H2>
       <ul className="space-y-2">

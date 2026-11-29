@@ -174,12 +174,12 @@ export default function Home() {
               </p>
               <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
                 <GitHubButton />
-                <a
-                  href="#what-we-check"
+                <Link
+                  href="/sample-report"
                   className="text-base font-medium underline decoration-red-600 decoration-2 underline-offset-[6px] hover:decoration-zinc-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 dark:hover:decoration-white"
                 >
-                  See what we check
-                </a>
+                  See a sample report
+                </Link>
               </div>
               <p className="mt-6 flex items-center gap-2 text-sm text-zinc-400">
                 <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.6">
@@ -239,6 +239,15 @@ export default function Home() {
               className="text-base font-medium underline decoration-red-600 decoration-2 underline-offset-[6px] hover:decoration-zinc-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 dark:hover:decoration-white"
             >
               See all {CATALOG.length} checks
+            </Link>
+            <span className="px-3 text-zinc-600" aria-hidden="true">
+              ·
+            </span>
+            <Link
+              href="/sample-report"
+              className="text-base font-medium underline decoration-red-600 decoration-2 underline-offset-[6px] hover:decoration-zinc-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 dark:hover:decoration-white"
+            >
+              See a sample report
             </Link>
           </p>
         </div>

@@ -12,7 +12,8 @@
     "build:cli": "node packages/cli/build.mjs",
     "test": "tsx --conditions=react-server --test test/*.test.ts",
     "worker": "tsx --conditions=react-server worker/index.ts",
-    "indexnow": "tsx scripts/indexnow.ts"
+    "indexnow": "tsx scripts/indexnow.ts",
+    "sample-report": "tsx --conditions=react-server scripts/sample-report.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
