@@ -1,0 +1,20 @@
+name: IndexNow
+
+# Pings search engines after the site changes. Waits for Vercel to finish
+# deploying first, so they crawl the new version.
+on:
+  push:
+    branches: [main]
+    paths: ["src/app/**", "src/lib/baseline-data.ts", "src/lib/security-data.ts", "public/**"]
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: sleep 240
+      - run: npx --yes tsx scripts/indexnow.ts
