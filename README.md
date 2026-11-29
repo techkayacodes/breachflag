@@ -26,6 +26,8 @@ npx breachflag
 
 It checks your code on your own computer. Nothing is uploaded and no account is needed.
 
+> **Needs Node.js.** If you get "command not found", install the LTS version free from [nodejs.org](https://nodejs.org) (about 2 minutes), then restart your terminal or AI assistant and try again. Or skip it and run the [full scan on breachflag.com](https://breachflag.com) with GitHub instead, no Node.js needed.
+
 ![npx breachflag finding issues in an app](docs/demo.gif)
 
 

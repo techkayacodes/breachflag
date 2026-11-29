@@ -46,6 +46,18 @@ export function QuickCheck() {
         <code className="rounded bg-zinc-900 px-1.5 py-0.5 text-[13px] text-zinc-200">npx breachflag</code>
         <CopyButton text="npx breachflag" label="Copy the command" />
       </p>
+      <p className="mt-3 text-xs text-zinc-500">
+        Needs Node.js. Getting &ldquo;command not found&rdquo;? Install it free from{" "}
+        <a
+          href="https://nodejs.org"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-zinc-300 underline underline-offset-2 hover:text-white"
+        >
+          nodejs.org
+        </a>{" "}
+        (about 2 minutes) and restart your AI assistant, or skip it and run the full scan with GitHub instead.
+      </p>
     </div>
   );
 }
