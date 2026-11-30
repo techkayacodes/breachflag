@@ -77,12 +77,17 @@ export default function TermsPage() {
           including the fix prompt.
         </li>
         <li>
-          <strong>Protection, £4.99 a month or £49 a year per app:</strong>{" "}
-          full scans of one app, including automatic re-scans when your code
-          changes, daily checks and alerts. It renews every month or year on
-          the date you subscribed until you cancel. Outside the UK it&apos;s
-          €5.99 a month or €59 a year in the euro area, and $5.99 a month or
-          $59 a year everywhere else. You pay in the currency shown at checkout.
+          <strong>Protection:</strong> full scans of the apps you choose,
+          including automatic re-scans when your code changes, daily checks and
+          alerts, on one subscription. Your first app is £4.99 a month (or £49 a
+          year) and each extra app is £3.99 a month (or £39 a year). In the euro
+          area it&apos;s €5.99 and €4.99 a month (€59 and €49 a year), and
+          everywhere else $5.99 and $4.99 a month ($59 and $49 a year). You pay
+          in the currency shown at checkout. When you add an app part-way
+          through a billing period, you pay for the rest of that period on your
+          next bill; when you remove one, you get a credit for the unused time.
+          It renews every month or year on the date you subscribed until you
+          cancel.
         </li>
       </List>
       <p>

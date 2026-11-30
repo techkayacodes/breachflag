@@ -66,20 +66,50 @@ test("first full scan is free, then a plan is needed; failed scans don't count",
   assert.ok(!(await canScan(scanned, user("stranger"), "o/a")));
 });
 
-test("checkout prices: £4.99 a month or £49 a year, inline unless a price ID is set", async () => {
-  const { lineItem, PLANS } = await import("../src/lib/billing");
+test("prices: first app and extra apps, in pounds, euros and dollars", async () => {
+  const { currencyForCountry, priceLabel, lookupKey, PRICES, PLANS } = await import("../src/lib/billing");
   assert.deepEqual(Object.keys(PLANS), ["monthly", "yearly"]);
-  const m = lineItem("monthly");
-  assert.equal(m.price_data?.unit_amount, 499);
-  assert.equal(m.price_data?.recurring?.interval, "month");
-  assert.equal(lineItem("yearly").price_data?.unit_amount, 4900);
-  assert.equal(lineItem("yearly").price_data?.recurring?.interval, "year");
-  process.env.STRIPE_PRICE_YEARLY = "price_123";
-  try {
-    assert.deepEqual(lineItem("yearly"), { price: "price_123", quantity: 1 });
-  } finally {
-    delete process.env.STRIPE_PRICE_YEARLY;
-  }
+  assert.equal(currencyForCountry("GB"), "gbp");
+  assert.equal(currencyForCountry(null), "gbp", "unknown country pays in pounds");
+  assert.equal(currencyForCountry("de"), "eur");
+  assert.equal(currencyForCountry("US"), "usd");
+  assert.equal(currencyForCountry("CA"), "usd");
+  assert.equal(priceLabel("monthly", "gbp"), "£4.99");
+  assert.equal(priceLabel("yearly", "gbp"), "£49");
+  assert.equal(priceLabel("monthly", "gbp", "extra"), "£3.99");
+  assert.equal(priceLabel("yearly", "gbp", "extra"), "£39");
+  assert.equal(priceLabel("monthly", "usd"), "$5.99");
+  assert.equal(priceLabel("monthly", "eur", "extra"), "€4.99");
+  assert.equal(PRICES.usd.extra.yearly, 4900);
+  assert.equal(lookupKey("extra", "monthly", "gbp"), "breachflag_protection_extra_monthly_gbp");
+});
+
+test("bundle: one subscription, first app plus extras", async () => {
+  const { asBundle, extraQuantity, seatOf } = await import("../src/lib/billing");
+  assert.equal(extraQuantity(1), 0);
+  assert.equal(extraQuantity(3), 2);
+  assert.equal(extraQuantity(0), 0);
+  const price = (seat: string, interval = "month") =>
+    ({ id: `p_${seat}`, lookup_key: `breachflag_protection_${seat}_monthly_gbp`, recurring: { interval } }) as unknown as Stripe.Price;
+  assert.equal(seatOf(price("extra")), "extra");
+  assert.equal(seatOf({ lookup_key: null } as unknown as Stripe.Price), null);
+  const sub = (o: Partial<{ kind: string; status: string; cancel: boolean; extra: boolean; interval: string }> = {}) =>
+    ({
+      id: "sub_1",
+      status: o.status ?? "active",
+      currency: "gbp",
+      cancel_at_period_end: o.cancel ?? false,
+      metadata: o.kind === undefined ? { kind: "bundle" } : o.kind ? { kind: o.kind } : {},
+      items: { data: [{ id: "si_first", price: price("first", o.interval) }, ...(o.extra ? [{ id: "si_extra", price: price("extra") }] : [])] },
+    }) as unknown as Stripe.Subscription;
+  const b = asBundle(sub({ extra: true }), ["o/a", "o/b"]);
+  assert.equal(b?.plan, "monthly");
+  assert.equal(b?.currency, "gbp");
+  assert.equal(b?.extraItem?.id, "si_extra");
+  assert.equal(asBundle(sub({ interval: "year" }), ["o/a"])?.plan, "yearly");
+  assert.equal(asBundle(sub({ kind: "" }), ["o/a"]), null, "older per-app subscriptions aren't bundles");
+  assert.equal(asBundle(sub({ status: "canceled" }), ["o/a"]), null);
+  assert.equal(asBundle(sub({ cancel: true }), ["o/a"]), null, "a subscription that's ending can't take new apps");
 });
 
 test("billing off: every app can scan and counts as monthly", async () => {
@@ -143,20 +173,3 @@ test("new issues are those not in the previous scan", async () => {
   assert.equal(r.previousScanId, "old");
 });
 
-test("billing: rounded prices per currency", async () => {
-  const { currencyForCountry, priceLabel, lineItem } = await import("../src/lib/billing");
-  assert.equal(currencyForCountry("GB"), "gbp");
-  assert.equal(currencyForCountry(null), "gbp", "unknown country pays in pounds");
-  assert.equal(currencyForCountry("de"), "eur");
-  assert.equal(currencyForCountry("IE"), "eur");
-  assert.equal(currencyForCountry("US"), "usd");
-  assert.equal(currencyForCountry("CA"), "usd");
-  assert.equal(priceLabel("monthly", "gbp"), "£4.99");
-  assert.equal(priceLabel("yearly", "gbp"), "£49");
-  assert.equal(priceLabel("monthly", "usd"), "$5.99");
-  assert.equal(priceLabel("yearly", "eur"), "€59");
-  const item = lineItem("monthly", "usd");
-  assert.equal(item.price_data?.currency, "usd");
-  assert.equal(item.price_data?.unit_amount, 599);
-  assert.equal(lineItem("yearly").price_data?.unit_amount, 4900, "pounds by default");
-});

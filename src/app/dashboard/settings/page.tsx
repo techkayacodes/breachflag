@@ -6,7 +6,7 @@ import { Toast, type ToastMessages } from "@/components/toast";
 import { billingOn } from "@/lib/billing-mode";
 import { githubLogin } from "@/lib/github/identity";
 import { createClient } from "@/lib/supabase/server";
-import { deleteAccount, openBillingPortal } from "../actions";
+import { deleteAccount, openBillingPortal, stopProtecting } from "../actions";
 import { addWebhook, removeChannel, revokeAgentKey, setWeeklyEmail, testChannel } from "./alert-actions";
 import { AgentConnect } from "./agent-connect";
 import { PushToggle } from "./push-toggle";
@@ -35,6 +35,12 @@ const ALERT_MESSAGES: ToastMessages = {
   error: { text: "Something went wrong. Please try again.", bad: true },
 };
 
+const BILLING_MESSAGES: ToastMessages = {
+  removed: { text: "Stopped protecting that app. It's off your bill from now, with a credit for the unused time." },
+  "ends-later": { text: "Protection will end at the end of your current billing period. You won't be charged again." },
+  error: { text: "We couldn't change that just now. Please try again in a minute.", bad: true },
+};
+
 export default function SettingsPage({ searchParams }: { searchParams: SettingsSearchParams }) {
   return (
     <Suspense fallback={<p className="text-sm text-zinc-500">Loading settings…</p>}>
@@ -58,7 +64,7 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
 
   const { data: plans } = await supabase
     .from("entitlements")
-    .select("repo, plan, status, paid_until")
+    .select("repo, plan, status, paid_until, stripe_subscription_id")
     .gt("paid_until", new Date().toISOString())
     .order("paid_until", { ascending: false });
   const { data: customer } = await supabase.from("billing_customers").select("user_id").maybeSingle();
@@ -227,24 +233,35 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
         )}
       </section>
 
-      <section className="mt-10 border-t border-zinc-800 pt-6">
+      <section id="billing" className="mt-10 scroll-mt-8 border-t border-zinc-800 pt-6">
         <h2 className="text-lg font-semibold">Plans and billing</h2>
+        <Toast param="billing" messages={BILLING_MESSAGES} />
         {!billingOn() ? (
           <p className="mt-3 text-sm text-zinc-400">
             Billing is off. Every connected app gets full scans, daily checks and alerts.
           </p>
         ) : plans && plans.length > 0 ? (
-          <ul className="mt-3 space-y-2 text-sm">
+          <ul className="mt-3 divide-y divide-zinc-800 rounded-lg text-sm glass">
             {plans.map((p) => (
-              <li key={`${p.repo}-${p.plan}-${p.paid_until}`} className="flex flex-wrap justify-between gap-2">
-                <span>{String(p.repo).split("/")[1]}</span>
-                <span className="text-zinc-400">
-                  {p.plan === "monthly"
-                    ? p.status === "active" || p.status === "trialing"
-                      ? "Protection"
-                      : `Protection (${p.status})`
-                    : `One-off pass until ${new Date(p.paid_until as string).toLocaleDateString("en-GB", { dateStyle: "medium" })}`}
+              <li key={`${p.repo}-${p.plan}-${p.paid_until}`} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                <span>
+                  {String(p.repo).split("/")[1]}
+                  <span className="ml-2 text-zinc-400">
+                    {p.plan === "monthly"
+                      ? p.status === "active" || p.status === "trialing"
+                        ? "Protected"
+                        : `Protection (${p.status})`
+                      : `One-off pass until ${new Date(p.paid_until as string).toLocaleDateString("en-GB", { dateStyle: "medium" })}`}
+                  </span>
                 </span>
+                {p.stripe_subscription_id && (
+                  <form action={stopProtecting}>
+                    <input type="hidden" name="repo" value={p.repo as string} />
+                    <SubmitButton pending="Stopping…" className="text-zinc-400 underline underline-offset-4 hover:text-white">
+                      Stop protecting
+                    </SubmitButton>
+                  </form>
+                )}
               </li>
             ))}
           </ul>

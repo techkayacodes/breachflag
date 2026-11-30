@@ -6,44 +6,38 @@ import { billingOn } from "./billing-mode";
 
 export { billingOn };
 
-// Pricing (28 Nov 2026): every account's first full scan is free. After that,
-// one plan per app, "Protection": £4.99 a month or £49 a year ($5.99 / $59 and
-// €5.99 / €59 outside the UK). It covers full scans, scans on every merge,
-// daily checks, alerts, the fix prompt and MCP.
-// Checkout builds the prices inline, so Stripe only needs STRIPE_SECRET_KEY and
-// STRIPE_WEBHOOK_SECRET: no products or price IDs to set up. STRIPE_PRICE_MONTHLY
-// and STRIPE_PRICE_YEARLY, if set, are used instead for pounds.
-// Old one-off passes ("pass") and £9.99 subscriptions keep working until they end.
+// Pricing (30 Nov 2026): every account's first full scan is free. After that,
+// "Protection" is one subscription per customer covering the apps they choose:
+// the first app £4.99 a month (£49 a year), each extra app £3.99 (£39), with
+// rounded prices in dollars and euros. It covers full scans, scans on every
+// merge, daily checks, alerts, the fix prompt and MCP.
+// The subscription has two items: "first app" (always 1) and "extra apps"
+// (one per extra app). Adding or removing an app changes the extra apps
+// quantity, prorated onto the next bill. Stripe prices are created on first
+// use and found again by lookup key, so Stripe only needs STRIPE_SECRET_KEY and
+// STRIPE_WEBHOOK_SECRET.
+// Older per-app subscriptions, one-off passes ("pass") and £9.99 subscriptions
+// keep working until they end.
 
 export const PASS_DAYS = 7;
 const GRACE_MS = 24 * 3600 * 1000;
 
 export const PLANS = {
-  monthly: {
-    name: "Monthly",
-    per: "a month",
-    interval: "month" as const,
-    envPrice: "STRIPE_PRICE_MONTHLY",
-    mode: "subscription" as const,
-  },
-  yearly: {
-    name: "Yearly",
-    per: "a year",
-    interval: "year" as const,
-    envPrice: "STRIPE_PRICE_YEARLY",
-    mode: "subscription" as const,
-  },
+  monthly: { name: "Monthly", per: "a month", interval: "month" as const, mode: "subscription" as const },
+  yearly: { name: "Yearly", per: "a year", interval: "year" as const, mode: "subscription" as const },
 };
 export type PlanId = keyof typeof PLANS;
 
 // Rounded prices in each currency, in the smallest unit (pence or cents).
 // UK visitors pay in pounds, the euro area in euros, everyone else in dollars.
 export const PRICES = {
-  gbp: { symbol: "£", monthly: 499, yearly: 4900 },
-  usd: { symbol: "$", monthly: 599, yearly: 5900 },
-  eur: { symbol: "€", monthly: 599, yearly: 5900 },
+  gbp: { symbol: "£", first: { monthly: 499, yearly: 4900 }, extra: { monthly: 399, yearly: 3900 } },
+  usd: { symbol: "$", first: { monthly: 599, yearly: 5900 }, extra: { monthly: 499, yearly: 4900 } },
+  eur: { symbol: "€", first: { monthly: 599, yearly: 5900 }, extra: { monthly: 499, yearly: 4900 } },
 } as const;
 export type Currency = keyof typeof PRICES;
+/** The first app on a subscription, or each extra one. */
+export type Seat = "first" | "extra";
 
 const GBP_COUNTRIES = new Set(["GB", "IM", "JE", "GG"]);
 const EUR_COUNTRIES = new Set([
@@ -59,38 +53,61 @@ export function currencyForCountry(country: string | null | undefined): Currency
 }
 
 /** A price for display, such as "£4.99" or "$59". */
-export function priceLabel(plan: PlanId, currency: Currency): string {
-  const minor = PRICES[currency][plan];
+export function priceLabel(plan: PlanId, currency: Currency, seat: Seat = "first"): string {
+  const minor = PRICES[currency][seat][plan];
   const whole = minor % 100 === 0;
   return `${PRICES[currency].symbol}${whole ? minor / 100 : (minor / 100).toFixed(2)}`;
 }
-/** What an entitlement row records. Both plans are stored as "monthly" (any subscription); "pass" is legacy. */
+
+/** What an entitlement row records. Subscriptions are stored as "monthly" (monthly or yearly); "pass" is legacy. */
 export type EntitlementPlan = "pass" | "monthly";
 
 let client: Stripe | undefined;
+/** Tests only: use a stand-in Stripe client. */
+export function setStripeClient(c: Stripe | undefined): void {
+  client = c;
+}
+
 export function stripe(): Stripe {
+  if (client) return client;
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) throw new Error("STRIPE_SECRET_KEY is not set");
   client ??= new Stripe(key);
   return client;
 }
 
-/** The Checkout line item, in the customer's currency. A Stripe price ID from the environment is used for pounds if set. */
-export function lineItem(plan: PlanId, currency: Currency = "gbp"): Stripe.Checkout.SessionCreateParams.LineItem {
-  const p = PLANS[plan];
-  const id = process.env[p.envPrice];
-  if (id && currency === "gbp") return { price: id, quantity: 1 };
-  return {
-    quantity: 1,
-    price_data: {
+export const LOOKUP_PREFIX = "breachflag_protection";
+/** The Stripe lookup key for a price, such as breachflag_protection_extra_monthly_gbp. */
+export function lookupKey(seat: Seat, plan: PlanId, currency: Currency): string {
+  return `${LOOKUP_PREFIX}_${seat}_${plan}_${currency}`;
+}
+
+const priceIds = new Map<string, string>();
+/** The Stripe price ID for a seat, plan and currency, created the first time it's needed. */
+export async function stripePrice(seat: Seat, plan: PlanId, currency: Currency): Promise<string> {
+  const key = lookupKey(seat, plan, currency);
+  const cached = priceIds.get(key);
+  if (cached) return cached;
+  const found = await stripe().prices.list({ lookup_keys: [key], active: true, limit: 1 });
+  const price =
+    found.data[0] ??
+    (await stripe().prices.create({
       currency,
-      unit_amount: PRICES[currency][plan],
-      recurring: { interval: p.interval },
-      product_data: { name: "BreachFlag Protection", description: "Full scans, scans on every merge, daily checks and alerts for one app." },
+      unit_amount: PRICES[currency][seat][plan],
+      recurring: { interval: PLANS[plan].interval },
       // Prices are shown including VAT.
       tax_behavior: "inclusive",
-    },
-  };
+      lookup_key: key,
+      product_data: { name: seat === "first" ? "BreachFlag Protection" : "BreachFlag Protection: extra app" },
+    }));
+  priceIds.set(key, price.id);
+  return price.id;
+}
+
+/** Which seat a Stripe price is, from its lookup key. */
+export function seatOf(price: Stripe.Price): Seat | null {
+  const m = price.lookup_key?.match(new RegExp(`^${LOOKUP_PREFIX}_(first|extra)_`));
+  return (m?.[1] as Seat | undefined) ?? null;
 }
 
 /**
@@ -209,7 +226,7 @@ export async function grantFromSession(admin: SupabaseClient, session: Stripe.Ch
       stripe_subscription_id: sub.id,
       updated_at: new Date().toISOString(),
     },
-    { onConflict: "stripe_subscription_id" },
+    { onConflict: "stripe_subscription_id,repo" },
   );
 }
 
@@ -224,4 +241,120 @@ export async function syncSubscription(admin: SupabaseClient, sub: Stripe.Subscr
       updated_at: new Date().toISOString(),
     })
     .eq("stripe_subscription_id", sub.id);
+}
+
+// ---------------------------------------------------------------------------
+// One subscription, several apps.
+
+export type Bundle = {
+  sub: Stripe.Subscription;
+  plan: PlanId;
+  currency: Currency;
+  /** The apps it covers. */
+  repos: string[];
+  extraItem?: Stripe.SubscriptionItem;
+};
+
+const LIVE_STATUSES = new Set(["active", "trialing", "past_due"]);
+
+/** Reads a subscription as a Protection bundle, or null if it's an older per-app one or has ended. */
+export function asBundle(sub: Stripe.Subscription, repos: string[]): Bundle | null {
+  if (sub.metadata?.kind !== "bundle" || !LIVE_STATUSES.has(sub.status) || sub.cancel_at_period_end) return null;
+  const first = sub.items.data.find((i) => seatOf(i.price) === "first");
+  if (!first) return null;
+  const currency = sub.currency as Currency;
+  if (!(currency in PRICES)) return null;
+  return {
+    sub,
+    plan: first.price.recurring?.interval === "year" ? "yearly" : "monthly",
+    currency,
+    repos,
+    extraItem: sub.items.data.find((i) => seatOf(i.price) === "extra"),
+  };
+}
+
+/** The user's live Protection subscription, if they have one. */
+export async function protectionBundle(admin: SupabaseClient, userId: string): Promise<Bundle | null> {
+  const { data } = await admin
+    .from("entitlements")
+    .select("repo, stripe_subscription_id")
+    .eq("user_id", userId)
+    .not("stripe_subscription_id", "is", null)
+    .gt("paid_until", new Date().toISOString());
+  const bySub = new Map<string, string[]>();
+  for (const r of data ?? []) bySub.set(r.stripe_subscription_id as string, [...(bySub.get(r.stripe_subscription_id as string) ?? []), r.repo as string]);
+  for (const [id, repos] of bySub) {
+    const sub = await stripe().subscriptions.retrieve(id).catch(() => null);
+    const bundle = sub && asBundle(sub, repos);
+    if (bundle) return bundle;
+  }
+  return null;
+}
+
+/** The extra apps quantity a bundle should have for this many apps. */
+export function extraQuantity(apps: number): number {
+  return Math.max(0, apps - 1);
+}
+
+/** Adds an app to the user's Protection subscription. The extra cost is prorated onto their next bill. */
+export async function addAppToBundle(admin: SupabaseClient, userId: string, bundle: Bundle, repo: string): Promise<void> {
+  if (bundle.repos.includes(repo)) return;
+  const quantity = extraQuantity(bundle.repos.length + 1);
+  if (bundle.extraItem) {
+    await stripe().subscriptionItems.update(bundle.extraItem.id, { quantity, proration_behavior: "create_prorations" });
+  } else {
+    await stripe().subscriptionItems.create({
+      subscription: bundle.sub.id,
+      price: await stripePrice("extra", bundle.plan, bundle.currency),
+      quantity,
+      proration_behavior: "create_prorations",
+    });
+  }
+  const sub = await stripe().subscriptions.retrieve(bundle.sub.id);
+  await admin.from("entitlements").upsert(
+    {
+      user_id: userId,
+      repo,
+      plan: "monthly",
+      status: sub.status,
+      paid_until: periodEnd(sub).toISOString(),
+      stripe_subscription_id: sub.id,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "stripe_subscription_id,repo" },
+  );
+}
+
+/**
+ * Stops protecting an app. On a bundle with other apps it comes off the bill
+ * straight away, with a credit for unused time. The last app (or an older
+ * per-app subscription) stays protected until the end of the paid period.
+ */
+export async function removeApp(admin: SupabaseClient, userId: string, repo: string): Promise<"removed" | "ends-later" | "none"> {
+  const { data: row } = await admin
+    .from("entitlements")
+    .select("stripe_subscription_id")
+    .eq("user_id", userId)
+    .eq("repo", repo)
+    .not("stripe_subscription_id", "is", null)
+    .gt("paid_until", new Date().toISOString())
+    .limit(1)
+    .maybeSingle();
+  const subId = row?.stripe_subscription_id as string | undefined;
+  if (!subId) return "none";
+  const { data: siblings } = await admin.from("entitlements").select("repo").eq("stripe_subscription_id", subId);
+  const sub = await stripe().subscriptions.retrieve(subId);
+  const bundle = asBundle(sub, (siblings ?? []).map((r) => r.repo as string));
+
+  if (bundle && bundle.repos.length > 1) {
+    const quantity = extraQuantity(bundle.repos.length - 1);
+    if (bundle.extraItem) {
+      if (quantity === 0) await stripe().subscriptionItems.del(bundle.extraItem.id, { proration_behavior: "create_prorations" });
+      else await stripe().subscriptionItems.update(bundle.extraItem.id, { quantity, proration_behavior: "create_prorations" });
+    }
+    await admin.from("entitlements").delete().eq("stripe_subscription_id", subId).eq("repo", repo);
+    return "removed";
+  }
+  await stripe().subscriptions.update(subId, { cancel_at_period_end: true });
+  return "ends-later";
 }

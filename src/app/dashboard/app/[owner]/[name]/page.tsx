@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { Toast } from "@/components/toast";
 import { activeEntitlement, billingOn } from "@/lib/billing";
 import { appPath, appScans, latestIssues, SEVERITY_ORDER, timeAgo, type Issue, type ScanRow } from "@/lib/dashboard-data";
 import { buildFixPrompt } from "@/lib/fix-prompt";
@@ -49,6 +50,7 @@ async function Overview({ params }: { params: AppParams }) {
   return (
     <section>
       {running && <AutoRefresh every={4000} />}
+      <Toast param="billing" messages={{ added: { text: "Protected. It's on your bill at the extra-app price, and scans automatically from now on." } }} />
       <PageHeader
         title={name}
         sub={

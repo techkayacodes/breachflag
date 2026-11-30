@@ -135,7 +135,7 @@ export async function callTool(db: SupabaseClient, userId: string, name: string,
     const { data: user } = await db.auth.admin.getUserById(userId);
     const free = (process.env.FREE_GITHUB_LOGINS ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
     const login = String(user?.user?.user_metadata?.user_name ?? user?.user?.user_metadata?.preferred_username ?? "").toLowerCase();
-    if (!free.includes(login) && !(await activeEntitlement(db, userId, repo))) return `${repo} has no active plan. Buy a pass or the monthly plan at ${SITE()}/dashboard/buy?repo=${encodeURIComponent(repo)}`;
+    if (!free.includes(login) && !(await activeEntitlement(db, userId, repo))) return `${repo} isn't protected. Add it to Protection at ${SITE()}/dashboard/buy?repo=${encodeURIComponent(repo)}`;
     const id = await queueScan(db, { userId, installationId: s.installation_id, repo, trigger: "manual" });
     return id ? `Scan queued for ${repo}. Results in a few minutes at ${SITE()}/dashboard/scans/${id}. Call what_changed after it finishes to see what's fixed.` : "Couldn't queue the scan. Try again in a minute.";
   }

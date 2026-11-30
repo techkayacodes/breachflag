@@ -5,7 +5,19 @@ import { revalidatePath } from "next/cache";
 import { listInstallationRepos, uninstall } from "@/lib/github/app";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { queueScan } from "@/lib/scans";
-import { canScan, checkoutCurrency, customerFor, grantFromSession, lineItem, PLANS, stripe, type PlanId } from "@/lib/billing";
+import {
+  addAppToBundle,
+  canScan,
+  checkoutCurrency,
+  customerFor,
+  grantFromSession,
+  PLANS,
+  protectionBundle,
+  removeApp,
+  stripe,
+  stripePrice,
+  type PlanId,
+} from "@/lib/billing";
 import { headers } from "next/headers";
 import { verifySite } from "@/lib/site-verify";
 import { hostIsPublic, normaliseSiteUrl } from "@/lib/url-safety";
@@ -138,9 +150,9 @@ export async function deleteAccount(formData: FormData) {
     .select("stripe_subscription_id")
     .eq("user_id", user.id)
     .not("stripe_subscription_id", "is", null);
-  for (const s of subs ?? []) {
+  for (const id of new Set((subs ?? []).map((s) => s.stripe_subscription_id as string))) {
     await stripe()
-      .subscriptions.cancel(s.stripe_subscription_id as string)
+      .subscriptions.cancel(id)
       .catch(() => undefined);
   }
 
@@ -238,7 +250,8 @@ async function origin(): Promise<string> {
   return `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
 }
 
-// Sends the user to Stripe Checkout for a plan for one app.
+// Starts Protection: Stripe Checkout for the first app. Users who already
+// have Protection add apps with addToProtection instead, on the same bill.
 export async function startCheckout(formData: FormData) {
   const supabase = await createClient();
   const {
@@ -250,20 +263,20 @@ export async function startCheckout(formData: FormData) {
   if (!(plan in PLANS) || !(await ownsRepo(repo))) redirect("/dashboard");
 
   const admin = createAdminClient();
+  if (await protectionBundle(admin, user.id)) redirect(`/dashboard/buy?repo=${encodeURIComponent(repo)}`);
   const base = await origin();
   const currency = await checkoutCurrency(admin, user.id, (await headers()).get("x-vercel-ip-country"));
   let url: string | null = null;
   try {
     const customer = await customerFor(admin, user);
+    const meta = { user_id: user.id, repo, plan, kind: "bundle" };
     const session = await stripe().checkout.sessions.create({
       mode: PLANS[plan].mode,
       customer,
       client_reference_id: user.id,
-      line_items: [lineItem(plan, currency)],
-      metadata: { user_id: user.id, repo, plan },
-      ...(PLANS[plan].mode === "subscription"
-        ? { subscription_data: { metadata: { user_id: user.id, repo, plan } } }
-        : { payment_intent_data: { metadata: { user_id: user.id, repo, plan } } }),
+      line_items: [{ price: await stripePrice("first", plan, currency), quantity: 1 }],
+      metadata: meta,
+      subscription_data: { metadata: meta },
       automatic_tax: { enabled: process.env.STRIPE_AUTOMATIC_TAX === "true" },
       ...(process.env.STRIPE_AUTOMATIC_TAX === "true" ? { customer_update: { address: "auto" as const } } : {}),
       consent_collection: { terms_of_service: "required" },
@@ -281,6 +294,48 @@ export async function startCheckout(formData: FormData) {
     url = null;
   }
   redirect(url ?? `/dashboard/buy?repo=${encodeURIComponent(repo)}&error=checkout`);
+}
+
+// Adds an app to the user's existing Protection. The lower extra-app price is
+// prorated onto their next bill, so there's no second checkout.
+export async function addToProtection(formData: FormData) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const repo = String(formData.get("repo") ?? "");
+  if (!(await ownsRepo(repo))) redirect("/dashboard");
+  const admin = createAdminClient();
+  const bundle = await protectionBundle(admin, user.id).catch(() => null);
+  if (!bundle) redirect(`/dashboard/buy?repo=${encodeURIComponent(repo)}`);
+  let ok = true;
+  try {
+    await addAppToBundle(admin, user.id, bundle, repo);
+  } catch {
+    ok = false;
+  }
+  if (!ok) redirect(`/dashboard/buy?repo=${encodeURIComponent(repo)}&error=add`);
+  revalidatePath("/dashboard", "layout");
+  redirect(`/dashboard/app/${repo}?billing=added`);
+}
+
+// Stops protecting one app.
+export async function stopProtecting(formData: FormData) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  const repo = String(formData.get("repo") ?? "");
+  let result: Awaited<ReturnType<typeof removeApp>> | "error" = "error";
+  try {
+    result = await removeApp(createAdminClient(), user.id, repo);
+  } catch {
+    result = "error";
+  }
+  revalidatePath("/dashboard", "layout");
+  redirect(`/dashboard/settings?billing=${result === "none" ? "error" : result}#billing`);
 }
 
 // Opens Stripe's billing portal to manage or cancel subscriptions.
