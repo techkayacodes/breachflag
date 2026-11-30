@@ -20,6 +20,10 @@ export function Profile({ email }: { email: string }) {
       <p>Only 3 left in stock!</p>
       <iframe src="https://www.youtube.com/embed/abc" />
       <script src="https://widget.intercom.io/widget/abc"></script>
+      <script src="https://wchat.freshchat.com/js/widget.js"></script>
+      <script src="https://static.olark.com/jsclient/loader.js"></script>
+      <script src="https://config.gorgias.chat/gorgias-chat-bundle.js"></script>
+      <script src="https://beacon-v2.helpscout.net"></script>
       <PaymentElement />
       <button type="submit">Continue</button>
     </form>

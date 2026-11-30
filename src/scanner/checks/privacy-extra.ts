@@ -19,6 +19,10 @@ const CHAT_WIDGETS: { name: string; pattern: RegExp }[] = [
   { name: "Chatwoot", pattern: /chatwootSDK|\/packs\/js\/sdk\.js/ },
   { name: "Voiceflow", pattern: /cdn\.voiceflow\.com|voiceflow\.chat\.load/ },
   { name: "Botpress", pattern: /cdn\.botpress\.cloud/ },
+  { name: "Freshchat", pattern: /wchat(\.[a-z0-9-]+)?\.freshchat\.com|react-freshchat|@freshworks\/freshchat|fcWidget\.init\s*\(/ },
+  { name: "Olark", pattern: /static\.olark\.com|olark\.identify\s*\(/ },
+  { name: "Gorgias", pattern: /config\.gorgias\.(chat|io)|GorgiasChat\.init\s*\(/ },
+  { name: "Help Scout Beacon", pattern: /beacon-v2\.helpscout\.net|react-helpscout-beacon|\bBeacon\(\s*["']init["']/ },
 ];
 
 const EMBEDS: { name: string; pattern: RegExp }[] = [
