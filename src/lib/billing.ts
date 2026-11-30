@@ -3,6 +3,7 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 import Stripe from "stripe";
 import { githubLogin } from "./github/identity";
 import { billingOn } from "./billing-mode";
+import { BUSINESS } from "./business";
 
 export { billingOn };
 
@@ -225,6 +226,9 @@ export async function grantFromSession(admin: SupabaseClient, session: Stripe.Ch
       stripe_session_id: session.id,
       stripe_subscription_id: sub.id,
       updated_at: new Date().toISOString(),
+      ...(session.consent?.terms_of_service === "accepted"
+        ? { consent_at: new Date(session.created * 1000).toISOString(), terms_version: BUSINESS.termsVersion }
+        : {}),
     },
     { onConflict: "stripe_subscription_id,repo" },
   );
@@ -296,18 +300,24 @@ export function extraQuantity(apps: number): number {
   return Math.max(0, apps - 1);
 }
 
-/** Adds an app to the user's Protection subscription. The extra cost is prorated onto their next bill. */
-export async function addAppToBundle(admin: SupabaseClient, userId: string, bundle: Bundle, repo: string): Promise<void> {
+/**
+ * Adds an app to the user's Protection subscription. The part of the extra-app
+ * price for the rest of the billing period is invoiced straight away, so
+ * Stripe sends a receipt; if the payment fails, nothing changes. `consentAt` is
+ * when the customer ticked the box to start straight away.
+ */
+export async function addAppToBundle(admin: SupabaseClient, userId: string, bundle: Bundle, repo: string, consentAt: Date): Promise<void> {
   if (bundle.repos.includes(repo)) return;
   const quantity = extraQuantity(bundle.repos.length + 1);
+  const charge = { proration_behavior: "always_invoice" as const, payment_behavior: "error_if_incomplete" as const };
   if (bundle.extraItem) {
-    await stripe().subscriptionItems.update(bundle.extraItem.id, { quantity, proration_behavior: "create_prorations" });
+    await stripe().subscriptionItems.update(bundle.extraItem.id, { quantity, ...charge });
   } else {
     await stripe().subscriptionItems.create({
       subscription: bundle.sub.id,
       price: await stripePrice("extra", bundle.plan, bundle.currency),
       quantity,
-      proration_behavior: "create_prorations",
+      ...charge,
     });
   }
   const sub = await stripe().subscriptions.retrieve(bundle.sub.id);
@@ -319,10 +329,38 @@ export async function addAppToBundle(admin: SupabaseClient, userId: string, bund
       status: sub.status,
       paid_until: periodEnd(sub).toISOString(),
       stripe_subscription_id: sub.id,
+      consent_at: consentAt.toISOString(),
+      terms_version: BUSINESS.termsVersion,
       updated_at: new Date().toISOString(),
     },
     { onConflict: "stripe_subscription_id,repo" },
   );
+}
+
+/** The confirmation email for an app added to Protection: what, how much, renewal, cancelling. */
+export function addedAppEmail(o: { repo: string; bundle: Bundle; appsAfter: number; site: string }): { subject: string; text: string } {
+  const name = o.repo.split("/")[1] ?? o.repo;
+  const per = o.bundle.plan === "yearly" ? "a year" : "a month";
+  const first = PRICES[o.bundle.currency].first[o.bundle.plan];
+  const extra = PRICES[o.bundle.currency].extra[o.bundle.plan];
+  const total = first + extra * extraQuantity(o.appsAfter);
+  const money = (minor: number) => `${PRICES[o.bundle.currency].symbol}${(minor / 100).toFixed(minor % 100 ? 2 : 0)}`;
+  return {
+    subject: `${name} is now protected by BreachFlag`,
+    text: [
+      `You've added ${name} to your BreachFlag Protection.`,
+      "",
+      `What you get: full scans of ${name}, automatic scans when your code changes, daily checks and alerts.`,
+      `Price: ${money(extra)} ${per} for this app, on the same subscription as your other apps. You've been charged for the rest of the current billing period today.`,
+      `Your subscription is now ${money(total)} ${per} for ${o.appsAfter} apps, renewing automatically until you cancel.`,
+      "",
+      `You asked for Protection to start straight away. If you change your mind within 14 days, reply to this email and we'll refund this app's first charge in full.`,
+      `Stop protecting ${name}, or cancel everything, any time in Settings: ${o.site}/dashboard/settings#billing`,
+      "",
+      `Terms: ${o.site}/terms`,
+      `${BUSINESS.tradingName} is a trading name of ${BUSINESS.owner}, ${BUSINESS.address}.`,
+    ].join("\n"),
+  };
 }
 
 /**

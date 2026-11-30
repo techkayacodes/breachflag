@@ -62,9 +62,11 @@ async function Plans({ searchParams }: { searchParams: BuySearchParams }) {
       {cancelled && <p className="mt-6 rounded-lg bg-zinc-900 p-3 text-sm text-zinc-300">Payment cancelled. You haven&apos;t been charged.</p>}
       {error && (
         <p role="alert" className="mt-6 rounded-lg bg-red-950 p-3 text-sm text-red-100">
-          {error === "add"
-            ? "We couldn't add this app just now. You haven't been charged. Please try again in a minute."
-            : "We couldn't start the payment just now. Please try again in a minute."}
+          {error === "consent"
+            ? "Please tick the box to confirm you'd like Protection to start straight away."
+            : error === "add"
+              ? "We couldn't add this app just now, or the payment didn't go through. You haven't been charged. Please try again, or check your card in Settings."
+              : "We couldn't start the payment just now. Please try again in a minute."}
         </p>
       )}
       {bundle && (
@@ -75,11 +77,23 @@ async function Plans({ searchParams }: { searchParams: BuySearchParams }) {
             <span className="text-white">
               {priceLabel(bundle.plan, bundle.currency, "extra")} {PLANS[bundle.plan].per}
             </span>
-            , on the same bill. You&apos;ll pay a part-period amount for the rest of this{" "}
-            {bundle.plan === "yearly" ? "year" : "month"} on your next bill. Stop protecting it any time in Settings.
+            , on the same subscription. Today you&apos;re charged for the rest of this{" "}
+            {bundle.plan === "yearly" ? "year" : "month"}, then it renews with your other apps until you cancel. Stop
+            protecting it any time in Settings.
           </p>
           <form action={addToProtection} className="mt-5">
             <input type="hidden" name="repo" value={repo} />
+            <label className="mb-4 flex items-start gap-3 text-sm text-zinc-300">
+              <input type="checkbox" name="consent" value="yes" required className="mt-1 h-4 w-4 shrink-0 accent-red-600" />
+              <span>
+                I agree to the{" "}
+                <Link href="/terms" className="underline underline-offset-4">
+                  Terms
+                </Link>{" "}
+                and ask for Protection of {name} to start straight away. If I cancel within 14 days, I can ask for a full
+                refund of this app&apos;s first charge.
+              </span>
+            </label>
             <SubmitButton
               pending="Adding…"
               className="rounded-lg bg-white px-4 py-2.5 font-medium text-zinc-900 hover:bg-zinc-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
