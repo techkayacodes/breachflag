@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { listInstallationRepos, uninstall } from "@/lib/github/app";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { queueScan } from "@/lib/scans";
-import { canScan, customerFor, grantFromSession, lineItem, PLANS, stripe, type PlanId } from "@/lib/billing";
+import { canScan, checkoutCurrency, customerFor, grantFromSession, lineItem, PLANS, stripe, type PlanId } from "@/lib/billing";
 import { headers } from "next/headers";
 import { verifySite } from "@/lib/site-verify";
 import { hostIsPublic, normaliseSiteUrl } from "@/lib/url-safety";
@@ -251,6 +251,7 @@ export async function startCheckout(formData: FormData) {
 
   const admin = createAdminClient();
   const base = await origin();
+  const currency = await checkoutCurrency(admin, user.id, (await headers()).get("x-vercel-ip-country"));
   let url: string | null = null;
   try {
     const customer = await customerFor(admin, user);
@@ -258,7 +259,7 @@ export async function startCheckout(formData: FormData) {
       mode: PLANS[plan].mode,
       customer,
       client_reference_id: user.id,
-      line_items: [lineItem(plan)],
+      line_items: [lineItem(plan, currency)],
       metadata: { user_id: user.id, repo, plan },
       ...(PLANS[plan].mode === "subscription"
         ? { subscription_data: { metadata: { user_id: user.id, repo, plan } } }

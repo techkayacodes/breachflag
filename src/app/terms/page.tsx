@@ -80,7 +80,9 @@ export default function TermsPage() {
           <strong>Protection, £4.99 a month or £49 a year per app:</strong>{" "}
           full scans of one app, including automatic re-scans when your code
           changes, daily checks and alerts. It renews every month or year on
-          the date you subscribed until you cancel.
+          the date you subscribed until you cancel. Outside the UK it&apos;s
+          €5.99 a month or €59 a year in the euro area, and $5.99 a month or
+          $59 a year everywhere else. You pay in the currency shown at checkout.
         </li>
       </List>
       <p>

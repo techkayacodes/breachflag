@@ -142,3 +142,21 @@ test("new issues are those not in the previous scan", async () => {
   assert.deepEqual(r.titles, ["Trackers load before visitors consent"]);
   assert.equal(r.previousScanId, "old");
 });
+
+test("billing: rounded prices per currency", async () => {
+  const { currencyForCountry, priceLabel, lineItem } = await import("../src/lib/billing");
+  assert.equal(currencyForCountry("GB"), "gbp");
+  assert.equal(currencyForCountry(null), "gbp", "unknown country pays in pounds");
+  assert.equal(currencyForCountry("de"), "eur");
+  assert.equal(currencyForCountry("IE"), "eur");
+  assert.equal(currencyForCountry("US"), "usd");
+  assert.equal(currencyForCountry("CA"), "usd");
+  assert.equal(priceLabel("monthly", "gbp"), "£4.99");
+  assert.equal(priceLabel("yearly", "gbp"), "£49");
+  assert.equal(priceLabel("monthly", "usd"), "$5.99");
+  assert.equal(priceLabel("yearly", "eur"), "€59");
+  const item = lineItem("monthly", "usd");
+  assert.equal(item.price_data?.currency, "usd");
+  assert.equal(item.price_data?.unit_amount, 599);
+  assert.equal(lineItem("yearly").price_data?.unit_amount, 4900, "pounds by default");
+});

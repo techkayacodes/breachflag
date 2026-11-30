@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { billingOn, PLANS } from "@/lib/billing";
+import { headers } from "next/headers";
+import { billingOn, checkoutCurrency, PLANS, priceLabel } from "@/lib/billing";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { COMPLIANCE, SECURITY_CHECKS } from "@/lib/catalog";
 import { createClient } from "@/lib/supabase/server";
 import { startCheckout } from "../actions";
@@ -44,6 +46,7 @@ async function Plans({ searchParams }: { searchParams: BuySearchParams }) {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
   const name = repo.split("/")[1];
+  const currency = await checkoutCurrency(createAdminClient(), user.id, (await headers()).get("x-vercel-ip-country"));
 
   return (
     <section className="mt-8">
@@ -80,7 +83,7 @@ async function Plans({ searchParams }: { searchParams: BuySearchParams }) {
                 }`}
               >
                 <span className="block text-2xl font-semibold tracking-tight">
-                  {PLANS[plan].price} <span className="text-sm font-normal">{PLANS[plan].per}</span>
+                  {priceLabel(plan, currency)} <span className="text-sm font-normal">{PLANS[plan].per}</span>
                 </span>
                 <span className={`block text-sm ${plan === "monthly" ? "text-zinc-600" : "text-zinc-400"}`}>
                   {plan === "monthly" ? "Start monthly" : "Pay yearly, about 2 months free"}
