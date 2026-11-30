@@ -38,3 +38,16 @@ test("a tarball that tries to write outside its folder cannot", async () => {
   await scanTarball(readFileSync(out)).catch(() => undefined);
   assert.ok(!existsSync(target), "file escaped the scan folder");
 });
+
+test("worker: reuses the AI review only when it's safe and saves money", async () => {
+  const { aiInputHash, reuseAiReview } = await import("../worker/run-scan");
+  const day = 24 * 3600_000;
+  assert.equal(aiInputHash("code", "site"), aiInputHash("code", "site"));
+  assert.notEqual(aiInputHash("code", "site"), aiInputHash("code 2", "site"));
+  assert.notEqual(aiInputHash("ab", "c"), aiInputHash("a", "bc"), "pack and site text can't run together");
+  assert.equal(reuseAiReview({ trigger: "manual", sameInput: true, ageMs: 2 * day }), true, "nothing changed: reuse, even for Scan again");
+  assert.equal(reuseAiReview({ trigger: "manual", sameInput: false, ageMs: 60_000 }), false, "Scan again on changed code: fresh review");
+  assert.equal(reuseAiReview({ trigger: "push", sameInput: false, ageMs: 3 * 3600_000 }), true, "busy merges: at most one review a day");
+  assert.equal(reuseAiReview({ trigger: "push", sameInput: false, ageMs: 2 * day }), false);
+  assert.equal(reuseAiReview({ trigger: "daily", sameInput: true, ageMs: 8 * day }), false, "re-run weekly so rule updates apply");
+});

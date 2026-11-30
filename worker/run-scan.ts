@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -161,7 +162,7 @@ export async function runScan(
 
   // AI review: at most once a day for automatic re-scans, to keep costs flat.
   if (aiProvider()) progress.start("AI review: reading your policies, copy and code for the checks that need judgement");
-  const ai = await aiReview(db, scan, result.aiPack, profile, live.result?.text, commit.sha);
+  const ai = await aiReview(db, scan, result.aiPack, profile, live.result?.text);
   if (aiProvider()) progress.done(`${ai.ran.length} checks judged`, ai.findings.length);
   const seen = new Set(findings.map((f) => f.checkId));
   findings.push(...ai.findings.filter((f) => !seen.has(f.checkId)).map((f) => ({ ...f, source: "ai" })));
@@ -228,7 +229,7 @@ export async function runScan(
       results: encodeResults(results),
       tally: tally(results),
       profile,
-      ai: ai.at ? { at: ai.at, ran: ai.ran, model: ai.model } : null,
+      ai: ai.at ? { at: ai.at, ran: ai.ran, model: ai.model, input: ai.input } : null,
       trigger,
       newIssues: fresh.count,
       changes: changes.previousScanId ? { new: changes.new.slice(0, 50), resolved: changes.resolved.slice(0, 50), worse: changes.worse.slice(0, 50) } : null,
@@ -308,7 +309,23 @@ async function liveCheck(
   }
 }
 
-type AiOutcome = { findings: Finding[]; ran: string[]; at?: string; model?: string };
+type AiOutcome = { findings: Finding[]; ran: string[]; at?: string; model?: string; input?: string };
+
+/** A fingerprint of everything the AI review reads, to tell when it's worth running again. */
+export function aiInputHash(pack: string, liveText?: string): string {
+  return createHash("sha256").update(pack).update("\u0000").update(liveText ?? "").digest("hex").slice(0, 32);
+}
+
+/**
+ * Whether to reuse the last AI review instead of paying for a new one:
+ * - nothing the AI reads has changed (any scan, up to a week, so rule updates still get picked up), or
+ * - an automatic scan (a merge or the daily check) within a day of the last review.
+ * "Scan again" with changed code always gets a fresh review.
+ */
+export function reuseAiReview(o: { trigger: string; sameInput: boolean; ageMs: number }): boolean {
+  if (o.sameInput && o.ageMs < 7 * 24 * 3600_000) return true;
+  return o.trigger !== "manual" && o.ageMs < 24 * 3600_000;
+}
 
 async function aiReview(
   db: SupabaseClient,
@@ -316,24 +333,22 @@ async function aiReview(
   pack: string,
   profile: Parameters<typeof runAiReview>[1],
   liveText?: string,
-  sha?: string,
 ): Promise<AiOutcome> {
   if (!aiProvider()) return { findings: [], ran: [] };
-  if (["push", "daily"].includes(scan.summary?.trigger ?? "manual")) {
-    const { data: prev } = await db
-      .from("scans")
-      .select("id, summary, commit_sha")
-      .eq("user_id", scan.user_id)
-      .eq("target", scan.target)
-      .eq("status", "done")
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    const prevAi = (prev?.summary as { ai?: { at: string; ran: string[]; model?: string } } | null)?.ai;
-    const age = prevAi ? Date.now() - new Date(prevAi.at).getTime() : Infinity;
-    // Pushes reuse a review from the last day; daily checks reuse it for a week while the code is unchanged.
-    const reuse = scan.summary?.trigger === "daily" ? prev?.commit_sha === sha && age < 7 * 24 * 3600_000 : age < 24 * 3600_000;
-    if (prev && prevAi && reuse) {
+  const input = aiInputHash(pack, liveText);
+  const { data: prev } = await db
+    .from("scans")
+    .select("id, summary")
+    .eq("user_id", scan.user_id)
+    .eq("target", scan.target)
+    .eq("status", "done")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const prevAi = (prev?.summary as { ai?: { at: string; ran: string[]; model?: string; input?: string } } | null)?.ai;
+  if (prev && prevAi) {
+    const ageMs = Date.now() - new Date(prevAi.at).getTime();
+    if (reuseAiReview({ trigger: scan.summary?.trigger ?? "manual", sameInput: prevAi.input === input, ageMs })) {
       const { data: rows } = await db
         .from("findings")
         .select("check_id, severity, title, detail, fix, evidence")
@@ -348,11 +363,18 @@ async function aiReview(
         file: (r.evidence as { file?: string } | null)?.file ?? undefined,
         evidence: (r.evidence as { excerpt?: string } | null)?.excerpt ?? undefined,
       }));
-      return { findings, ran: prevAi.ran, at: prevAi.at, model: prevAi.model };
+      // Keep the original input fingerprint, so the next comparison is with what the AI actually read.
+      return { findings, ran: prevAi.ran, at: prevAi.at, model: prevAi.model, input: prevAi.input };
     }
   }
   const r = await runAiReview(pack, profile, { liveText }).catch(() => ({ findings: [], ran: [] as string[] }));
-  return { findings: r.findings, ran: r.ran, at: r.ran.length ? new Date().toISOString() : undefined, model: "model" in r ? r.model : undefined };
+  return {
+    findings: r.findings,
+    ran: r.ran,
+    at: r.ran.length ? new Date().toISOString() : undefined,
+    model: "model" in r ? r.model : undefined,
+    input,
+  };
 }
 
 /** KEY-15 and SUP-08, from what GitHub says about the repository. */
