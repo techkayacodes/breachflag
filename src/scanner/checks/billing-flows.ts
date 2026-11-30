@@ -14,7 +14,11 @@ const RENEWAL_CONSENT = /consent_collection|terms_of_service\s*:\s*["']required[
 const TRIAL_NOTICE = /customer\.subscription\.trial_will_end|trial_will_end|trial ends on|your trial (ends|will end)|trial_settings/i;
 const RENEWAL_REMINDER = /invoice\.upcoming|upcoming[_ ]renewal|renewal reminder|renews on|subscription_reminder/i;
 const COOLING_OFF = /14[- ]day|fourteen days|right to cancel|cooling[- ]off|withdraw(al)? (right|period)/i;
-const DIGITAL_WAIVER = /(lose|waive|give up)[a-z ]{0,30}(right to cancel|cancellation right)|access (starts|begins) (immediately|straight away|now)|immediate (access|supply)|start (straight away|immediately)[a-z ]{0,40}cancel/i;
+const DIGITAL_WAIVER = /(lose|waive|give up)[a-z ]{0,30}(right to cancel|cancellation right)|access (starts|begins) (immediately|straight away|now)|immediate (access|supply)|start (straight away|immediately|now)[^\n]{0,60}(cancel|refund)/i;
+// Stripe Checkout's own required tick box with a custom consent message.
+const CHECKOUT_CONSENT = /consent_collection\s*:\s*\{[^}]*terms_of_service\s*:\s*["']required["'][\s\S]{0,400}terms_of_service_acceptance/;
+// Business details are often kept in a small config file and rendered from there.
+const DETAILS_FILE = /(^|\/)(business|company|site-?config|siteconfig|contact|legal|constants?)\.[cm]?[jt]s$/i;
 const AUTO_TAX = /automatic_tax\s*:\s*\{\s*enabled\s*:\s*(true|[a-zA-Z_.()]+)/;
 const EXCL_TAX = /(\+\s*vat|excl\.?\s*(vat|tax)|ex\.?\s*vat|plus (vat|tax|fees?)|taxes? (calculated|added) at checkout|\+ fees)/i;
 const STRIKE_PRICE = /<(s|del|strike)\b[^>]*>\s*[£$€]\s?\d|line-through[^>]*>\s*[£$€]\s?\d|\bwas\s*[£$€]\s?\d/i;
@@ -76,7 +80,11 @@ export const billingFlowsCheck: Check = {
       }
       if (!COOLING_OFF.test(words + terms)) {
         out.push(issue("PAY-05", "14-day right to cancel not explained", "UK and EU consumers can cancel online purchases within 14 days. For digital content that starts straight away, you need their express consent and acknowledgement that they lose that right.", "Explain the 14-day right in your terms, and at checkout ask customers to agree that access starts now and the right ends once it does.", checkout ?? { path: pricing?.path ?? "package.json" }));
-      } else if (checkout && !DIGITAL_WAIVER.test(words + terms)) {
+      } else if (
+        checkout &&
+        !DIGITAL_WAIVER.test(words + terms) &&
+        !(CHECKOUT_CONSENT.test(checkout.file.content) && DIGITAL_WAIVER.test(checkout.file.content))
+      ) {
         out.push(issue("PAY-05", "No consent to start digital access straight away", "If access starts immediately, customers must expressly agree to that and acknowledge they lose the 14-day right to cancel. Otherwise they can cancel and get a full refund.", "Add an unticked box at checkout: \"I want access now and understand I lose my 14-day right to cancel once it starts.\"", checkout));
       }
       // PAY-16 "was" prices
@@ -150,7 +158,8 @@ export const billingFlowsCheck: Check = {
     if (company && !(COMPANY_NO.test(words) && REGISTERED_OFFICE.test(words))) {
       out.push(issue("LGL-02", "Company details missing from the site", "UK companies must show their registered name, company number, registered office and where they're registered on their website.", "Add to the footer: \"Acme Ltd, registered in England and Wales, company number 12345678, registered office: [address]\".", { path: ui[0]?.path ?? "package.json" }));
     }
-    if (!company && profile.payments && !ADDRESS.test(words)) {
+    const details = files.filter((f) => DETAILS_FILE.test(f.path)).map((f) => f.content).join(" ");
+    if (!company && profile.payments && !ADDRESS.test(`${words} ${details}`)) {
       out.push(issue("LGL-03", "No owner name or address on the site", "Sole traders using a business name must show their own name and an address for documents, and online sellers must give a geographic address.", "Add your name and a contact address to the footer or contact page. A business address service is fine.", { path: ui[0]?.path ?? "package.json" }));
     }
     if (profile.payments && /(inc(l|luding)?\.? vat|\+ ?vat|plus vat|vat included|vat inclusive)/i.test(words) && !VAT_REG.test(words)) {

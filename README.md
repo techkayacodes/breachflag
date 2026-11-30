@@ -36,6 +36,19 @@ It checks your code on your own computer. Nothing is uploaded and no account is 
 - `npx breachflag --json` prints the results as JSON
 - `npx breachflag --fail-on high` exits with code 1 if anything high is found, handy in CI
 
+### Skipping files
+
+To keep files out of the scan, such as example code, docs with sample keys or rule definitions, list them in a `.breachflagignore` file in your repository's root. It works like a simple `.gitignore`:
+
+```
+# one pattern per line
+docs/
+src/examples/**
+*.snap
+```
+
+Test folders and fixtures are always skipped.
+
 ## Free check vs full scan
 
 | | `npx breachflag` (free) | [breachflag.com](https://breachflag.com) full scan |

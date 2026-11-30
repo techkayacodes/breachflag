@@ -10,7 +10,10 @@ import { first, issue, siteText, uiFiles } from "./kit";
 const CLICK_DIV = /<(div|span|li|td|img)\b(?=[^>]*\bonClick=)(?![^>]*\b(role=|onKeyDown|onKeyUp|onKeyPress|tabIndex))[^>]*>/;
 const OUTLINE_NONE = /\b(outline-none|focus:outline-none|outline:\s*(none|0))\b/;
 const FOCUS_STYLE = /focus-visible:|focus:ring|focus:outline-|:focus-visible|:focus\s*\{|focus:border|focus:shadow/;
-const COLOUR_ONLY = /(text|bg)-(red|green)-\d{3}[^"'`]*["'`]\s*>\s*\{?\s*(\w+\.)?(status|state|valid|error|ok)\s*\}?\s*</i;
+// A red or green dot or block with no text inside and no accessible name, such
+// as <span className="h-2 w-2 rounded-full bg-green-500" />. Coloured text is
+// fine: the words carry the meaning.
+const COLOUR_ONLY = /<(span|div|i)\b(?![^>]*(aria-label|aria-hidden|title=|sr-only|role=))[^>]*\bbg-(red|green|emerald|rose)-\d{3}\b(?![^>]*(aria-label|aria-hidden|title=|sr-only|role=))[^>]*(\/>|>\s*<\/\1>)/i;
 const ERROR_TEXT = /(errors?\.\w+|error\s*&&|isError|fieldState\.error|formState\.errors)/;
 const ERROR_A11Y = /aria-invalid|aria-describedby|role=["']alert["']|aria-live|<FormMessage|<FieldError|<ErrorMessage/;
 const VIDEO = /<video\b[^>]*>/gi;
@@ -44,7 +47,18 @@ export const accessibilityCodeCheck: Check = {
       const m = OUTLINE_NONE.exec(noFocus.content)!;
       out.push(issue("ACC-05", "Focus outline removed with nothing in its place", "Keyboard users rely on the focus outline to see where they are. This removes it without adding another focus style.", "Keep outline-none only alongside a visible focus style such as focus-visible:ring-2.", { file: noFocus, index: m.index, match: m[0] }));
     }
-    const colour = first(ui, COLOUR_ONLY);
+    // Skip dots that sit right next to words, like a green dot before "Watched".
+    let colour: { file: (typeof ui)[number]; index: number; match: string } | undefined;
+    for (const f of ui) {
+      for (const m of f.content.matchAll(new RegExp(COLOUR_ONLY.source, "gi"))) {
+        const after = f.content.slice((m.index ?? 0) + m[0].length, (m.index ?? 0) + m[0].length + 120);
+        const before = f.content.slice(Math.max(0, (m.index ?? 0) - 300), m.index ?? 0);
+        if (/^\s*([A-Za-z]|\{|<span[^>]*sr-only)/.test(after) || /sr-only|aria-hidden=["{]?["']?true/.test(before)) continue;
+        colour = { file: f, index: m.index ?? 0, match: m[0] };
+        break;
+      }
+      if (colour) break;
+    }
     if (colour) {
       out.push(issue("ACC-07", "Status shown by colour alone", "Red and green alone can't be told apart by many colour-blind people.", "Add a word or icon next to the colour, for example \"Failed\" or a cross.", colour));
     }

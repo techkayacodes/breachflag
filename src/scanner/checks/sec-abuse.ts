@@ -92,7 +92,7 @@ export const secAbuseCheck: Check = {
     if (sms && unlimited(sms.file.content) && !hasDep(ctx, /rate-?limit/i, "@upstash/ratelimit")) {
       out.push(issue("CST-09", "Text message codes can be triggered without limits", "Bots use unprotected SMS code forms to send thousands of texts to premium numbers they own (SMS pumping), and you pay for every one.", "Add a bot check and per-number and per-IP limits, block countries you don't serve, and turn on your SMS provider's fraud protection.", sms));
     }
-    const upload = first(files, /\.storage\s*\.from\([^)]*\)\s*\.upload\(|multer\(|formData\.get\(\s*["']file["']\)|createSignedUploadUrl|UploadThing|uploadthing/);
+    const upload = first(files, /\.storage\s*\.from\([^)]*\)\s*\.upload\(|multer\(|formData\.get\(\s*["']file["']\)\s*as\s+(File|Blob)\b|instanceof\s+File\b|createSignedUploadUrl|UploadThing|uploadthing/);
     if (upload && !/size\s*[<>]|maxFileSize|fileSizeLimit|file_size_limit|limits\s*:\s*\{|maxSize|max_size|MAX_(FILE|UPLOAD)/i.test(all + cfg)) {
       out.push(issue("CST-10", "File uploads with no size limit", "Uploads have no size, type or count limit, so someone can fill your storage and run up storage and bandwidth bills.", "Set a file size limit and allowed types on the storage bucket and check them in code.", upload));
     }

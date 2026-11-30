@@ -6,6 +6,10 @@ import type { Finding } from "@/scanner/types";
 // the site's certificate and domain registration, and the npm registry for
 // packages that don't exist, look like popular ones, or are abandoned.
 
+// Tiny packages that are finished rather than abandoned: they do one small
+// thing and haven't needed changes in years.
+const FINISHED = new Set(["server-only", "client-only", "escape-html", "object-assign", "inherits", "safe-buffer", "is-number", "isarray"]);
+
 export const SECURITY_LOOKUP_IDS = ["ABU-07", "HST-07", "HST-08", "SUP-03", "SUP-12"];
 
 export type SecurityLookupDeps = {
@@ -152,7 +156,7 @@ export async function runSecurityLookups(
           }
           if (!res.ok) return;
           const data = (await res.json()) as { modified?: string };
-          if (data.modified && days(new Date(data.modified)) < -3 * 365) stale.push(name);
+          if (data.modified && days(new Date(data.modified)) < -3 * 365 && !FINISHED.has(name)) stale.push(name);
           const like = lookalikeOf(name);
           if (like) lookalikes.push(`${name} (looks like ${like})`);
         } catch {
@@ -175,7 +179,7 @@ export async function runSecurityLookups(
         });
       }
       if (stale.length) {
-        findings.push({ checkId: "SUP-12", severity: "low", title: `${stale.length} package${stale.length === 1 ? "" : "s"} not updated in over 3 years`, detail: `${stale.slice(0, 6).join(", ")}${stale.length > 6 ? " and more" : ""} look abandoned, so security problems in them won't be fixed.`, fix: "Replace them with maintained alternatives where you can.", file: "package.json", evidence: stale[0] });
+        findings.push({ checkId: "SUP-12", severity: "low", title: `${stale.length} package${stale.length === 1 ? "" : "s"} not updated in over 3 years`, detail: `${stale.slice(0, 6).join(", ")}${stale.length > 6 ? " and more" : ""} ${stale.length === 1 ? "looks" : "look"} abandoned, so security problems in them won't be fixed.`, fix: "Replace them with maintained alternatives where you can.", file: "package.json", evidence: stale[0] });
       }
     }
   }
