@@ -116,6 +116,11 @@ export default function PrivacyPage() {
         <li>Stripe, which handles payments.</li>
         <li>Resend, which sends our emails, if we email you.</li>
         <li>
+          Sentry, which tells us when something on the site or a scan breaks. Error reports contain technical
+          details such as the page, browser and error message. We remove cookies, addresses of signed-in pages
+          and anything identifying you before they&apos;re sent.
+        </li>
+        <li>
           If you add a read-only connection: Supabase or Stripe, using the
           read-only key you give us. We encrypt the key, only read settings
           (never your customers&apos; data or payments), and delete the key when
