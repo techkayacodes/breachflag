@@ -1,4 +1,5 @@
 import { ReadOnlyNote } from "@/components/read-only-note";
+import { SubmitButton } from "@/components/submit-button";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -361,8 +362,8 @@ function AppCard({
           <form action={startScan}>
             <input type="hidden" name="installation_id" value={installationId} />
             <input type="hidden" name="repo" value={repo.full_name} />
-            <button
-              type="submit"
+            <SubmitButton
+              pending="Starting scan…"
               className={
                 scan?.status === "done"
                   ? `${BUTTON} border border-zinc-700 text-zinc-200 hover:bg-zinc-900`
@@ -370,7 +371,7 @@ function AppCard({
               }
             >
               {scan ? "Scan again" : "Scan now"}
-            </button>
+            </SubmitButton>
           </form>
         )}
       </div>

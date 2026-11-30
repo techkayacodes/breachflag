@@ -1,4 +1,5 @@
 import { startScan } from "@/app/dashboard/actions";
+import { SubmitButton } from "@/components/submit-button";
 
 export const BUTTON =
   "rounded-lg px-3 py-1.5 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 focus-visible:ring-offset-black";
@@ -16,9 +17,9 @@ export function ScanButton({ repo, installationId, label, primary }: { repo: str
     <form action={startScan}>
       <input type="hidden" name="installation_id" value={installationId} />
       <input type="hidden" name="repo" value={repo} />
-      <button type="submit" className={primary ? PRIMARY : SECONDARY}>
+      <SubmitButton pending="Starting scan…" className={primary ? PRIMARY : SECONDARY}>
         {label}
-      </button>
+      </SubmitButton>
     </form>
   );
 }

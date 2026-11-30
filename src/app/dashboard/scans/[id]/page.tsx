@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SubmitButton } from "@/components/submit-button";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -97,9 +98,9 @@ function ScanAgain({ scan, label = "Scan again" }: { scan: Scan; label?: string 
     <form action={startScan}>
       <input type="hidden" name="installation_id" value={scan.installation_id} />
       <input type="hidden" name="repo" value={scan.target} />
-      <button type="submit" className={`${BUTTON} border border-zinc-700 text-zinc-200 hover:bg-zinc-900`}>
+      <SubmitButton pending="Starting scan…" className={`${BUTTON} border border-zinc-700 text-zinc-200 hover:bg-zinc-900`}>
         {label}
-      </button>
+      </SubmitButton>
     </form>
   );
 }
@@ -408,12 +409,12 @@ function FindingCard({ finding: f, scanId }: { finding: Finding; scanId: string 
           <input type="hidden" name="finding_id" value={f.id} />
           <input type="hidden" name="scan_id" value={scanId} />
           <input type="hidden" name="resolved" value={done ? "0" : "1"} />
-          <button
-            type="submit"
+          <SubmitButton
+            pending="Saving…"
             className={`${BUTTON} ${done ? "text-zinc-400 hover:text-white" : "border border-zinc-700 text-zinc-200 hover:bg-zinc-900"}`}
           >
             {done ? "Undo" : "Mark as fixed"}
-          </button>
+          </SubmitButton>
         </form>
       </div>
 

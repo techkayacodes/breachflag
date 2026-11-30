@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { SubmitButton } from "@/components/submit-button";
+import { Toast, type ToastMessages } from "@/components/toast";
 import { billingOn } from "@/lib/billing-mode";
 import { githubLogin } from "@/lib/github/identity";
 import { createClient } from "@/lib/supabase/server";
@@ -19,18 +21,18 @@ const ERRORS: Record<string, string> = {
   billing: "We couldn't open billing just now. Please try again in a minute.",
 };
 
-const ALERT_MESSAGES: Record<string, string> = {
-  "added-slack": "Slack connected. Use Send test to check it.",
-  "added-discord": "Discord connected. Use Send test to check it.",
-  "bad-slack": "That isn't a Slack webhook address. It should start https://hooks.slack.com/services/",
-  "bad-discord": "That isn't a Discord webhook address. It should start https://discord.com/api/webhooks/",
-  removed: "Removed.",
-  "key-revoked": "Key revoked. Agents using it can no longer reach BreachFlag.",
-  "test-sent": "Test alert sent.",
-  "test-failed": "The test alert didn't go through. Check the address, or remove it and add it again.",
-  "weekly-on": "Weekly email summary turned on.",
-  "weekly-off": "Weekly email summary turned off.",
-  error: "Something went wrong. Please try again.",
+const ALERT_MESSAGES: ToastMessages = {
+  "added-slack": { text: "Slack connected. Use Send test to check it." },
+  "added-discord": { text: "Discord connected. Use Send test to check it." },
+  "bad-slack": { text: "That isn't a Slack webhook address. It should start https://hooks.slack.com/services/", bad: true },
+  "bad-discord": { text: "That isn't a Discord webhook address. It should start https://discord.com/api/webhooks/", bad: true },
+  removed: { text: "Removed." },
+  "key-revoked": { text: "Key revoked. Agents using it can no longer reach BreachFlag." },
+  "test-sent": { text: "Test alert sent." },
+  "test-failed": { text: "The test alert didn't go through. Check the address, or remove it and add it again.", bad: true },
+  "weekly-on": { text: "Weekly email summary turned on." },
+  "weekly-off": { text: "Weekly email summary turned off." },
+  error: { text: "Something went wrong. Please try again.", bad: true },
 };
 
 export default function SettingsPage({ searchParams }: { searchParams: SettingsSearchParams }) {
@@ -47,7 +49,7 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
-  const { error, alerts } = await searchParams;
+  const { error } = await searchParams;
   const [{ data: channels }, { data: alertSettings }, { data: agentKeys }] = await Promise.all([
     supabase.from("notification_channels").select("id, kind, label, last_error, created_at").order("created_at"),
     supabase.from("notification_settings").select("weekly_email").maybeSingle(),
@@ -115,11 +117,7 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
           Apps with Protection are checked every day and on every code change. We only alert you when something new
           appears or gets worse. Each alert links to the report and its fix prompt.
         </p>
-        {alerts && ALERT_MESSAGES[alerts] && (
-          <p role="status" className={`mt-4 rounded-lg p-3 text-sm ${/bad|error|fail|no-/.test(alerts) ? "bg-red-950 text-red-100" : "bg-zinc-900 text-zinc-200"}`}>
-            {ALERT_MESSAGES[alerts]}
-          </p>
-        )}
+        <Toast param="alerts" messages={ALERT_MESSAGES} />
         <div className="mt-5 grid gap-4">
           <PushToggle />
 
@@ -140,12 +138,12 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
                   className="mt-1 w-full glass-inset rounded-lg px-3 py-1.5 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
                 />
               </div>
-              <button name="kind" value="slack" className="rounded-lg px-3 py-1.5 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 glass-button">
+              <SubmitButton name="kind" value="slack" pending="Adding…" className="rounded-lg px-3 py-1.5 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 glass-button">
                 Add Slack
-              </button>
-              <button name="kind" value="discord" className="rounded-lg px-3 py-1.5 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 glass-button">
+              </SubmitButton>
+              <SubmitButton name="kind" value="discord" pending="Adding…" className="rounded-lg px-3 py-1.5 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 glass-button">
                 Add Discord
-              </button>
+              </SubmitButton>
             </form>
             <details className="mt-2 text-xs text-zinc-500">
               <summary className="cursor-pointer hover:text-zinc-300">Where do I find the webhook address?</summary>
@@ -167,11 +165,15 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
                   <span className="flex gap-2">
                     <form action={testChannel}>
                       <input type="hidden" name="id" value={c.id} />
-                      <button className="text-zinc-300 underline underline-offset-4 hover:text-white">Send test</button>
+                      <SubmitButton pending="Sending…" className="text-zinc-300 underline underline-offset-4 hover:text-white">
+                        Send test
+                      </SubmitButton>
                     </form>
                     <form action={removeChannel}>
                       <input type="hidden" name="id" value={c.id} />
-                      <button className="text-zinc-400 underline underline-offset-4 hover:text-white">Remove</button>
+                      <SubmitButton pending="Removing…" className="text-zinc-400 underline underline-offset-4 hover:text-white">
+                        Remove
+                      </SubmitButton>
                     </form>
                   </span>
                 </li>
@@ -187,9 +189,9 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
               </p>
             </div>
             <input type="hidden" name="weekly" value={alertSettings?.weekly_email ? "off" : "on"} />
-            <button className="rounded-lg px-3 py-1.5 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 glass-button">
+            <SubmitButton pending="Saving…" className="rounded-lg px-3 py-1.5 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 glass-button">
               {alertSettings?.weekly_email ? "Turn off" : "Turn on"}
-            </button>
+            </SubmitButton>
           </form>
         </div>
       </section>
@@ -215,7 +217,9 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
                 </span>
                 <form action={revokeAgentKey}>
                   <input type="hidden" name="id" value={k.id} />
-                  <button className="text-zinc-400 underline underline-offset-4 hover:text-white">Revoke</button>
+                  <SubmitButton pending="Revoking…" className="text-zinc-400 underline underline-offset-4 hover:text-white">
+                    Revoke
+                  </SubmitButton>
                 </form>
               </li>
             ))}
@@ -249,12 +253,12 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
         )}
         {customer && (
           <form action={openBillingPortal} className="mt-4">
-            <button
-              type="submit"
+            <SubmitButton
+              pending="Opening Stripe…"
               className="rounded-lg px-3 py-1.5 text-sm text-zinc-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 glass-button"
             >
               Manage billing, invoices or cancel
-            </button>
+            </SubmitButton>
           </form>
         )}
       </section>
@@ -282,12 +286,12 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
               className="mt-1 w-48 glass-inset rounded-lg px-3 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
             />
           </div>
-          <button
-            type="submit"
+          <SubmitButton
+            pending="Deleting…"
             className="rounded-lg bg-red-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
           >
             Delete my account
-          </button>
+          </SubmitButton>
         </form>
       </section>
     </div>

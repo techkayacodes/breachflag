@@ -198,7 +198,7 @@ export async function saveSite(formData: FormData) {
     { onConflict: "user_id,repo" },
   );
   if (error) redirect(sitePage(repo, "error"));
-  redirect(sitePage(repo));
+  redirect(sitePage(repo, same ? "saved" : "added"));
 }
 
 // Checks the verification file or tag is live on the site.
@@ -230,7 +230,7 @@ export async function removeSite(formData: FormData) {
   if (!user) redirect("/login");
   const repo = String(formData.get("repo") ?? "");
   await createAdminClient().from("sites").delete().eq("user_id", user.id).eq("repo", repo);
-  redirect("/dashboard");
+  redirect(sitePage(repo, "removed"));
 }
 
 async function origin(): Promise<string> {
