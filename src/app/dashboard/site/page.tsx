@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { CopyButton } from "@/components/copy-button";
+import { SubmitButton } from "@/components/submit-button";
+import { Toast, type ToastMessages } from "@/components/toast";
 import { VERIFY_FILE } from "@/lib/site-verify";
 import { createClient } from "@/lib/supabase/server";
 import { checkSite, removeSite, saveSite } from "../actions";
@@ -10,12 +13,15 @@ export const metadata: Metadata = { title: "Live site | BreachFlag" };
 
 type SiteSearchParams = Promise<{ repo?: string; status?: string }>;
 
-const STATUS: Record<string, { tone: "good" | "bad"; text: string }> = {
-  verified: { tone: "good", text: "Verified. Your live site will be checked on every scan from now on." },
-  notfound: { tone: "bad", text: "We couldn't find the code on your site yet. Check the file is published (not just saved in your builder) and try again in a minute." },
-  badurl: { tone: "bad", text: "That doesn't look like a website address. Try something like myapp.lovable.app or www.myapp.com." },
-  unreachable: { tone: "bad", text: "We couldn't reach that address. Check it's spelled correctly and the site is published." },
-  error: { tone: "bad", text: "Something went wrong saving that. Please try again." },
+const STATUS: ToastMessages = {
+  added: { text: "Saved. Now add the code below to your site to prove it's yours." },
+  saved: { text: "Saved." },
+  removed: { text: "Live site removed. Scans will only check your code." },
+  verified: { text: "Verified. Your live site will be checked on every scan from now on." },
+  notfound: { text: "We couldn't find the code on your site yet. Check the file is published (not just saved in your builder) and try again in a minute.", bad: true },
+  badurl: { text: "That doesn't look like a website address. Try something like myapp.lovable.app or www.myapp.com.", bad: true },
+  unreachable: { text: "We couldn't reach that address. Check it's spelled correctly and the site is published.", bad: true },
+  error: { text: "Something went wrong saving that. Please try again.", bad: true },
 };
 
 const BUTTON =
@@ -35,7 +41,7 @@ export default function SitePage({ searchParams }: { searchParams: SiteSearchPar
 }
 
 async function SiteSettings({ searchParams }: { searchParams: SiteSearchParams }) {
-  const { repo = "", status } = await searchParams;
+  const { repo = "" } = await searchParams;
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) redirect("/dashboard");
   const supabase = await createClient();
   const {
@@ -48,7 +54,6 @@ async function SiteSettings({ searchParams }: { searchParams: SiteSearchParams }
     .select("url, token, verified_at")
     .eq("repo", repo)
     .maybeSingle();
-  const message = status ? STATUS[status] : undefined;
   const name = repo.split("/")[1];
 
   return (
@@ -65,14 +70,7 @@ async function SiteSettings({ searchParams }: { searchParams: SiteSearchParams }
         send attack traffic or change anything.
       </p>
 
-      {message && (
-        <p
-          role={message.tone === "bad" ? "alert" : "status"}
-          className={`mt-6 rounded-lg p-3 text-sm ${message.tone === "good" ? "bg-green-950 text-green-100" : "bg-red-950 text-red-100"}`}
-        >
-          {message.text}
-        </p>
-      )}
+      <Toast param="status" messages={STATUS} />
 
       <form action={saveSite} className="mt-8">
         <input type="hidden" name="repo" value={repo} />
@@ -88,9 +86,9 @@ async function SiteSettings({ searchParams }: { searchParams: SiteSearchParams }
             autoComplete="url"
             className="min-w-0 flex-1 glass-inset rounded-lg px-3 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
           />
-          <button type="submit" className={`${BUTTON} bg-white text-zinc-900 hover:bg-zinc-200`}>
+          <SubmitButton pending="Saving…" className={`${BUTTON} bg-white text-zinc-900 hover:bg-zinc-200`}>
             Save
-          </button>
+          </SubmitButton>
         </div>
       </form>
 
@@ -104,7 +102,10 @@ async function SiteSettings({ searchParams }: { searchParams: SiteSearchParams }
 
           <div className="mt-5 rounded-xl p-5 glass">
             <p className="font-medium">Built with Lovable, Bolt, Base44 or similar</p>
-            <p className="mt-1 text-sm text-zinc-400">Paste this into your builder&apos;s chat, then publish:</p>
+            <div className="mt-1 flex items-center justify-between gap-3">
+              <p className="text-sm text-zinc-400">Paste this into your builder&apos;s chat, then publish:</p>
+              <CopyButton text={`Create a file at public/${VERIFY_FILE} containing exactly this one line, with nothing else:\n${site.token}`} label="Copy prompt" />
+            </div>
             <pre className="mt-3 overflow-x-auto whitespace-pre-wrap rounded-lg bg-zinc-900 p-3 text-sm text-zinc-200">
               {`Create a file at public/${VERIFY_FILE} containing exactly this one line, with nothing else:\n${site.token}`}
             </pre>
@@ -116,17 +117,23 @@ async function SiteSettings({ searchParams }: { searchParams: SiteSearchParams }
               Add <code className="text-zinc-200">public/{VERIFY_FILE}</code> containing the code below, or this tag in your
               homepage&apos;s &lt;head&gt;:
             </p>
-            <pre className="mt-3 overflow-x-auto rounded-lg bg-zinc-900 p-3 text-sm text-zinc-200">{site.token}</pre>
-            <pre className="mt-2 overflow-x-auto rounded-lg bg-zinc-900 p-3 text-sm text-zinc-200">
-              {`<meta name="breachflag-verification" content="${site.token}">`}
-            </pre>
+            <div className="mt-3 flex items-center gap-2">
+              <pre className="min-w-0 flex-1 overflow-x-auto rounded-lg bg-zinc-900 p-3 text-sm text-zinc-200">{site.token}</pre>
+              <CopyButton text={site.token} label="Copy code" />
+            </div>
+            <div className="mt-2 flex items-center gap-2">
+              <pre className="min-w-0 flex-1 overflow-x-auto rounded-lg bg-zinc-900 p-3 text-sm text-zinc-200">
+                {`<meta name="breachflag-verification" content="${site.token}">`}
+              </pre>
+              <CopyButton text={`<meta name="breachflag-verification" content="${site.token}">`} label="Copy tag" />
+            </div>
           </div>
 
           <form action={checkSite} className="mt-6">
             <input type="hidden" name="repo" value={repo} />
-            <button type="submit" className={`${BUTTON} bg-white text-zinc-900 hover:bg-zinc-200`}>
+            <SubmitButton pending="Checking your site…" className={`${BUTTON} bg-white text-zinc-900 hover:bg-zinc-200`}>
               I&apos;ve published it, check now
-            </button>
+            </SubmitButton>
           </form>
         </div>
       )}
@@ -141,9 +148,9 @@ async function SiteSettings({ searchParams }: { searchParams: SiteSearchParams }
       {site && (
         <form action={removeSite} className="mt-10 border-t border-zinc-800 pt-6">
           <input type="hidden" name="repo" value={repo} />
-          <button type="submit" className="text-sm text-zinc-400 underline underline-offset-4 hover:text-white">
+          <SubmitButton pending="Removing…" className="text-sm text-zinc-400 underline underline-offset-4 hover:text-white">
             Remove live site
-          </button>
+          </SubmitButton>
         </form>
       )}
     </section>

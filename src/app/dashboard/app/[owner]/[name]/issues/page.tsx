@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SubmitButton } from "@/components/submit-button";
 import Link from "next/link";
 import { Suspense } from "react";
 import { dismissIssue, restoreIssue, toggleResolved } from "@/app/dashboard/actions";
@@ -154,9 +155,9 @@ function IssueCard({ issue: i, repo, scanId }: { issue: Issue; repo: string; sca
                 <input type="hidden" name="finding_id" value={i.id} />
                 <input type="hidden" name="scan_id" value={scanId} />
                 <input type="hidden" name="resolved" value={i.resolved_at ? "0" : "1"} />
-                <button type="submit" className="rounded-lg border border-zinc-700 px-3 py-1.5 text-sm text-zinc-200 hover:bg-zinc-900">
+                <SubmitButton pending="Saving…" className="rounded-lg border border-zinc-700 px-3 py-1.5 text-sm text-zinc-200 hover:bg-zinc-900">
                   {i.resolved_at ? "Mark as open" : "Mark as fixed"}
-                </button>
+                </SubmitButton>
               </form>
             )}
             {status === "dismissed" ? (
@@ -164,9 +165,9 @@ function IssueCard({ issue: i, repo, scanId }: { issue: Issue; repo: string; sca
                 <input type="hidden" name="repo" value={repo} />
                 <input type="hidden" name="check_id" value={i.check_id} />
                 <input type="hidden" name="file" value={file} />
-                <button type="submit" className="rounded-lg border border-zinc-700 px-3 py-1.5 text-sm text-zinc-200 hover:bg-zinc-900">
+                <SubmitButton pending="Restoring…" className="rounded-lg border border-zinc-700 px-3 py-1.5 text-sm text-zinc-200 hover:bg-zinc-900">
                   Bring it back
-                </button>
+                </SubmitButton>
               </form>
             ) : (
               <form action={dismissIssue} className="flex flex-wrap items-center gap-2">
@@ -187,9 +188,9 @@ function IssueCard({ issue: i, repo, scanId }: { issue: Issue; repo: string; sca
                     <option key={r}>{r}</option>
                   ))}
                 </select>
-                <button type="submit" className="rounded-lg px-3 py-1.5 text-sm text-zinc-400 hover:text-white">
+                <SubmitButton pending="Hiding…" className="rounded-lg px-3 py-1.5 text-sm text-zinc-400 hover:text-white">
                   Not relevant
-                </button>
+                </SubmitButton>
               </form>
             )}
           </div>

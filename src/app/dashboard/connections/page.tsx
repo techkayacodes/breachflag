@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { SubmitButton } from "@/components/submit-button";
+import { Toast, type ToastMessages } from "@/components/toast";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { removeConnection, saveConnection } from "./actions";
@@ -10,7 +12,7 @@ export const metadata: Metadata = { title: "Read-only connections | BreachFlag" 
 
 type Params = Promise<{ repo?: string; done?: string }>;
 
-const MESSAGES: Record<string, { text: string; bad?: boolean }> = {
+const MESSAGES: ToastMessages = {
   "added-supabase": { text: "Supabase connected. It's checked on your next scan." },
   "added-stripe": { text: "Stripe connected. It's checked on your next scan." },
   removed: { text: "Connection removed and its key deleted." },
@@ -34,7 +36,7 @@ export default function ConnectionsPage({ searchParams }: { searchParams: Params
 }
 
 async function Connections({ searchParams }: { searchParams: Params }) {
-  const { repo, done } = await searchParams;
+  const { repo } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -47,7 +49,6 @@ async function Connections({ searchParams }: { searchParams: Params }) {
     .eq("user_id", user.id)
     .eq("repo", repo);
   const conn = (p: string) => (rows as ConnRow[] | null)?.find((r) => r.provider === p);
-  const msg = done ? MESSAGES[done] : undefined;
   const name = repo.split("/")[1] ?? repo;
 
   return (
@@ -64,11 +65,7 @@ async function Connections({ searchParams }: { searchParams: Params }) {
         We only accept keys that can&apos;t change anything, encrypt them before storing them, never show them again,
         and only ever read. Remove a connection here, or delete the key in the service, at any time.
       </p>
-      {msg && (
-        <p role="status" className={`mt-5 rounded-lg p-3 text-sm ${msg.bad ? "bg-red-950 text-red-100" : "bg-zinc-900 text-zinc-200"}`}>
-          {msg.text}
-        </p>
-      )}
+      <Toast param="done" messages={MESSAGES} />
 
       <section className="mt-8 rounded-xl p-5 glass">
         <h2 className="font-semibold">Supabase</h2>
@@ -91,7 +88,9 @@ async function Connections({ searchParams }: { searchParams: Params }) {
             <input name="token" type="password" required autoComplete="off" placeholder="sbp_fc…" className={INPUT} />
           </label>
           <div>
-            <button className={BUTTON}>{conn("supabase") ? "Replace Supabase key" : "Connect Supabase"}</button>
+            <SubmitButton pending="Connecting…" className={BUTTON}>
+              {conn("supabase") ? "Replace Supabase key" : "Connect Supabase"}
+            </SubmitButton>
           </div>
         </form>
       </section>
@@ -113,7 +112,9 @@ async function Connections({ searchParams }: { searchParams: Params }) {
             <input name="key" type="password" required autoComplete="off" placeholder="rk_live_…" className={INPUT} />
           </label>
           <div>
-            <button className={BUTTON}>{conn("stripe") ? "Replace Stripe key" : "Connect Stripe"}</button>
+            <SubmitButton pending="Connecting…" className={BUTTON}>
+              {conn("stripe") ? "Replace Stripe key" : "Connect Stripe"}
+            </SubmitButton>
           </div>
         </form>
       </section>
@@ -134,6 +135,9 @@ function Status({ repo, p, c }: { repo: string; p: string; c?: ConnRow }) {
   return (
     <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-zinc-900 px-3 py-2 text-sm">
       <span>
+        <span aria-hidden="true" className={c.last_error ? "text-red-400" : "text-green-400"}>
+          {c.last_error ? "✕ " : "✓ "}
+        </span>
         Connected{ref ? ` to ${ref}` : ""}.{" "}
         <span className={c.last_error ? "text-red-400" : "text-zinc-400"}>
           {c.last_error ?? (c.last_checked_at ? `Last checked ${new Date(c.last_checked_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}` : "Checked on your next scan")}
@@ -142,7 +146,9 @@ function Status({ repo, p, c }: { repo: string; p: string; c?: ConnRow }) {
       <form action={removeConnection}>
         <input type="hidden" name="repo" value={repo} />
         <input type="hidden" name="provider" value={p} />
-        <button className="text-zinc-300 underline underline-offset-4 hover:text-white">Remove</button>
+        <SubmitButton pending="Removing…" className="text-zinc-300 underline underline-offset-4 hover:text-white">
+          Remove
+        </SubmitButton>
       </form>
     </div>
   );
