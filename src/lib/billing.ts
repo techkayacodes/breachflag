@@ -7,11 +7,12 @@ import { billingOn } from "./billing-mode";
 export { billingOn };
 
 // Pricing (28 Nov 2026): every account's first full scan is free. After that,
-// one plan per app, "Protection": £4.99 a month or £49 a year. It covers full
-// scans, scans on every push, daily checks, alerts, the fix prompt and MCP.
+// one plan per app, "Protection": £4.99 a month or £49 a year ($5.99 / $59 and
+// €5.99 / €59 outside the UK). It covers full scans, scans on every merge,
+// daily checks, alerts, the fix prompt and MCP.
 // Checkout builds the prices inline, so Stripe only needs STRIPE_SECRET_KEY and
 // STRIPE_WEBHOOK_SECRET: no products or price IDs to set up. STRIPE_PRICE_MONTHLY
-// and STRIPE_PRICE_YEARLY, if set, are used instead.
+// and STRIPE_PRICE_YEARLY, if set, are used instead for pounds.
 // Old one-off passes ("pass") and £9.99 subscriptions keep working until they end.
 
 export const PASS_DAYS = 7;
@@ -20,24 +21,49 @@ const GRACE_MS = 24 * 3600 * 1000;
 export const PLANS = {
   monthly: {
     name: "Monthly",
-    price: "£4.99",
     per: "a month",
-    pence: 499,
     interval: "month" as const,
     envPrice: "STRIPE_PRICE_MONTHLY",
     mode: "subscription" as const,
   },
   yearly: {
     name: "Yearly",
-    price: "£49",
     per: "a year",
-    pence: 4900,
     interval: "year" as const,
     envPrice: "STRIPE_PRICE_YEARLY",
     mode: "subscription" as const,
   },
 };
 export type PlanId = keyof typeof PLANS;
+
+// Rounded prices in each currency, in the smallest unit (pence or cents).
+// UK visitors pay in pounds, the euro area in euros, everyone else in dollars.
+export const PRICES = {
+  gbp: { symbol: "£", monthly: 499, yearly: 4900 },
+  usd: { symbol: "$", monthly: 599, yearly: 5900 },
+  eur: { symbol: "€", monthly: 599, yearly: 5900 },
+} as const;
+export type Currency = keyof typeof PRICES;
+
+const GBP_COUNTRIES = new Set(["GB", "IM", "JE", "GG"]);
+const EUR_COUNTRIES = new Set([
+  "AT", "BE", "HR", "CY", "EE", "FI", "FR", "DE", "GR", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PT", "SK", "SI", "ES",
+  "AD", "MC", "SM", "VA", "ME", "XK",
+]);
+
+/** The currency for a visitor's country (a two-letter code). Pounds if unknown. */
+export function currencyForCountry(country: string | null | undefined): Currency {
+  const c = (country ?? "").toUpperCase();
+  if (!c || GBP_COUNTRIES.has(c)) return "gbp";
+  return EUR_COUNTRIES.has(c) ? "eur" : "usd";
+}
+
+/** A price for display, such as "£4.99" or "$59". */
+export function priceLabel(plan: PlanId, currency: Currency): string {
+  const minor = PRICES[currency][plan];
+  const whole = minor % 100 === 0;
+  return `${PRICES[currency].symbol}${whole ? minor / 100 : (minor / 100).toFixed(2)}`;
+}
 /** What an entitlement row records. Both plans are stored as "monthly" (any subscription); "pass" is legacy. */
 export type EntitlementPlan = "pass" | "monthly";
 
@@ -49,22 +75,40 @@ export function stripe(): Stripe {
   return client;
 }
 
-/** The Checkout line item: a Stripe price ID from the environment if one is set, otherwise built inline. */
-export function lineItem(plan: PlanId): Stripe.Checkout.SessionCreateParams.LineItem {
+/** The Checkout line item, in the customer's currency. A Stripe price ID from the environment is used for pounds if set. */
+export function lineItem(plan: PlanId, currency: Currency = "gbp"): Stripe.Checkout.SessionCreateParams.LineItem {
   const p = PLANS[plan];
   const id = process.env[p.envPrice];
-  if (id) return { price: id, quantity: 1 };
+  if (id && currency === "gbp") return { price: id, quantity: 1 };
   return {
     quantity: 1,
     price_data: {
-      currency: "gbp",
-      unit_amount: p.pence,
+      currency,
+      unit_amount: PRICES[currency][plan],
       recurring: { interval: p.interval },
-      product_data: { name: "BreachFlag Protection", description: "Full scans, scans on every push, daily checks and alerts for one app." },
+      product_data: { name: "BreachFlag Protection", description: "Full scans, scans on every merge, daily checks and alerts for one app." },
       // Prices are shown including VAT.
       tax_behavior: "inclusive",
     },
   };
+}
+
+/**
+ * The currency to charge: the one a returning customer already pays in (Stripe
+ * keeps each customer to one currency), otherwise the visitor's country's.
+ */
+export async function checkoutCurrency(admin: SupabaseClient, userId: string, country: string | null): Promise<Currency> {
+  const { data } = await admin.from("billing_customers").select("stripe_customer_id").eq("user_id", userId).maybeSingle();
+  if (data?.stripe_customer_id) {
+    try {
+      const customer = await stripe().customers.retrieve(data.stripe_customer_id as string);
+      const existing = !customer.deleted ? customer.currency : null;
+      if (existing && existing in PRICES) return existing as Currency;
+    } catch {
+      // Fall back to the visitor's country.
+    }
+  }
+  return currencyForCountry(country);
 }
 
 /** True if the user has never had a full scan, so their first one is free. Failed scans don't count. */
