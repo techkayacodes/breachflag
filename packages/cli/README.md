@@ -17,6 +17,8 @@ npx breachflag path/to/app   # scan another folder
 npx breachflag --full        # open the full scan for this app
 npx breachflag --json        # results as JSON
 npx breachflag --fail-on high  # exit 1 if anything high is found (for CI)
+npx breachflag --agent       # markdown table for an AI assistant (automatic in Claude Code, Cursor and others)
+npx breachflag --no-agent    # always the normal terminal output
 ```
 
 ## Free check vs full scan

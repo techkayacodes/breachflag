@@ -7,6 +7,7 @@ import { spawn } from "node:child_process";
 import { scanRepository } from "../../../src/scanner";
 import { CATALOG } from "../../../src/lib/catalog";
 import type { Finding, Severity } from "../../../src/scanner/types";
+import { agentReport, runByAgent } from "./agent";
 
 declare const __VERSION__: string;
 
@@ -21,6 +22,10 @@ Nothing is uploaded and no account is needed.
 Options
   --full            Open the full scan for this app in your browser
   --json            Print the results as JSON
+  --agent           Print a markdown table for an AI assistant to pass on.
+                    On by default when Claude Code, Cursor, Codex or a
+                    similar tool runs the command
+  --no-agent        Always print the normal terminal output
   --fail-on <level> Exit with code 1 if anything this serious is found
                     (high, med or low). Handy in CI.
   --no-color        Plain text output
@@ -126,13 +131,22 @@ export function fullScanOutro(o: { checksRun: number; issues: number; url: strin
 const LABEL: Record<Severity, string> = { high: "HIGH", med: "MEDIUM", low: "LOW" };
 
 function parse(argv: string[]) {
-  const opts = { dir: ".", json: false, full: false, color: Boolean(process.stdout.isTTY) && !process.env.NO_COLOR, failOn: undefined as Severity | undefined };
+  const opts = {
+    dir: ".",
+    json: false,
+    full: false,
+    agent: runByAgent(),
+    color: Boolean(process.stdout.isTTY) && !process.env.NO_COLOR,
+    failOn: undefined as Severity | undefined,
+  };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "-h" || a === "--help") return { ...opts, help: true };
     if (a === "-v" || a === "--version") return { ...opts, version: true };
     if (a === "--json") opts.json = true;
     else if (a === "--full") opts.full = true;
+    else if (a === "--agent") opts.agent = true;
+    else if (a === "--no-agent") opts.agent = false;
     else if (a === "--no-color") opts.color = false;
     else if (a === "--fail-on") {
       const level = (argv[++i] ?? "").toLowerCase().replace("medium", "med") as Severity;
@@ -169,6 +183,22 @@ async function main() {
     const { counts, vendors, filesScanned, checksRun } = result;
     const fullScan = { checksRun, checksTotal: CATALOG.length, repo, url };
     console.log(JSON.stringify({ version: __VERSION__, filesScanned, checksRun, counts, vendors, findings, fullScan }, null, 2));
+    process.exitCode = failed ? 1 : 0;
+    return;
+  }
+
+  if (opts.agent) {
+    console.log(
+      agentReport({
+        version: __VERSION__,
+        where: repo ?? opts.dir,
+        filesScanned: result.filesScanned,
+        findings,
+        counts: result.counts,
+        left: CATALOG.length - result.checksRun,
+        url,
+      }),
+    );
     process.exitCode = failed ? 1 : 0;
     return;
   }

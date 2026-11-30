@@ -19,10 +19,11 @@ const SCRIPT: Item[] = [
   { kind: "you", text: "Anything from BreachFlag I should fix before launch?" },
   { kind: "pause", ms: 250 },
   { kind: "tool", text: 'breachflag.get_issues("my-saas-app")', wait: 700 },
-  { kind: "reply", node: <p>3 high issues:</p> },
-  { kind: "reply", node: <p className="text-zinc-400"><span className="text-red-500">1.</span> Profiles table readable by anyone</p> },
-  { kind: "reply", node: <p className="text-zinc-400"><span className="text-red-500">2.</span> AI chat endpoint has no limit</p> },
-  { kind: "reply", node: <p className="text-zinc-400"><span className="text-red-500">3.</span> Users can&rsquo;t delete their account</p> },
+  { kind: "reply", node: <p>3 high issues, 5 medium:</p> },
+  { kind: "reply", node: <Row head issue="Issue" where="Where" /> },
+  { kind: "reply", node: <Row issue="Profiles table readable by anyone" where="0001.sql:4" /> },
+  { kind: "reply", node: <Row issue="AI chat endpoint has no limit" where="api/chat.ts" /> },
+  { kind: "reply", node: <Row issue="Users can’t delete their account" where="" /> },
   { kind: "reply", node: <p className="mt-2">Want me to fix the profiles table first?</p> },
   { kind: "pause", ms: 600 },
   { kind: "you", text: "Yes, then ask BreachFlag to check again." },
@@ -37,6 +38,20 @@ const SCRIPT: Item[] = [
     ),
   },
 ];
+
+// One row of the issues table the agent shows, like the markdown table it
+// writes after running BreachFlag.
+function Row({ issue, where, head = false }: { issue: string; where: string; head?: boolean }) {
+  return (
+    <span
+      className={`mt-1 grid grid-cols-[3.5rem_1fr_auto] gap-3 border-b border-white/10 py-1 text-[12px] ${head ? "text-zinc-500" : "text-zinc-300"}`}
+    >
+      <span className={head ? "" : "text-red-500"}>{head ? "" : "● High"}</span>
+      <span>{issue}</span>
+      <span className="text-zinc-500">{where}</span>
+    </span>
+  );
+}
 
 // When each item starts and how long it takes.
 const TIMED = (() => {
