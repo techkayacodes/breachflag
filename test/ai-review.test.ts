@@ -63,3 +63,16 @@ test("uses OpenAI when its key is set", async () => {
   assert.match(sent, /json_object/);
   assert.deepEqual(r.findings.map((f) => f.checkId), ["PRV-04"]);
 });
+
+test("ai review: emails and phone numbers are removed before sending", async () => {
+  const { redact } = await import("../src/ai/review");
+  const seed = `insert into customers values ('Jane', 'jane.doe@gmail.com', '+44 7700 900123');
+contact: support@acme.io, call (555) 123-4567 or 020 7946 0958 or 07700 900123`;
+  const out = redact(seed);
+  assert.ok(!out.includes("jane.doe"), out);
+  assert.ok(out.includes("[email]@gmail.com"), "keeps the domain");
+  assert.ok(out.includes("[email]@acme.io"));
+  for (const n of ["7700 900123", "123-4567", "7946 0958"]) assert.ok(!out.includes(n), `${n} in ${out}`);
+  const code = "const timeout = 1700000000; version 1.2.3; port 3000; const id = 20260101;";
+  assert.equal(redact(code), code, "ordinary numbers in code stay");
+});

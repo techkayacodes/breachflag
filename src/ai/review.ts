@@ -61,8 +61,20 @@ export function buildPack(ctx: RepoContext, profile: AppProfile, vendors: string
   return redact(sections.join("\n\n")).slice(0, MAX_PACK);
 }
 
-function redact(s: string): string {
-  return s
+// Personal data that turns up in code, sample data or policies. Emails keep
+// their domain, so the AI can still tell a contact address is there.
+const EMAIL = /\b[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})\b/g;
+const PHONE = [
+  /\+\d{1,3}[\s.-]?\(?\d{1,5}\)?(?:[\s.-]?\d{2,5}){2,4}\b/g, // +44 7700 900123, +1 (555) 123-4567
+  /\(\d{3}\)\s?\d{3}[\s.-]\d{4}\b/g, // (555) 123-4567
+  /\b0\d{2,4}[\s-]\d{3,4}[\s-]?\d{3,4}\b/g, // 07700 900123, 020 7946 0958
+];
+
+/** Removes keys and personal data before anything is sent to an AI model. */
+export function redact(s: string): string {
+  let out = s.replace(EMAIL, "[email]@$1");
+  for (const re of PHONE) out = out.replace(re, "[phone]");
+  return out
     .replace(/\b(sk|pk|rk)_(live|test)_[A-Za-z0-9]{8,}/g, "$1_$2_[redacted]")
     .replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g, "[jwt redacted]")
     .replace(/\b(AKIA|ghp_|gho_|github_pat_|xox[bp]-|sk-ant-|sk-proj-|AIza)[A-Za-z0-9_-]{10,}/g, "$1[redacted]");
@@ -85,7 +97,7 @@ export async function runAiReview(
   const items = CATALOG.filter((b) => AI_IDS.includes(b.id) && !notApplicableReason(b.id, profile));
   if (!items.length) return { findings: [], ran: [] };
   const model = opts.model ?? process.env.BREACHFLAG_AI_MODEL ?? DEFAULT_MODEL[provider];
-  const bundle = opts.liveText ? `${pack}\n\n## Live site text\n${plainText(opts.liveText).slice(0, 30_000)}`.slice(0, MAX_PACK + 30_000) : pack;
+  const bundle = opts.liveText ? `${pack}\n\n## Live site text\n${redact(plainText(opts.liveText)).slice(0, 30_000)}`.slice(0, MAX_PACK + 30_000) : pack;
 
   const system = [
     "You review apps built with AI tools for UK, EU and US compliance and security issues.",
