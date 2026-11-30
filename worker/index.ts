@@ -2,18 +2,10 @@
 // It claims queued scans from the database one at a time, downloads the
 // repository from GitHub, runs the checks and saves the results.
 
-import * as Sentry from "@sentry/node";
-import { sentryOptions } from "@/lib/sentry-options";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { runScan, UserFacingError, type ScanRow } from "./run-scan";
 import { queueDailyScans } from "./watch";
 import { sendWeeklyEmails } from "./notify";
-
-// Error tracking (off until SENTRY_DSN is set). Only unexpected errors are sent,
-// tagged with the scan id, never repository contents.
-Sentry.init(sentryOptions(process.env.SENTRY_DSN));
-const report = (err: unknown, where: string, scanId?: string) =>
-  Sentry.captureException(err, { tags: { where, ...(scanId ? { scan_id: scanId } : {}) } });
 
 const POLL_MS = 3000;
 const STUCK_AFTER_MINUTES = 15;
@@ -60,7 +52,6 @@ async function tick(): Promise<boolean> {
         ? err.message
         : "Something went wrong while scanning. Please try again.";
     log("scan failed", { scanId: scan.id, error: err instanceof Error ? err.message : String(err) });
-    if (!(err instanceof UserFacingError)) report(err, "scan", scan.id);
     await db
       .from("scans")
       .update({ status: "failed", finished_at: new Date().toISOString(), summary: { error: userMessage } })
@@ -78,33 +69,22 @@ async function main() {
       lastWatch = Date.now();
       await queueDailyScans(db)
         .then((n) => n && log("queued daily scans", { count: n }))
-        .catch((e) => {
-          log("daily watch failed", { error: String(e) });
-          report(e, "daily-watch");
-        });
+        .catch((e) => log("daily watch failed", { error: String(e) }));
       await sendWeeklyEmails(db)
         .then((n) => n && log("sent weekly emails", { count: n }))
-        .catch((e) => {
-          log("weekly email failed", { error: String(e) });
-          report(e, "weekly-email");
-        });
+        .catch((e) => log("weekly email failed", { error: String(e) }));
     }
     if (Date.now() - lastStuckCheck > 60_000) {
-      await failStuckScans().catch((e) => {
-        log("stuck check failed", { error: String(e) });
-        report(e, "stuck-check");
-      });
+      await failStuckScans().catch((e) => log("stuck check failed", { error: String(e) }));
       lastStuckCheck = Date.now();
     }
     const didScan = await tick().catch((e) => {
       log("tick failed", { error: String(e) });
-      report(e, "tick");
       return false;
     });
     if (!didScan) await new Promise((r) => setTimeout(r, POLL_MS));
   }
   log("scan server stopped");
-  await Sentry.flush(2000);
 }
 
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
