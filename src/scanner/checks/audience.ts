@@ -23,6 +23,8 @@ export const audienceCheck: Check = {
     const labelled = new Set<string>();
     for (const f of markup) {
       for (const m of f.content.matchAll(/(htmlFor|for)=["'{]\s*["'`]?([\w-]+)/g)) labelled.add(m[2]);
+      // Built ids such as htmlFor={`reason-${i.id}`}: match the whole expression.
+      for (const m of f.content.matchAll(/htmlFor=\{(`[^`]*`|[\w.]+)\}/g)) labelled.add(m[1]);
     }
     let unlabelled = 0;
     let firstField: { file: string; line: number } | undefined;
@@ -33,7 +35,7 @@ export const audienceCheck: Check = {
         if (/aria-label(ledby)?=|title=/.test(attrs)) continue;
         // Hidden helper inputs (opened by another button) aren't reached directly.
         if (/tabIndex=\{?\s*["']?-1|aria-hidden|\bhidden\b|sr-only|opacity-0|display:\s*["']?none/.test(attrs)) continue;
-        const id = /\bid=["']([\w-]+)["']/.exec(attrs)?.[1];
+        const id = /\bid=["']([\w-]+)["']/.exec(attrs)?.[1] ?? /\bid=\{(`[^`]*`|[\w.]+)\}/.exec(attrs)?.[1];
         if (id && labelled.has(id)) continue;
         const before = f.content.slice(Math.max(0, (m.index ?? 0) - 400), m.index ?? 0);
         if (before.lastIndexOf("<label") > before.lastIndexOf("</label>")) continue;

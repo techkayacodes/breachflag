@@ -1,0 +1,16 @@
+# Files BreachFlag shouldn't scan in its own repository. These hold the rules
+# and wording the scanner looks for, and a sample report built from a demo app
+# with fake keys, so scanning them only finds the rules themselves.
+src/scanner/
+src/lookups/
+src/evidence/
+src/live/
+src/coverage/
+src/ai/
+src/lib/baseline-data.ts
+src/lib/security-data.ts
+src/lib/sample-report.json
+src/lib/check-guides.ts
+src/lib/topic-guides.ts
+src/lib/catalog.ts
+scripts/sample-report.ts

@@ -89,7 +89,9 @@ const SIGNALS = {
   marketplace: T(/\bmarketplace\b|\bbecome a seller\b|\bseller (dashboard|onboarding|profile)\b|\bstripe connect\b|\baccounts\.create\(|\bconnected account\b/i),
   reviews: T(/\b(reviews?|ratings?|testimonials?)\b[^\n]{0,40}\b(stars?|rating)\b|\bReviewForm\b|create table[^(]*\breviews\b/i),
   adult: T(/\b(nsfw|18\+ only|adult content|porn|explicit content|onlyfans)\b/i),
-  chatbot: T(/\bchat\.completions\b|\bmessages\.create\b|\buseChat\b|\bstreamText\b|\bChatbot\b|\bchat with (our )?(ai|assistant|bot)\b|\bAI assistant\b|\bsystem prompt\b|role\s*:\s*['"]system['"]/i),
+  // A system prompt alone isn't a chatbot (apps use one to summarise or review
+  // text), and "your AI assistant" usually means the visitor's own coding tool.
+  chatbot: T(/\bchat\.completions\b|\bmessages\.create\b|\buseChat\b|\bstreamText\b|\bChatbot\b|\bchat with (our |the )?(ai|assistant|bot)\b|\b(our|ask the|ask our) AI assistant\b/i),
   companion: T(/\b(ai (girlfriend|boyfriend|friend|companion|partner))\b|\bcompanion\b[^\n]{0,30}\b(chat|ai|bot)\b|\bvirtual (girlfriend|boyfriend|friend)\b/i),
   aiMedia: T(/\bimages\.generate\b|\bdall-?e\b|\bstability(-ai)?\b|\breplicate\.run\b|\bfal\.(run|subscribe)\b|\belevenlabs\b|\btext[- ]to[- ](speech|image|video)\b|\bvoice clon|\bmidjourney\b|\bflux\b[^\n]{0,20}\bmodel\b|\bimage generat/i),
   trains: T(/\bfine[_-]?tun(e|ing)\b|\bfine_tuning\.jobs\b|\btrain(ing)? (a|our|the|your) (own )?model\b|\btraining data\b/i),

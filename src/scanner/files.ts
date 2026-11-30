@@ -27,8 +27,42 @@ function isTextFile(name: string): boolean {
   return TEXT_EXTENSIONS.has(path.extname(name).toLowerCase());
 }
 
+/**
+ * Patterns from a .breachflagignore file in the repository root, one per line,
+ * like a simple .gitignore: "docs/", "src/rules/**", "*.snap", "data.json".
+ * Lines starting with # are comments. Matching files aren't scanned.
+ */
+export function parseIgnore(text: string): RegExp[] {
+  return text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith("#") && !l.startsWith("!"))
+    .map((l) => {
+      const dir = l.endsWith("/");
+      let p = dir ? l.slice(0, -1) : l;
+      // Like .gitignore: a pattern with a slash in it is relative to the root.
+      const anchored = p.includes("/");
+      p = p.replace(/^\//, "");
+      const body = p
+        .split("**")
+        .map((part) => part.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/]*").replace(/\?/g, "[^/]"))
+        .join(".*");
+      return new RegExp(`${anchored ? "^" : "(^|/)"}${body}${dir ? "/" : "(/|$)"}`);
+    });
+}
+
+async function readIgnore(root: string): Promise<RegExp[]> {
+  try {
+    return parseIgnore(await readFile(path.join(root, ".breachflagignore"), "utf8"));
+  } catch {
+    return [];
+  }
+}
+
 /** Reads every text file in a repository, skipping build output and dependencies. */
 export async function loadRepository(root: string, options: ScanOptions = {}): Promise<RepoContext> {
+  const ignore = await readIgnore(root);
+  const ignored = (rel: string) => ignore.some((re) => re.test(rel));
   const files: SourceFile[] = [];
   const allPaths: string[] = [];
   const binary: { path: string; bytes: Buffer }[] = [];
@@ -39,10 +73,10 @@ export async function loadRepository(root: string, options: ScanOptions = {}): P
     const entries = await readdir(dir, { withFileTypes: true });
     for (const entry of entries) {
       const full = path.join(dir, entry.name);
+      const rel = path.relative(root, full).split(path.sep).join("/");
       if (entry.isDirectory()) {
-        if (!SKIP_DIRS.has(entry.name)) await walk(full);
-      } else if (entry.isFile() && !TEST_FILE.test(entry.name)) {
-        const rel = path.relative(root, full).split(path.sep).join("/");
+        if (!SKIP_DIRS.has(entry.name) && !ignored(`${rel}/`)) await walk(full);
+      } else if (entry.isFile() && !TEST_FILE.test(entry.name) && !ignored(rel)) {
         if (allPaths.length < MAX_FILES * 2) allPaths.push(rel);
         if (rel === "package-lock.json") {
           const info = await stat(full);

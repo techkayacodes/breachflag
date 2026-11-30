@@ -76,7 +76,10 @@ export function identifiersFrom(ctx: RepoContext, extraText = "", siteUrl?: stri
   const ios = Boolean(expo?.ios || plist || capacitor || ctx.allPaths.some((p) => /(^|\/)ios\//.test(p)));
 
   const text = [...ctx.files.filter((f) => /\.(tsx?|jsx?|html?|mdx?|vue|svelte|astro)$/.test(f.path)).map((f) => f.content), extraText].join("\n");
-  const icoRefs = [...new Set([...text.matchAll(ICO_REF)].map((m) => m[1]))].filter((r) => /ico|registration|data protection|registered/i.test(text.slice(Math.max(0, text.indexOf(r) - 200), text.indexOf(r))));
+  const icoRefs = [...new Set([...text.matchAll(ICO_REF)].map((m) => m[1]))]
+    // Example numbers like Z1234567 in docs or templates aren't real registrations.
+    .filter((r) => !/1234567|0000000|9999999/.test(r))
+    .filter((r) => /ico|registration|data protection|registered/i.test(text.slice(Math.max(0, text.indexOf(r) - 200), text.indexOf(r))));
 
   const domains = new Set<string>();
   if (siteUrl) {
