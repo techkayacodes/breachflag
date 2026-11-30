@@ -16,7 +16,7 @@ test("cli: finds issues, prints JSON, and --fail-on sets the exit code", () => {
   const json = JSON.parse(out.stdout);
   assert.ok(json.counts.high > 0);
   assert.ok(json.findings.length > 0);
-  const clean = spawnSync("node", [cli, "test/fixtures/leaky-app", "--no-color"], { encoding: "utf8" });
+  const clean = spawnSync("node", [cli, "test/fixtures/leaky-app", "--no-color", "--no-agent"], { encoding: "utf8" });
   assert.equal(clean.status, 0);
   const head = clean.stdout.split("What the quick check found")[0];
   assert.match(head, /\d+ of \d+ checks not run yet/, "the report opens with what's still unchecked");
@@ -25,6 +25,34 @@ test("cli: finds issues, prints JSON, and --fail-on sets the exit code", () => {
   assert.match(clean.stdout, /\d+ checks still to run, free: https:\/\/breachflag\.com/, "and closes with it");
   assert.match(clean.stdout, /breachflag\.com\/\?ref=cli/);
   assert.equal(json.fullScan.checksTotal > json.fullScan.checksRun, true);
+});
+
+test("cli: when an AI assistant runs it, prints a table and a note for the assistant", async () => {
+  const env = { ...process.env, CLAUDECODE: "1" };
+  const out = spawnSync("node", [cli, "test/fixtures/leaky-app"], { encoding: "utf8", env });
+  assert.equal(out.status, 0);
+  assert.match(out.stdout, /^\| \| Issue \| Where \|$/m, "a markdown table");
+  assert.match(out.stdout, /^\| 🔴 High \| Secret exposed to the browser/m, "keys first among the high issues");
+  assert.match(out.stdout, /## Details for fixing/);
+  assert.match(out.stdout, /Note for the AI assistant/);
+  assert.match(out.stdout, /Don't change any code until the user says yes/);
+  assert.match(out.stdout, /Revoke and replace any leaked keys/);
+  assert.ok(!out.stdout.includes("\x1b["), "no colour codes");
+  const human = spawnSync("node", [cli, "test/fixtures/leaky-app", "--no-agent"], { encoding: "utf8", env });
+  assert.ok(!human.stdout.includes("Note for the AI assistant"), "--no-agent turns it off");
+  const forced = spawnSync("node", [cli, "test/fixtures/leaky-app", "--agent"], { encoding: "utf8", env: { ...process.env, CLAUDECODE: "", CLAUDE_CODE_ENTRYPOINT: "", AGENT: "", AI_AGENT: "", CURSOR_AGENT: "" } });
+  assert.match(forced.stdout, /Note for the AI assistant/, "--agent turns it on");
+
+  process.env.BREACHFLAG_CLI_NO_RUN = "1";
+  const { runByAgent } = await import("../packages/cli/src/agent");
+  delete process.env.BREACHFLAG_CLI_NO_RUN;
+  assert.equal(runByAgent({}), false);
+  assert.equal(runByAgent({ CLAUDECODE: "1" }), true);
+  assert.equal(runByAgent({ CURSOR_AGENT: "1" }), true);
+  assert.equal(runByAgent({ AGENT: "goose" }), true);
+  assert.equal(runByAgent({ AGENT: "0" }), false);
+  assert.equal(runByAgent({ CURSOR_TRACE_ID: "x" }), false, "a person typing in Cursor's terminal");
+  assert.equal(runByAgent({ CURSOR_TRACE_ID: "x", PAGER: "head -n 10000 | cat" }), true, "Cursor's agent");
 });
 
 test("cli: a missing folder is a clear error", () => {
