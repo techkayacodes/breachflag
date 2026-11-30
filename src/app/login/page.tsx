@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LogoMark } from "@/components/logo";
+import { TermsNote } from "@/components/terms-note";
 import { Suspense } from "react";
 import { signInWithGitHub } from "./actions";
 
@@ -38,7 +39,8 @@ export default function LoginPage({ searchParams }: { searchParams: LoginSearchP
             Continue with GitHub
           </button>
         </form>
-        <p className="mt-6 text-xs text-zinc-500">
+        <TermsNote className="mt-4" />
+        <p className="mt-4 text-xs text-zinc-500">
           Signing in shares your GitHub username and email with us. We only see
           your code after you choose which repositories to connect.
         </p>
