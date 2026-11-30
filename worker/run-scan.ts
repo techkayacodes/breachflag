@@ -229,6 +229,7 @@ export async function runScan(
       results: encodeResults(results),
       tally: tally(results),
       profile,
+      builders: result.builders,
       ai: ai.at ? { at: ai.at, ran: ai.ran, model: ai.model, input: ai.input } : null,
       trigger,
       newIssues: fresh.count,

@@ -36,6 +36,7 @@ It checks your code on your own computer. Nothing is uploaded and no account is 
 - `npx breachflag --json` prints the results as JSON
 - `npx breachflag --fail-on high` exits with code 1 if anything high is found, handy in CI
 - When Claude Code, Cursor, Codex or a similar assistant runs it, BreachFlag prints a markdown table of the issues and asks the assistant to show it and offer fixes. Use `--no-agent` for the normal output, or `--agent` to get the table yourself
+- It sends anonymous usage counts after each scan: version, issue counts, the IDs of checks that found something and the AI builder used. Never code, file names or repository names. Turn off with `--no-telemetry` or `DO_NOT_TRACK=1`
 
 ### Skipping files
 

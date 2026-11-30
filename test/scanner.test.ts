@@ -86,3 +86,13 @@ test("misc app: children, health, licences, extension, payments", async () => {
     assert.ok(found.has(id), `expected ${id}, got ${[...found].sort().join(", ")}`);
   }
 });
+
+test("builders: spots the AI tool an app was made with", async () => {
+  const { detectBuilders } = await import("../src/scanner/builders");
+  const ctx = (files: Record<string, string>, deps: Record<string, string> = {}) =>
+    ({ files: Object.entries(files).map(([path, content]) => ({ path, content })), allPaths: Object.keys(files), packageJson: { dependencies: deps } }) as never;
+  assert.deepEqual(detectBuilders(ctx({ "package.json": "{}" }, { "lovable-tagger": "1" })), ["Lovable"]);
+  assert.deepEqual(detectBuilders(ctx({ ".cursor/rules/x.mdc": "", "CLAUDE.md": "" })), ["Cursor", "Claude Code"]);
+  assert.deepEqual(detectBuilders(ctx({ "index.html": "<p>made with bolt.new</p>" })), ["Bolt"]);
+  assert.deepEqual(detectBuilders(ctx({ "src/app.ts": "lovable.app" })), [], "only looks in config and docs for text");
+});
