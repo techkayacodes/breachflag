@@ -76,6 +76,19 @@ export default function PrivacyPage() {
         tracking tools, and we do not sell or share your data for advertising. We do not use your code or
         your data to train AI models.
       </p>
+      <p>
+        <strong>The free command-line check</strong> (<code>npx breachflag</code>) runs on your own
+        computer. After each scan it sends us anonymous counts: its version, how many issues of each severity
+        it found, the IDs of the checks that found something (such as KEY-01), which AI building tool the app
+        seems to be made with (such as Lovable), and whether it ran in an AI assistant or CI. It never sends
+        your code, file names, repository names or anything about you, and we don&apos;t store the IP address
+        it comes from. We use the counts for statistics about common issues. Turn it off with{" "}
+        <code>--no-telemetry</code>, <code>DO_NOT_TRACK=1</code> or <code>BREACHFLAG_TELEMETRY=0</code>.
+      </p>
+      <p>
+        We also publish statistics built from all scans, such as how often an issue appears or which building
+        tools have which issues. They are counts and percentages only and never identify you or your app.
+      </p>
 
       <H2>Why we use it and our lawful basis</H2>
       <List>

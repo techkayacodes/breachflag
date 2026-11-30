@@ -19,6 +19,7 @@ npx breachflag --json        # results as JSON
 npx breachflag --fail-on high  # exit 1 if anything high is found (for CI)
 npx breachflag --agent       # markdown table for an AI assistant (automatic in Claude Code, Cursor and others)
 npx breachflag --no-agent    # always the normal terminal output
+npx breachflag --no-telemetry  # don't send anonymous usage counts (or set DO_NOT_TRACK=1)
 ```
 
 ## Free check vs full scan

@@ -8,6 +8,7 @@ import { scanRepository } from "../../../src/scanner";
 import { CATALOG } from "../../../src/lib/catalog";
 import type { Finding, Severity } from "../../../src/scanner/types";
 import { agentReport, runByAgent } from "./agent";
+import { sendTelemetry, telemetryOff } from "./telemetry";
 
 declare const __VERSION__: string;
 
@@ -26,6 +27,7 @@ Options
                     On by default when Claude Code, Cursor, Codex or a
                     similar tool runs the command
   --no-agent        Always print the normal terminal output
+  --no-telemetry    Don't send anonymous usage counts (also DO_NOT_TRACK=1)
   --fail-on <level> Exit with code 1 if anything this serious is found
                     (high, med or low). Handy in CI.
   --no-color        Plain text output
@@ -33,6 +35,11 @@ Options
   -h, --help        Show this help
 
 Full scan (code history, live site, AI review, daily checks): https://breachflag.com
+
+Anonymous usage counts: after each scan the CLI sends its version, how many
+issues it found, which checks found them (like KEY-01) and which AI builder
+the app seems to use. Never code, file names, repository names or anything
+about you. Turn off with --no-telemetry, DO_NOT_TRACK=1 or BREACHFLAG_TELEMETRY=0.
 `;
 
 const ORDER: Severity[] = ["high", "med", "low"];
@@ -136,6 +143,7 @@ function parse(argv: string[]) {
     json: false,
     full: false,
     agent: runByAgent(),
+    telemetry: !telemetryOff(),
     color: Boolean(process.stdout.isTTY) && !process.env.NO_COLOR,
     failOn: undefined as Severity | undefined,
   };
@@ -147,6 +155,7 @@ function parse(argv: string[]) {
     else if (a === "--full") opts.full = true;
     else if (a === "--agent") opts.agent = true;
     else if (a === "--no-agent") opts.agent = false;
+    else if (a === "--no-telemetry") opts.telemetry = false;
     else if (a === "--no-color") opts.color = false;
     else if (a === "--fail-on") {
       const level = (argv[++i] ?? "").toLowerCase().replace("medium", "med") as Severity;
@@ -178,12 +187,24 @@ async function main() {
   const url = fullScanUrl({ repo, issues: findings.length, high: result.counts.high, ran: result.checksRun, total: CATALOG.length });
   if (opts.full) openInBrowser(url);
   const failed = opts.failOn ? findings.some((f) => ORDER.indexOf(f.severity) <= ORDER.indexOf(opts.failOn!)) : false;
+  // Sent in the background while the report prints; waited for (briefly) at the end.
+  const counted = opts.telemetry
+    ? sendTelemetry({
+        version: __VERSION__,
+        ...result.counts,
+        checkIds: [...new Set(findings.map((f) => f.checkId))],
+        builders: result.builders,
+        agent: opts.agent,
+        ci: Boolean(process.env.CI),
+      })
+    : Promise.resolve();
 
   if (opts.json) {
     const { counts, vendors, filesScanned, checksRun } = result;
     const fullScan = { checksRun, checksTotal: CATALOG.length, repo, url };
     console.log(JSON.stringify({ version: __VERSION__, filesScanned, checksRun, counts, vendors, findings, fullScan }, null, 2));
     process.exitCode = failed ? 1 : 0;
+    await counted;
     return;
   }
 
@@ -200,6 +221,7 @@ async function main() {
       }),
     );
     process.exitCode = failed ? 1 : 0;
+    await counted;
     return;
   }
 
@@ -225,9 +247,12 @@ async function main() {
   }
 
   out.push("", ...fullScanOutro({ checksRun: result.checksRun, issues: findings.length, url }).map(fmt));
-  out.push("", p.dim("Found this useful? Star BreachFlag on GitHub: https://github.com/thomaslrw/breachflag"), "");
+  out.push("", p.dim("Found this useful? Star BreachFlag on GitHub: https://github.com/thomaslrw/breachflag"));
+  if (opts.telemetry) out.push(p.dim("Sends anonymous counts (no code or names) to improve BreachFlag. Turn off: --no-telemetry"));
+  out.push("");
   console.log(out.join("\n"));
   process.exitCode = failed ? 1 : 0;
+  await counted;
 }
 
 process.stdout.on("error", (err: NodeJS.ErrnoException) => {

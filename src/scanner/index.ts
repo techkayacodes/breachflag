@@ -1,3 +1,4 @@
+import { detectBuilders } from "./builders";
 import { loadRepository } from "./files";
 import { appStructureCheck } from "./checks/app-structure";
 import { codePatternsCheck } from "./checks/code-patterns";
@@ -74,6 +75,8 @@ export type ScanResult = {
   packages: string[];
   findings: Finding[];
   vendors: string[];
+  /** AI building tools the app was made with (Lovable, Cursor and so on), for anonymous statistics. */
+  builders: string[];
   filesScanned: number;
   counts: { high: number; med: number; low: number };
 };
@@ -130,6 +133,7 @@ export async function scanContext(ctx: RepoContext): Promise<ScanResult> {
     packages: Object.keys({ ...(ctx.packageJson?.dependencies ?? {}), ...(ctx.packageJson?.devDependencies ?? {}) }),
     findings: toCatalogFindings(findings),
     vendors,
+    builders: detectBuilders(ctx),
     filesScanned: ctx.files.length,
     counts,
   };

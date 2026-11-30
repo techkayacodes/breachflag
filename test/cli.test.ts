@@ -4,6 +4,8 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 
 const cli = "packages/cli/dist/cli.js";
+// Tests never send usage counts.
+process.env.BREACHFLAG_TELEMETRY = "0";
 
 test("cli: builds into one file with no outside packages", () => {
   execFileSync("node", ["packages/cli/build.mjs"], { stdio: "ignore" });
@@ -80,4 +82,30 @@ test("cli: finds the GitHub repo from .git/config, https or ssh, from a subfolde
     fullScanUrl({ repo: "sam/habit-app", issues: 24, high: 12, ran: 279, total: 442 }),
     "https://breachflag.com/?ref=cli&repo=sam/habit-app&issues=24&high=12&ran=279&total=442",
   );
+});
+
+test("cli: anonymous usage counts, easy to turn off", async () => {
+  process.env.BREACHFLAG_CLI_NO_RUN = "1";
+  const { telemetryOff, sendTelemetry } = await import("../packages/cli/src/telemetry");
+  delete process.env.BREACHFLAG_CLI_NO_RUN;
+  assert.equal(telemetryOff({}), false);
+  assert.equal(telemetryOff({ DO_NOT_TRACK: "1" }), true);
+  assert.equal(telemetryOff({ BREACHFLAG_TELEMETRY: "off" }), true);
+  assert.equal(telemetryOff({}, ["--no-telemetry"]), true);
+  let sent: Record<string, unknown> | undefined;
+  await sendTelemetry(
+    { version: "1.0.0", high: 2, med: 1, low: 0, checkIds: ["KEY-01"], builders: ["Lovable"], agent: true, ci: false },
+    (async (_url: string, init: RequestInit) => {
+      sent = JSON.parse(String(init.body));
+      return new Response(null, { status: 204 });
+    }) as typeof fetch,
+  );
+  assert.deepEqual(Object.keys(sent ?? {}).sort(), ["agent", "builders", "checkIds", "ci", "high", "low", "med", "version"], "nothing else is sent");
+  await sendTelemetry({ version: "1.0.0", high: 0, med: 0, low: 0, checkIds: [], builders: [], agent: false, ci: false }, (async () => {
+    throw new Error("offline");
+  }) as typeof fetch);
+  const out = spawnSync("node", [cli, "test/fixtures/leaky-app", "--no-agent", "--no-color"], { encoding: "utf8", env: { ...process.env, BREACHFLAG_TELEMETRY: "" } });
+  assert.match(out.stdout, /Sends anonymous counts/, "people are told");
+  const off = spawnSync("node", [cli, "test/fixtures/leaky-app", "--no-agent", "--no-telemetry"], { encoding: "utf8" });
+  assert.equal(off.status, 0, "--no-telemetry is accepted");
 });
