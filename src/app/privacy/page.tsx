@@ -117,7 +117,9 @@ export default function PrivacyPage() {
         <li>Resend, which sends our emails, if we email you.</li>
         <li>
           Sentry, which tells us when something on the site or a scan breaks. Error reports contain technical
-          details such as the page, browser and error message.
+          details such as the page, browser and error message. We switch off cookies, request details and the
+          addresses of signed-in pages, and never send your code. We remove cookies, addresses of signed-in pages
+          and anything identifying you before they&apos;re sent.
         </li>
         <li>
           If you add a read-only connection: Supabase or Stripe, using the
