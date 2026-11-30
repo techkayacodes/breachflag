@@ -35,7 +35,8 @@ export default function PrivacyPage() {
         <li>
           <strong>When you sign in:</strong> you sign in with GitHub, which
           shares your GitHub username, user ID, email address and profile
-          picture with us. We record when you sign in.
+          picture with us. We record when you sign in, and when you agreed to
+          our terms and which version.
         </li>
         <li>
           <strong>When you connect GitHub:</strong> the GitHub account and the
@@ -60,7 +61,8 @@ export default function PrivacyPage() {
         <li>
           <strong>When you pay:</strong> Stripe collects your card and billing
           details; we never see your full card number. We keep your Stripe
-          customer ID, the plan you bought, and when it starts and ends.
+          customer ID, the apps you protect, when Protection starts and ends,
+          and when you agreed to it starting straight away.
         </li>
         <li>
           <strong>If you have Protection:</strong> we may email you
@@ -81,8 +83,8 @@ export default function PrivacyPage() {
         computer. After each scan it sends us anonymous counts: its version, how many issues of each severity
         it found, the IDs of the checks that found something (such as KEY-01), which AI building tool the app
         seems to be made with (such as Lovable), and whether it ran in an AI assistant or CI. It never sends
-        your code, file names, repository names or anything about you, and we don&apos;t store the IP address
-        it comes from. We use the counts for statistics about common issues. Turn it off with{" "}
+        your code, file names, repository names or anything about you, and we don&apos;t store the IP address it comes from with the counts (our hosting provider&apos;s request
+        logs keep it briefly for security, as for any visit). We use the counts for statistics about common issues. Turn it off with{" "}
         <code>--no-telemetry</code>, <code>DO_NOT_TRACK=1</code> or <code>BREACHFLAG_TELEMETRY=0</code>.
       </p>
       <p>
@@ -103,8 +105,15 @@ export default function PrivacyPage() {
           you.
         </li>
         <li>
-          To keep the service secure, prevent misuse and fix problems: our
-          legitimate interest in running a safe, working service.
+          To keep the service secure, prevent misuse and fix problems,
+          including error tracking with Sentry: our legitimate interest in
+          running a safe, working service.
+        </li>
+        <li>
+          To count anonymous use of the free command-line check and publish
+          statistics about common issues: our legitimate interest in improving
+          BreachFlag and sharing what we learn. The counts don&apos;t identify
+          anyone, and published statistics are only counts and percentages.
         </li>
         <li>
           To keep payment and tax records: to meet our legal obligations.
@@ -129,10 +138,10 @@ export default function PrivacyPage() {
         <li>Stripe, which handles payments.</li>
         <li>Resend, which sends our emails, if we email you.</li>
         <li>
-          Sentry, which tells us when something on the site or a scan breaks. Error reports contain technical
-          details such as the page, browser and error message. We switch off cookies, request details and the
-          addresses of signed-in pages, and never send your code. We remove cookies, addresses of signed-in pages
-          and anything identifying you before they&apos;re sent.
+          Sentry (EU region), which tells us when something on the site or a scan breaks. Error reports
+          contain technical details such as the page, browser and error message. Before anything is sent we
+          remove cookies, request details, the addresses of signed-in pages and anything identifying you, and
+          we never send your code.
         </li>
         <li>
           If you add a read-only connection: Supabase or Stripe, using the
@@ -150,7 +159,8 @@ export default function PrivacyPage() {
           OpenAI (or Anthropic, if OpenAI is unavailable), whose AI model reads
           a summary of your app&apos;s code, pages and policies to judge some
           checks. Neither uses API data to train its models by default. We
-          leave out environment files and remove keys before sending anything.
+          leave out environment files, and remove keys, email addresses and
+          phone numbers before sending anything.
         </li>
       </List>
       <p>

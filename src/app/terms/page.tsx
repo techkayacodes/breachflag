@@ -33,6 +33,11 @@ export default function TermsPage() {
       <List>
         <li>Automated checks can miss issues, and can flag things that turn out to be fine.</li>
         <li>
+          Some checks are judged by an AI model reading a summary of your code,
+          pages and policies. These can be wrong too, and are marked in your
+          report.
+        </li>
+        <li>
           &quot;No issues found&quot; means none were found in the checks we
           ran. It does not mean your product complies with the law.
         </li>
