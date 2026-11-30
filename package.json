@@ -16,8 +16,6 @@
     "sample-report": "tsx --conditions=react-server scripts/sample-report.ts"
   },
   "dependencies": {
-    "@sentry/nextjs": "^11.21.0",
-    "@sentry/node": "^11.21.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
     "@vercel/analytics": "^2.0.1",
