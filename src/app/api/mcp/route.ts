@@ -4,6 +4,8 @@ import { hashToken } from "@/lib/mcp/tokens";
 
 // BreachFlag MCP server (Streamable HTTP, stateless, JSON responses).
 // Connect with a key from Settings: Authorization: Bearer bf_...
+// Without a key it still connects: every tool answers that Monitoring is
+// needed, then hands the agent the free quick check (npx breachflag).
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
@@ -19,8 +21,10 @@ async function userFor(req: Request): Promise<string | null> {
 }
 
 export async function POST(req: Request) {
-  const userId = await userFor(req);
-  if (!userId) {
+  const hasKey = Boolean(req.headers.get("authorization"));
+  const userId = hasKey ? await userFor(req) : null;
+  // A key that's there but wrong is an error, so people notice; no key at all is a guest.
+  if (hasKey && !userId) {
     return new Response(JSON.stringify(error(null, -32001, "Missing or invalid BreachFlag connection key. Create one in BreachFlag Settings.")), {
       status: 401,
       headers: { "Content-Type": "application/json", "WWW-Authenticate": 'Bearer realm="breachflag"' },

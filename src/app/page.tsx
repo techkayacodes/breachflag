@@ -14,6 +14,7 @@ import { AgentChat } from "@/components/landing/agent-chat";
 import { FromPrice, Pricing, PricingCards } from "@/components/landing/pricing";
 import { GitHubStar } from "@/components/github-star";
 import { RecentRuleChanges } from "@/components/landing/rule-changes";
+import { McpSetup } from "@/components/landing/mcp-setup";
 
 // Black, white and greys, with red kept for high-severity issues and small accents.
 
@@ -136,9 +137,9 @@ function GitHubButton() {
 }
 
 const MCP_STEPS = [
-  { title: "Make a key", text: "Create a connection key in your BreachFlag settings. It only lets your agent read your results." },
-  { title: "Add BreachFlag to your agent", text: "Paste one line into Claude Code, Cursor or any coding agent that supports MCP." },
-  { title: "Ask in plain words", text: "Ask what BreachFlag found. Your agent fixes an issue only when you tell it to." },
+  { title: "Add BreachFlag to your agent", text: "Paste one line into Claude Code, Cursor or any coding agent that supports MCP. No key needed to try it." },
+  { title: "Try the free quick check", text: "Ask your agent to check your project. Without Monitoring you get a quick check of your code, so you can see what BreachFlag finds." },
+  { title: "Unlock everything with Monitoring", text: "Add your key from Settings for full scans, fix prompts and a check before every merge. Your agent fixes an issue only when you tell it to." },
 ];
 
 const ALERTS = [
@@ -354,6 +355,7 @@ export default function Home() {
                 </li>
               ))}
             </ol>
+            <McpSetup />
             <p className="mt-8 text-sm text-zinc-500">BreachFlag itself still never touches your code.</p>
           </div>
           <AgentChat />
