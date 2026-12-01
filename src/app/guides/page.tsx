@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ScanCta } from "@/components/scan-cta";
 import { H2, LegalPage } from "@/components/legal-page";
 import { CHECK_GUIDES } from "@/lib/check-guides";
 import { TOPIC_GUIDES } from "@/lib/topic-guides";
@@ -35,6 +36,7 @@ export default function GuidesPage() {
           </li>
         ))}
       </ul>
+      <ScanCta />
     </LegalPage>
   );
 }

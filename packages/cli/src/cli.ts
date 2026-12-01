@@ -182,6 +182,10 @@ async function main() {
   if (!info?.isDirectory()) throw new Error(`${opts.dir} isn't a folder.`);
 
   const result = await scanRepository(dir);
+  // Nothing to read usually means the wrong folder, not a clean app.
+  if (!result.filesScanned) {
+    throw new Error(`No app code found in ${opts.dir === "." ? "this folder" : opts.dir}. Run it in your app's folder, the one with package.json.`);
+  }
   const findings = result.findings.filter((f) => !f.noEvidence);
   const repo = await githubRepo(dir);
   const url = fullScanUrl({ repo, issues: findings.length, high: result.counts.high, ran: result.checksRun, total: CATALOG.length });

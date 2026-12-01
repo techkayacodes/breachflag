@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
 const cli = "packages/cli/dist/cli.js";
 // Tests never send usage counts.
@@ -108,4 +110,11 @@ test("cli: anonymous usage counts, easy to turn off", async () => {
   assert.match(out.stdout, /Sends anonymous counts/, "people are told");
   const off = spawnSync("node", [cli, "test/fixtures/leaky-app", "--no-agent", "--no-telemetry"], { encoding: "utf8" });
   assert.equal(off.status, 0, "--no-telemetry is accepted");
+});
+
+test("cli: an empty folder is an error, not an all-clear", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "bf-empty-"));
+  const out = spawnSync("node", [cli, dir, "--no-agent"], { encoding: "utf8" });
+  assert.equal(out.status, 2);
+  assert.match(out.stderr, /No app code found/);
 });
