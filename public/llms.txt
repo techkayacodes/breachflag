@@ -7,7 +7,7 @@ BreachFlag runs automated checks. It is not legal advice or a penetration test, 
 ## Two ways to use it
 
 - Free quick check: run `npx breachflag` in an app's folder, or ask an AI coding assistant to "run npx breachflag on my app and fix everything high". About 280 code checks run on the user's own computer. Nothing is uploaded and no account is needed. Needs Node.js.
-- Full scan at https://breachflag.com: connect GitHub (read-only). Runs all 442 checks, including Git history, a visit to the live site, an AI review of the privacy policy and terms, package vulnerability checks, one prompt that fixes everything, and optional daily monitoring with alerts. Free while in beta.
+- Full scan at https://breachflag.com: connect GitHub (read-only). Runs all 442 checks, including Git history, a visit to the live site, an AI review of the privacy policy and terms, package vulnerability checks, one prompt that fixes everything, and optional daily monitoring with alerts. The first full scan is free. After that, Protection is £4.99 a month or £49 a year for the first app and £3.99 a month or £39 a year for each extra app ($5.99 and $4.99 a month in dollars, €5.99 and €4.99 in euros). Protection adds scans on every code change, daily checks and alerts.
 
 ## What it checks
 

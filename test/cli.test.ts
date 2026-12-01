@@ -24,7 +24,7 @@ test("cli: finds issues, prints JSON, and --fail-on sets the exit code", () => {
   assert.match(head, /\d+ of \d+ checks not run yet/, "the report opens with what's still unchecked");
   assert.match(head, /breachflag\.com\/\?ref=cli/, "and the personal link, before the issues");
   assert.match(head, /still in your Git history/, "a found key gets the history tip");
-  assert.match(clean.stdout, /\d+ checks still to run, free: https:\/\/breachflag\.com/, "and closes with it");
+  assert.match(clean.stdout, /\d+ checks still to run, first full scan free: https:\/\/breachflag\.com/, "and closes with it");
   assert.match(clean.stdout, /breachflag\.com\/\?ref=cli/);
   assert.equal(json.fullScan.checksTotal > json.fullScan.checksRun, true);
 });
