@@ -2,6 +2,7 @@ import Link from "next/link";
 import { LogoMark } from "@/components/logo";
 import { CONTAINER } from "@/components/container";
 import { scanMyApp } from "./login/actions";
+import { TermsNote } from "@/components/terms-note";
 import { Suspense } from "react";
 import { CliWelcome } from "@/components/cli-welcome";
 import { QuickCheck } from "@/components/landing/quick-check";
@@ -188,6 +189,7 @@ export default function Home() {
                 </svg>
                 Read-only. BreachFlag never changes your code or settings.
               </p>
+              <TermsNote className="mt-2" />
               <QuickCheck />
             </div>
             <HeroScan />
@@ -413,7 +415,10 @@ export default function Home() {
       <section>
         <div className={`${CONTAINER} flex flex-col items-start gap-8 py-20 sm:flex-row sm:items-center sm:justify-between`}>
           <h2 className={`max-w-xl ${H2}`}>Find the problems before a regulator, or an attacker, does.</h2>
-          <GitHubButton />
+          <div>
+            <GitHubButton />
+            <TermsNote className="mt-3" />
+          </div>
         </div>
       </section>
     </main>

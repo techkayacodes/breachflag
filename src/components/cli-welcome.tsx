@@ -7,6 +7,7 @@
 // Everything shown comes from the link, so it's validated and only ever text.
 import { useSearchParams } from "next/navigation";
 import { scanMyApp } from "@/app/login/actions";
+import { TermsNote } from "@/components/terms-note";
 import { cleanRepo } from "@/lib/wanted-repo";
 
 const count = (v: string | null, max = 10_000) => {
@@ -56,6 +57,7 @@ export function CliWelcome() {
         </button>
         <span className="text-sm text-zinc-400">Your first full scan is free. Sign in with GitHub and it starts by itself.</span>
       </form>
+      <TermsNote className="mt-3" />
     </div>
   );
 }
