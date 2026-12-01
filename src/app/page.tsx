@@ -205,9 +205,10 @@ export default function Home() {
                 </span>
               </h1>
               <p className="mt-7 max-w-[34rem] text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
-                BreachFlag checks apps built with Lovable, Base44, Bolt and Cursor
-                against {PILLARS[0].count} compliance rules and {PILLARS[1].count} security
-                checks. It flags what could get you fined, hacked or hit with a
+                BreachFlag checks your software&rsquo;s code against{" "}
+                {PILLARS[0].count} compliance rules and {PILLARS[1].count} security checks,
+                whether you built it with Lovable, Base44 or a coding agent like
+                Cursor or Claude Code. It flags what could get you fined, hacked or hit with a
                 surprise bill, then gives you one prompt to fix it.
               </p>
               <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">

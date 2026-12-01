@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://breachflag.com"),
   title: "BreachFlag",
   description:
-    "BreachFlag checks apps built with Lovable, Base44, Bolt and Cursor for privacy, cookie, security and accessibility issues, and shows you how to fix them.",
+    "BreachFlag checks your software's code for privacy, cookie, security and accessibility issues, whether you built it with Lovable, Base44 or a coding agent like Cursor or Claude Code, and shows you how to fix them.",
   openGraph: { siteName: "BreachFlag", type: "website" },
   twitter: { card: "summary_large_image" },
 };
