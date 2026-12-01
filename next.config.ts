@@ -1,7 +1,29 @@
 import type { NextConfig } from "next";
 
+// Content Security Policy: where the site may load scripts, styles, images
+// and connections from. Next.js and the theme use small inline scripts and
+// styles, so those are allowed; everything else is limited to BreachFlag
+// itself, Sentry (error reports) and GitHub avatars. Development needs eval.
+const CSP = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://avatars.githubusercontent.com",
+  "font-src 'self'",
+  "connect-src 'self' https://*.ingest.de.sentry.io https://*.ingest.sentry.io https://*.supabase.co wss://*.supabase.co",
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "frame-src 'none'",
+  "frame-ancestors 'none'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self' https://github.com https://checkout.stripe.com https://billing.stripe.com",
+  "upgrade-insecure-requests",
+].join("; ");
+
 // Security headers on every response (BreachFlag checks SEC-09 and SEC-10).
 const SECURITY_HEADERS = [
+  { key: "Content-Security-Policy", value: CSP },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
