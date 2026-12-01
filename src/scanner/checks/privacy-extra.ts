@@ -33,6 +33,12 @@ const EMBEDS: { name: string; pattern: RegExp }[] = [
   { name: "X (Twitter) embeds", pattern: /platform\.twitter\.com\/widgets\.js|react-twitter-embed/ },
   { name: "Instagram embeds", pattern: /instagram\.com\/embed\.js|instagram\.com\/p\/[^"']+\/embed/ },
   { name: "Calendly", pattern: /assets\.calendly\.com|react-calendly/ },
+  { name: "Spotify embeds", pattern: /open\.spotify\.com\/embed\// },
+  { name: "SoundCloud embeds", pattern: /w\.soundcloud\.com\/player/ },
+  { name: "TikTok embeds", pattern: /tiktok\.com\/embed(\.js|\/)/ },
+  { name: "Loom videos", pattern: /loom\.com\/embed\// },
+  { name: "Figma embeds", pattern: /figma\.com\/embed/ },
+  { name: "CodePen embeds", pattern: /codepen\.io\/[^"'\s]+\/embed|cpwebassets\.codepen\.io\/assets\/embed/ },
 ];
 
 export const privacyExtraCheck: Check = {
