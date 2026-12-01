@@ -65,7 +65,7 @@ Test folders and fixtures are always skipped.
 | Public record and package vulnerability checks | | ✅ |
 | One prompt that fixes everything | | ✅ |
 | Daily monitoring and alerts | | ✅ |
-| Price | Free forever | First full scan free. Then £4.99 a month (£49 a year) for your first app, £3.99 (£39) for each extra one |
+| Price | Free forever | £4.99 a month (£49 a year) for your first app, £3.99 (£39) for each extra one |
 
 ## What it checks
 

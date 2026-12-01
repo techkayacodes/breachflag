@@ -11,7 +11,7 @@ import { CATALOG, PILLARS } from "@/lib/catalog";
 import { HeroScan } from "@/components/landing/hero-scan";
 import { SlotText } from "@/components/landing/slot-text";
 import { AgentChat } from "@/components/landing/agent-chat";
-import { Pricing, PricingCards } from "@/components/landing/pricing";
+import { FromPrice, Pricing, PricingCards } from "@/components/landing/pricing";
 
 // Black, white and greys, with red kept for high-severity issues and small accents.
 
@@ -77,7 +77,7 @@ const READ_ONLY = [
 const STEPS = [
   {
     title: "Connect GitHub",
-    text: "Sign in and choose the repository your app lives in. Access is read-only, and you pick exactly which repositories we see.",
+    text: "Sign in, choose the repository your app lives in and start Protection. Access is read-only, and you pick exactly which repositories we see.",
   },
   {
     title: "We run every check",
@@ -86,6 +86,34 @@ const STEPS = [
   {
     title: "Fix it with your AI",
     text: "Each issue says why it matters and how to fix it. Copy one prompt into Claude, Cursor, Lovable or Bolt and it makes the changes. Scan again to confirm.",
+  },
+];
+
+// Why a one-off scan isn't enough: what keeps changing after it.
+const WHY_ONGOING = [
+  {
+    title: "Every prompt can undo a fix",
+    text: "AI builders rewrite whole files at a time. A database rule or key you fixed last week can quietly come back in the next change.",
+  },
+  {
+    title: "New features bring new rules",
+    text: "Add sign-ups, payments or analytics and you take on privacy, cookie and consumer law duties the day it ships.",
+  },
+  {
+    title: "Packages get new flaws",
+    text: "Security flaws are found in popular packages every week. Code that was safe on Monday can be vulnerable by Friday.",
+  },
+  {
+    title: "Your live site drifts",
+    text: "A tag manager can add trackers without any code change, and certificates and settings expire. We check your live site every day.",
+  },
+  {
+    title: "Laws and store rules change",
+    text: "Privacy law, AI rules and app store policies are updated through the year. We add checks as they change, and they run on your app automatically.",
+  },
+  {
+    title: "Proof when someone asks",
+    text: "Customers, investors and app reviewers ask how you handle data. A dated record of what was checked and fixed answers them.",
   },
 ];
 
@@ -167,7 +195,7 @@ export default function Home() {
               </Suspense>
               <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-zinc-800 px-3 py-1 text-sm text-zinc-400">
                 <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-600" />
-                Your first full scan is free
+                Free quick check, no sign-up
               </p>
               <h1 className="text-[2.6rem] leading-[1.04] font-semibold min-[380px]:text-5xl tracking-tight sm:text-6xl lg:text-[2.6rem] lg:whitespace-nowrap xl:text-[2.95rem]">
                 Your software works.
@@ -197,6 +225,13 @@ export default function Home() {
                   <path d="M5.5 7V5a2.5 2.5 0 015 0v2" />
                 </svg>
                 Read-only. BreachFlag never changes your code or settings.
+              </p>
+              <p className="mt-2 text-sm text-zinc-400">
+                Full scans and Protection from{" "}
+                <Suspense fallback="£4.99">
+                  <FromPrice />
+                </Suspense>{" "}
+                a month. <a href="#pricing" className="underline underline-offset-4 hover:text-white">See pricing</a>
               </p>
               <TermsNote className="mt-2" />
               <QuickCheck />
@@ -421,14 +456,33 @@ export default function Home() {
         </div>
       </section>
 
+      <section>
+        <div className={`${CONTAINER} py-20 sm:py-28`}>
+          <h2 className={`max-w-2xl ${H2}`}>Your app changes every day. So do the risks.</h2>
+          <p className="mt-4 max-w-2xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
+            A one-off check only tells you about today. Protection checks again
+            every time something changes, and only tells you when there&rsquo;s
+            something new to fix.
+          </p>
+          <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {WHY_ONGOING.map((w) => (
+              <div key={w.title} className="glass rounded-2xl p-6">
+                <h3 className="font-semibold">{w.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-zinc-400">{w.text}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       <section id="pricing" className="scroll-mt-8">
         <div className={`${CONTAINER} py-20 sm:py-28`}>
           <h2 className={`max-w-2xl ${H2}`}>Pricing</h2>
           <p className="mt-4 max-w-2xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
-            Try it on one app for free. Keep it watching your apps with
-            Protection, on one subscription.
+            Start with the free quick check. Protection runs every check on
+            your apps and keeps watching them, on one subscription.
           </p>
-          <Suspense fallback={<PricingCards currency="gbp" />}>
+          <Suspense fallback={<PricingCards initial="gbp" />}>
             <Pricing />
           </Suspense>
           <p className="mt-6 text-sm text-zinc-500">

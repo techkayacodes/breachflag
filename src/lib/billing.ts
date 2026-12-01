@@ -7,10 +7,10 @@ import { BUSINESS } from "./business";
 
 export { billingOn };
 
-// Pricing (30 Nov 2026): every account's first full scan is free. After that,
-// "Protection" is one subscription per customer covering the apps they choose:
+// Pricing (1 Dec 2026): the npx breachflag code check is free. Full scans need
+// "Protection", one subscription per customer covering the apps they choose:
 // the first app £4.99 a month (£49 a year), each extra app £3.99 (£39), with
-// rounded prices in dollars and euros. It covers full scans, scans on every
+// rounded prices in US, Australian and Canadian dollars and euros. It covers full scans, scans on every
 // merge, daily checks, alerts, the fix prompt and MCP.
 // The subscription has two items: "first app" (always 1) and "extra apps"
 // (one per extra app). Adding or removing an app changes the extra apps
@@ -23,42 +23,18 @@ export { billingOn };
 export const PASS_DAYS = 7;
 const GRACE_MS = 24 * 3600 * 1000;
 
-export const PLANS = {
-  monthly: { name: "Monthly", per: "a month", interval: "month" as const, mode: "subscription" as const },
-  yearly: { name: "Yearly", per: "a year", interval: "year" as const, mode: "subscription" as const },
-};
-export type PlanId = keyof typeof PLANS;
-
-// Rounded prices in each currency, in the smallest unit (pence or cents).
-// UK visitors pay in pounds, the euro area in euros, everyone else in dollars.
-export const PRICES = {
-  gbp: { symbol: "£", first: { monthly: 499, yearly: 4900 }, extra: { monthly: 399, yearly: 3900 } },
-  usd: { symbol: "$", first: { monthly: 599, yearly: 5900 }, extra: { monthly: 499, yearly: 4900 } },
-  eur: { symbol: "€", first: { monthly: 599, yearly: 5900 }, extra: { monthly: 499, yearly: 4900 } },
-} as const;
-export type Currency = keyof typeof PRICES;
-/** The first app on a subscription, or each extra one. */
-export type Seat = "first" | "extra";
-
-const GBP_COUNTRIES = new Set(["GB", "IM", "JE", "GG"]);
-const EUR_COUNTRIES = new Set([
-  "AT", "BE", "HR", "CY", "EE", "FI", "FR", "DE", "GR", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PT", "SK", "SI", "ES",
-  "AD", "MC", "SM", "VA", "ME", "XK",
-]);
-
-/** The currency for a visitor's country (a two-letter code). Pounds if unknown. */
-export function currencyForCountry(country: string | null | undefined): Currency {
-  const c = (country ?? "").toUpperCase();
-  if (!c || GBP_COUNTRIES.has(c)) return "gbp";
-  return EUR_COUNTRIES.has(c) ? "eur" : "usd";
-}
-
-/** A price for display, such as "£4.99" or "$59". */
-export function priceLabel(plan: PlanId, currency: Currency, seat: Seat = "first"): string {
-  const minor = PRICES[currency][seat][plan];
-  const whole = minor % 100 === 0;
-  return `${PRICES[currency].symbol}${whole ? minor / 100 : (minor / 100).toFixed(2)}`;
-}
+export {
+  PLANS,
+  PRICES,
+  CURRENCIES,
+  CURRENCY_COOKIE,
+  isCurrency,
+  currencyForCountry,
+  visitorCurrency,
+  priceLabel,
+} from "./prices";
+export type { PlanId, Currency, Seat } from "./prices";
+import { PLANS, PRICES, visitorCurrency, type PlanId, type Currency, type Seat } from "./prices";
 
 /** What an entitlement row records. Subscriptions are stored as "monthly" (monthly or yearly); "pass" is legacy. */
 export type EntitlementPlan = "pass" | "monthly";
@@ -115,7 +91,12 @@ export function seatOf(price: Stripe.Price): Seat | null {
  * The currency to charge: the one a returning customer already pays in (Stripe
  * keeps each customer to one currency), otherwise the visitor's country's.
  */
-export async function checkoutCurrency(admin: SupabaseClient, userId: string, country: string | null): Promise<Currency> {
+export async function checkoutCurrency(
+  admin: SupabaseClient,
+  userId: string,
+  country: string | null,
+  chosen?: string | null,
+): Promise<Currency> {
   const { data } = await admin.from("billing_customers").select("stripe_customer_id").eq("user_id", userId).maybeSingle();
   if (data?.stripe_customer_id) {
     try {
@@ -126,17 +107,7 @@ export async function checkoutCurrency(admin: SupabaseClient, userId: string, co
       // Fall back to the visitor's country.
     }
   }
-  return currencyForCountry(country);
-}
-
-/** True if the user has never had a full scan, so their first one is free. Failed scans don't count. */
-export async function firstScanFree(db: SupabaseClient, userId: string): Promise<boolean> {
-  const { count } = await db
-    .from("scans")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", userId)
-    .neq("status", "failed");
-  return (count ?? 0) === 0;
+  return visitorCurrency(country, chosen);
 }
 
 /** GitHub usernames that never pay (the owner's own testing). */
@@ -167,8 +138,7 @@ export async function canScan(db: SupabaseClient, user: User, repo: string): Pro
   return (
     !billingOn() ||
     isFreeAccount(user) ||
-    (await activeEntitlement(db, user.id, repo)) !== null ||
-    (await firstScanFree(db, user.id))
+    (await activeEntitlement(db, user.id, repo)) !== null
   );
 }
 

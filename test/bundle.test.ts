@@ -111,7 +111,7 @@ test("bundle: adding apps grows the extra quantity, removing shrinks it, the las
     assert.deepEqual(s.charges, ["always_invoice/error_if_incomplete", "always_invoice/error_if_incomplete"], "charged now, or not at all");
     const added = db.entitlements.find((r) => r.repo === "o/b");
     assert.equal(added?.consent_at, consent.toISOString(), "consent is recorded");
-    assert.equal(added?.terms_version, "2026-11-30");
+    assert.equal(added?.terms_version, (await import("../src/lib/business")).BUSINESS.termsVersion);
 
     assert.equal(await removeApp(db, "u1", "o/c"), "removed");
     assert.equal(s.calls.at(-1), "item.update qty=1");

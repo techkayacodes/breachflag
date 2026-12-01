@@ -10,6 +10,7 @@ import {
   addAppToBundle,
   addedAppEmail,
   canScan,
+  CURRENCY_COOKIE,
   checkoutCurrency,
   customerFor,
   grantFromSession,
@@ -20,7 +21,7 @@ import {
   stripePrice,
   type PlanId,
 } from "@/lib/billing";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { verifySite } from "@/lib/site-verify";
 import { hostIsPublic, normaliseSiteUrl } from "@/lib/url-safety";
 import { randomBytes } from "node:crypto";
@@ -267,7 +268,8 @@ export async function startCheckout(formData: FormData) {
   const admin = createAdminClient();
   if (await protectionBundle(admin, user.id)) redirect(`/dashboard/buy?repo=${encodeURIComponent(repo)}`);
   const base = await origin();
-  const currency = await checkoutCurrency(admin, user.id, (await headers()).get("x-vercel-ip-country"));
+  const chosen = String(formData.get("currency") ?? "") || (await cookies()).get(CURRENCY_COOKIE)?.value;
+  const currency = await checkoutCurrency(admin, user.id, (await headers()).get("x-vercel-ip-country"), chosen);
   let url: string | null = null;
   try {
     const customer = await customerFor(admin, user);
