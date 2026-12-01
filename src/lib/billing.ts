@@ -8,7 +8,7 @@ import { BUSINESS } from "./business";
 export { billingOn };
 
 // Pricing (1 Dec 2026): the npx breachflag code check is free. Full scans need
-// "Protection", one subscription per customer covering the apps they choose:
+// "Monitoring", one subscription per customer covering the apps they choose:
 // the first app £4.99 a month (£49 a year), each extra app £3.99 (£39), with
 // rounded prices in US, Australian and Canadian dollars and euros. It covers full scans, scans on every
 // merge, daily checks, alerts, the fix prompt and MCP.
@@ -75,7 +75,7 @@ export async function stripePrice(seat: Seat, plan: PlanId, currency: Currency):
       // Prices are shown including VAT.
       tax_behavior: "inclusive",
       lookup_key: key,
-      product_data: { name: seat === "first" ? "BreachFlag Protection" : "BreachFlag Protection: extra app" },
+      product_data: { name: seat === "first" ? "BreachFlag Monitoring" : "BreachFlag Monitoring: extra app" },
     }));
   priceIds.set(key, price.id);
   return price.id;
@@ -231,7 +231,7 @@ export type Bundle = {
 
 const LIVE_STATUSES = new Set(["active", "trialing", "past_due"]);
 
-/** Reads a subscription as a Protection bundle, or null if it's an older per-app one or has ended. */
+/** Reads a subscription as a Monitoring bundle, or null if it's an older per-app one or has ended. */
 export function asBundle(sub: Stripe.Subscription, repos: string[]): Bundle | null {
   if (sub.metadata?.kind !== "bundle" || !LIVE_STATUSES.has(sub.status) || sub.cancel_at_period_end) return null;
   const first = sub.items.data.find((i) => seatOf(i.price) === "first");
@@ -247,7 +247,7 @@ export function asBundle(sub: Stripe.Subscription, repos: string[]): Bundle | nu
   };
 }
 
-/** The user's live Protection subscription, if they have one. */
+/** The user's live Monitoring subscription, if they have one. */
 export async function protectionBundle(admin: SupabaseClient, userId: string): Promise<Bundle | null> {
   const { data } = await admin
     .from("entitlements")
@@ -271,7 +271,7 @@ export function extraQuantity(apps: number): number {
 }
 
 /**
- * Adds an app to the user's Protection subscription. The part of the extra-app
+ * Adds an app to the user's Monitoring subscription. The part of the extra-app
  * price for the rest of the billing period is invoiced straight away, so
  * Stripe sends a receipt; if the payment fails, nothing changes. `consentAt` is
  * when the customer ticked the box to start straight away.
@@ -307,7 +307,7 @@ export async function addAppToBundle(admin: SupabaseClient, userId: string, bund
   );
 }
 
-/** The confirmation email for an app added to Protection: what, how much, renewal, cancelling. */
+/** The confirmation email for an app added to Monitoring: what, how much, renewal, cancelling. */
 export function addedAppEmail(o: { repo: string; bundle: Bundle; appsAfter: number; site: string }): { subject: string; text: string } {
   const name = o.repo.split("/")[1] ?? o.repo;
   const per = o.bundle.plan === "yearly" ? "a year" : "a month";
@@ -316,16 +316,16 @@ export function addedAppEmail(o: { repo: string; bundle: Bundle; appsAfter: numb
   const total = first + extra * extraQuantity(o.appsAfter);
   const money = (minor: number) => `${PRICES[o.bundle.currency].symbol}${(minor / 100).toFixed(minor % 100 ? 2 : 0)}`;
   return {
-    subject: `${name} is now protected by BreachFlag`,
+    subject: `${name} is now monitored by BreachFlag`,
     text: [
-      `You've added ${name} to your BreachFlag Protection.`,
+      `You've added ${name} to your BreachFlag Monitoring.`,
       "",
       `What you get: full scans of ${name}, automatic scans when your code changes, daily checks and alerts.`,
       `Price: ${money(extra)} ${per} for this app, on the same subscription as your other apps. You've been charged for the rest of the current billing period today.`,
       `Your subscription is now ${money(total)} ${per} for ${o.appsAfter} apps, renewing automatically until you cancel.`,
       "",
-      `You asked for Protection to start straight away. If you change your mind within 14 days, reply to this email and we'll refund this app's first charge in full.`,
-      `Stop protecting ${name}, or cancel everything, any time in Settings: ${o.site}/dashboard/settings#billing`,
+      `You asked for Monitoring to start straight away. If you change your mind within 14 days, reply to this email and we'll refund this app's first charge in full.`,
+      `Stop monitoring ${name}, or cancel everything, any time in Settings: ${o.site}/dashboard/settings#billing`,
       "",
       `Terms: ${o.site}/terms`,
       `${BUSINESS.tradingName} is a trading name of ${BUSINESS.owner}, ${BUSINESS.address}.`,

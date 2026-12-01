@@ -82,7 +82,7 @@ export default function TermsPage() {
           It runs on your own computer and checks your code only.
         </li>
         <li>
-          <strong>Protection:</strong> full scans of the apps you choose,
+          <strong>Monitoring:</strong> full scans of the apps you choose,
           including automatic re-scans when your code changes, daily checks and
           alerts, on one subscription. Your first app is £4.99 a month (or £49 a
           year) and each extra app is £3.99 a month (or £39 a year). In the euro
@@ -108,7 +108,7 @@ export default function TermsPage() {
       <H2>Cancelling and refunds</H2>
       <List>
         <li>
-          <strong>Protection:</strong> cancel any time from Settings. You keep
+          <strong>Monitoring:</strong> cancel any time from Settings. You keep
           access until the end of the month or year you&apos;ve paid for, and
           won&apos;t be charged again. If you cancel within 14 days of first
           subscribing, contact us and we&apos;ll refund that first payment in

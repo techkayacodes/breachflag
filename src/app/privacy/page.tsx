@@ -61,11 +61,11 @@ export default function PrivacyPage() {
         <li>
           <strong>When you pay:</strong> Stripe collects your card and billing
           details; we never see your full card number. We keep your Stripe
-          customer ID, the apps you protect, when Protection starts and ends,
+          customer ID, the apps you monitor, when Monitoring starts and ends,
           and when you agreed to it starting straight away.
         </li>
         <li>
-          <strong>If you have Protection:</strong> we may email you
+          <strong>If you have Monitoring:</strong> we may email you
           when a code change introduces new issues.
         </li>
       </List>

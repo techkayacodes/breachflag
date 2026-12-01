@@ -58,16 +58,16 @@ async function Plans({ searchParams }: { searchParams: BuySearchParams }) {
 
   return (
     <section className="mt-8">
-      <h1 className="text-3xl font-semibold tracking-tight">{bundle ? `Protect ${name}` : `Start Protection for ${name}`}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">{bundle ? `Add ${name} to Monitoring` : `Start Monitoring for ${name}`}</h1>
       <p className="mt-2 text-zinc-400">
-        Protection runs the full scan on {name} now, then keeps checking it every day and every time your code changes,
+        Monitoring runs the full scan on {name} now, then keeps checking it every day and every time your code changes,
         and tells you the moment something new turns up. Prices include VAT where it applies.
       </p>
       {cancelled && <p className="mt-6 rounded-lg bg-zinc-900 p-3 text-sm text-zinc-300">Payment cancelled. You haven&apos;t been charged.</p>}
       {error && (
         <p role="alert" className="mt-6 rounded-lg bg-red-950 p-3 text-sm text-red-100">
           {error === "consent"
-            ? "Please tick the box to confirm you'd like Protection to start straight away."
+            ? "Please tick the box to confirm you'd like Monitoring to start straight away."
             : error === "add"
               ? "We couldn't add this app just now, or the payment didn't go through. You haven't been charged. Please try again, or check your card in Settings."
               : "We couldn't start the payment just now. Please try again in a minute."}
@@ -75,9 +75,9 @@ async function Plans({ searchParams }: { searchParams: BuySearchParams }) {
       )}
       {bundle && (
         <div className="mt-8 rounded-xl border border-zinc-700 p-6">
-          <p className="text-lg font-semibold">Add {name} to your Protection</p>
+          <p className="text-lg font-semibold">Add {name} to your Monitoring</p>
           <p className="mt-2 text-sm text-zinc-400">
-            You already protect {bundle.repos.length} app{bundle.repos.length === 1 ? "" : "s"}. Each extra app is{" "}
+            You already monitor {bundle.repos.length} app{bundle.repos.length === 1 ? "" : "s"}. Each extra app is{" "}
             <span className="text-white">
               {priceLabel(bundle.plan, bundle.currency, "extra")} {PLANS[bundle.plan].per}
             </span>
@@ -94,7 +94,7 @@ async function Plans({ searchParams }: { searchParams: BuySearchParams }) {
                 <Link href="/terms" className="underline underline-offset-4">
                   Terms
                 </Link>{" "}
-                and ask for Protection of {name} to start straight away. If I cancel within 14 days, I can ask for a full
+                and ask for Monitoring of {name} to start straight away. If I cancel within 14 days, I can ask for a full
                 refund of this app&apos;s first charge.
               </span>
             </label>
@@ -102,7 +102,7 @@ async function Plans({ searchParams }: { searchParams: BuySearchParams }) {
               pending="Adding…"
               className="rounded-lg bg-white px-4 py-2.5 font-medium text-zinc-900 hover:bg-zinc-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 focus-visible:ring-offset-black"
             >
-              Protect {name} for {priceLabel(bundle.plan, bundle.currency, "extra")} {PLANS[bundle.plan].per}
+              Monitor {name} for {priceLabel(bundle.plan, bundle.currency, "extra")} {PLANS[bundle.plan].per}
             </SubmitButton>
           </form>
         </div>
@@ -110,7 +110,7 @@ async function Plans({ searchParams }: { searchParams: BuySearchParams }) {
       {!bundle && (
       <div className="mt-8 rounded-xl border border-zinc-700 p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-lg font-semibold">Protection</p>
+          <p className="text-lg font-semibold">Monitoring</p>
           <nav aria-label="Currency" className="flex flex-wrap gap-1 rounded-lg border border-zinc-800 p-1">
             {CURRENCIES.map((c) => (
               <Link
@@ -162,7 +162,7 @@ async function Plans({ searchParams }: { searchParams: BuySearchParams }) {
       </div>
       )}
       <p className="mt-6 text-xs text-zinc-500">
-        Payments are handled by Stripe. Protection renews until you cancel, which you can do any time from Settings.
+        Payments are handled by Stripe. Monitoring renews until you cancel, which you can do any time from Settings.
         Each app you add later costs less and goes on the same bill. Cancel within 14 days of first subscribing and we&apos;ll refund that first payment in full.
         Not ready? The free quick check, <code className="text-zinc-300">npx breachflag</code>, runs about 280 checks on your own computer.
       </p>

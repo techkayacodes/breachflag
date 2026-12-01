@@ -36,8 +36,8 @@ const ALERT_MESSAGES: ToastMessages = {
 };
 
 const BILLING_MESSAGES: ToastMessages = {
-  removed: { text: "Stopped protecting that app. It's off your bill from now, with a credit for the unused time." },
-  "ends-later": { text: "Protection will end at the end of your current billing period. You won't be charged again." },
+  removed: { text: "Stopped monitoring that app. It's off your bill from now, with a credit for the unused time." },
+  "ends-later": { text: "Monitoring will end at the end of your current billing period. You won't be charged again." },
   error: { text: "We couldn't change that just now. Please try again in a minute.", bad: true },
 };
 
@@ -120,7 +120,7 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
       <section id="alerts" className="mt-10 scroll-mt-8 border-t border-zinc-800 pt-6">
         <h2 className="text-lg font-semibold">Alerts</h2>
         <p className="mt-2 text-sm text-zinc-400">
-          Apps with Protection are checked every day and on every code change. We only alert you when something new
+          Apps with Monitoring are checked every day and on every code change. We only alert you when something new
           appears or gets worse. Each alert links to the report and its fix prompt.
         </p>
         <Toast param="alerts" messages={ALERT_MESSAGES} />
@@ -249,8 +249,8 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
                   <span className="ml-2 text-zinc-400">
                     {p.plan === "monthly"
                       ? p.status === "active" || p.status === "trialing"
-                        ? "Protected"
-                        : `Protection (${p.status})`
+                        ? "Monitored"
+                        : `Monitoring (${p.status})`
                       : `One-off pass until ${new Date(p.paid_until as string).toLocaleDateString("en-GB", { dateStyle: "medium" })}`}
                   </span>
                 </span>
@@ -258,7 +258,7 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
                   <form action={stopProtecting}>
                     <input type="hidden" name="repo" value={p.repo as string} />
                     <SubmitButton pending="Stopping…" className="text-zinc-400 underline underline-offset-4 hover:text-white">
-                      Stop protecting
+                      Stop monitoring
                     </SubmitButton>
                   </form>
                 )}

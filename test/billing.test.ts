@@ -54,7 +54,7 @@ test("monthly plan is preferred, expired and cancelled plans don't count", async
   assert.equal(await activeEntitlement(db, "u1", "o/c"), null);
 });
 
-test("a full scan needs Protection, even the first one", async () => {
+test("a full scan needs Monitoring, even the first one", async () => {
   const { canScan } = await import("../src/lib/billing");
   const none = fakeDb({ scans: [], entitlements: [] }).db;
   assert.ok(!(await canScan(none, user("stranger"), "o/a")), "no free first scan");

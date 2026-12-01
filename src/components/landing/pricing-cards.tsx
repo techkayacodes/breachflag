@@ -15,7 +15,7 @@ const FREE = [
   "No sign-up, nothing uploaded",
 ];
 
-const PROTECTION = [
+const MONITORING = [
   "All 442 checks: your code, Git history, live site and an AI review of your policies",
   "A scan every time your code changes, so new issues are caught the same day",
   "A daily check of your live site, its trackers, headers and certificates",
@@ -69,7 +69,7 @@ export function PricingCards({ initial }: { initial: Currency }) {
           <List items={FREE} />
         </div>
         <div className="glass rounded-2xl p-6 ring-1 ring-red-600/60 sm:p-8">
-          <h3 className="text-2xl font-semibold">Protection</h3>
+          <h3 className="text-2xl font-semibold">Monitoring</h3>
           <p className="mt-4 flex items-baseline gap-2">
             <span className="text-5xl font-semibold tracking-tight">{priceLabel("monthly", currency)}</span>
             <span className="text-zinc-500">a month</span>
@@ -78,7 +78,7 @@ export function PricingCards({ initial }: { initial: Currency }) {
             For your first app, or {priceLabel("yearly", currency)} a year (about two months free). Each extra app is{" "}
             {priceLabel("monthly", currency, "extra")} a month ({priceLabel("yearly", currency, "extra")} a year).
           </p>
-          <List items={PROTECTION} />
+          <List items={MONITORING} />
           <p className="mt-6 text-sm text-zinc-500">
             Cancel any time from Settings. Cancel within 14 days and we&rsquo;ll refund your first payment in full.
           </p>
