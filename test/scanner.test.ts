@@ -65,6 +65,11 @@ test("second leaky web app: finds the new code checks", async () => {
   for (const widget of ["Intercom", "Freshchat", "Olark", "Gorgias", "Help Scout Beacon"]) {
     assert.ok(chatFinding.title.includes(widget), `expected CKS-16 to name ${widget}, got: ${chatFinding.title}`);
   }
+  const embedFinding = r.findings.find((f) => f.checkId === "CKS-20");
+  assert.ok(embedFinding, "expected CKS-20 finding");
+  for (const embed of ["YouTube videos", "Spotify embeds", "SoundCloud embeds", "TikTok embeds", "Loom videos", "Figma embeds", "CodePen embeds"]) {
+    assert.ok(embedFinding.detail.includes(embed), `expected CKS-20 to name ${embed}, got: ${embedFinding.detail}`);
+  }
 });
 
 test("no network means no vulnerability lookup", async () => {

@@ -19,6 +19,12 @@ export function Profile({ email }: { email: string }) {
       <a href="/help">click here</a>
       <p>Only 3 left in stock!</p>
       <iframe src="https://www.youtube.com/embed/abc" />
+      <iframe src="https://open.spotify.com/embed/track/abc" />
+      <iframe src="https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/1" />
+      <script src="https://www.tiktok.com/embed.js"></script>
+      <iframe src="https://www.loom.com/embed/abc" />
+      <iframe src="https://www.figma.com/embed?embed_host=share&url=https://www.figma.com/file/abc" />
+      <iframe src="https://codepen.io/team/embed/abc" />
       <script src="https://widget.intercom.io/widget/abc"></script>
       <script src="https://wchat.freshchat.com/js/widget.js"></script>
       <script src="https://static.olark.com/jsclient/loader.js"></script>
