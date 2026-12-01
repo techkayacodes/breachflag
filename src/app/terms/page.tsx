@@ -78,17 +78,20 @@ export default function TermsPage() {
       <H2>Plans and prices</H2>
       <List>
         <li>
-          <strong>Your first full scan:</strong> free, once per account,
-          including the fix prompt.
+          <strong>The quick check</strong> (<code>npx breachflag</code>): free.
+          It runs on your own computer and checks your code only.
         </li>
         <li>
           <strong>Protection:</strong> full scans of the apps you choose,
           including automatic re-scans when your code changes, daily checks and
           alerts, on one subscription. Your first app is £4.99 a month (or £49 a
           year) and each extra app is £3.99 a month (or £39 a year). In the euro
-          area it&apos;s €5.99 and €4.99 a month (€59 and €49 a year), and
-          everywhere else $5.99 and $4.99 a month ($59 and $49 a year). You pay
-          in the currency shown at checkout. When you add an app part-way
+          area it&apos;s €5.99 and €4.99 a month (€59 and €49 a year), in
+          Australia A$8.99 and A$6.99 a month (A$89 and A$69 a year), in Canada
+          C$7.99 and C$5.99 a month (C$79 and C$59 a year), and everywhere else
+          US$5.99 and US$4.99 a month (US$59 and US$49 a year). You can choose
+          any of these currencies before you first subscribe, and you pay in the
+          currency shown at checkout. When you add an app part-way
           through a billing period, you pay for the rest of that period on your
           next bill; when you remove one, you get a credit for the unused time.
           It renews every month or year on the date you subscribed until you

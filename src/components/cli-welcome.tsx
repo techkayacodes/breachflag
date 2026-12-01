@@ -55,7 +55,10 @@ export function CliWelcome() {
         >
           {repo ? `Run the full scan on ${repo}` : "Run the full scan"}
         </button>
-        <span className="text-sm text-zinc-400">Your first full scan is free. Sign in with GitHub and it starts by itself.</span>
+        <span className="text-sm text-zinc-400">
+          Sign in with GitHub and start Protection, and the full scan begins straight away.{" "}
+          <a href="#pricing" className="underline underline-offset-4 hover:text-white">See pricing</a>
+        </span>
       </form>
       <TermsNote className="mt-3" />
     </div>

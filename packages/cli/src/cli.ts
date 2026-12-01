@@ -119,7 +119,7 @@ export function fullScanIntro(o: { checksRun: number; issues: number; high: numb
     "    • public records and known-vulnerable packages",
     ...(t ? ["", `  {yellow:→} ${t}`] : []),
     "",
-    `  {bold:Run the other ${left} checks (your first full scan is free):}`,
+    `  {bold:Run the other ${left} checks with a full scan:}`,
     `  {bold:${o.url}}`,
     `  {dim:${o.repo ? `Sign in with GitHub and it starts on ${o.repo} by itself.` : "Sign in with GitHub and pick your app."} Or run npx breachflag --full.}`,
   ];
@@ -130,7 +130,7 @@ export function fullScanOutro(o: { checksRun: number; issues: number; url: strin
   const left = CATALOG.length - o.checksRun;
   return [
     "{dim:──────────────────────────────────────────────────────────────}",
-    `${o.issues ? `${o.issues} issue${o.issues === 1 ? "" : "s"} found. ` : ""}{bold:${left} checks still to run}, first full scan free: {bold:${o.url}}`,
+    `${o.issues ? `${o.issues} issue${o.issues === 1 ? "" : "s"} found. ` : ""}{bold:${left} checks still to run} in the full scan: {bold:${o.url}}`,
     "{dim:Automated checks, not legal advice.}",
   ];
 }

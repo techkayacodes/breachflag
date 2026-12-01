@@ -54,16 +54,15 @@ test("monthly plan is preferred, expired and cancelled plans don't count", async
   assert.equal(await activeEntitlement(db, "u1", "o/c"), null);
 });
 
-test("first full scan is free, then a plan is needed; failed scans don't count", async () => {
-  const { canScan, firstScanFree } = await import("../src/lib/billing");
+test("a full scan needs Protection, even the first one", async () => {
+  const { canScan } = await import("../src/lib/billing");
   const none = fakeDb({ scans: [], entitlements: [] }).db;
-  assert.ok(await firstScanFree(none, "u1"));
-  assert.ok(await canScan(none, user("stranger"), "o/a"));
-  const failedOnly = fakeDb({ scans: [{ user_id: "u1", status: "failed" }], entitlements: [] }).db;
-  assert.ok(await canScan(failedOnly, user("stranger"), "o/a"));
-  const scanned = fakeDb({ scans: [{ user_id: "u1", status: "done" }], entitlements: [] }).db;
-  assert.ok(!(await firstScanFree(scanned, "u1")));
-  assert.ok(!(await canScan(scanned, user("stranger"), "o/a")));
+  assert.ok(!(await canScan(none, user("stranger"), "o/a")), "no free first scan");
+  const paid = fakeDb({
+    scans: [],
+    entitlements: [{ user_id: "u1", repo: "o/a", plan: "monthly", status: "active", paid_until: "2999-01-01T00:00:00.000Z" }],
+  }).db;
+  assert.ok(await canScan(paid, user("stranger"), "o/a"));
 });
 
 test("prices: first app and extra apps, in pounds, euros and dollars", async () => {
@@ -73,7 +72,9 @@ test("prices: first app and extra apps, in pounds, euros and dollars", async () 
   assert.equal(currencyForCountry(null), "gbp", "unknown country pays in pounds");
   assert.equal(currencyForCountry("de"), "eur");
   assert.equal(currencyForCountry("US"), "usd");
-  assert.equal(currencyForCountry("CA"), "usd");
+  assert.equal(currencyForCountry("CA"), "cad");
+  assert.equal(currencyForCountry("AU"), "aud");
+  assert.equal(currencyForCountry("NZ"), "usd");
   assert.equal(priceLabel("monthly", "gbp"), "£4.99");
   assert.equal(priceLabel("yearly", "gbp"), "£49");
   assert.equal(priceLabel("monthly", "gbp", "extra"), "£3.99");
@@ -81,7 +82,18 @@ test("prices: first app and extra apps, in pounds, euros and dollars", async () 
   assert.equal(priceLabel("monthly", "usd"), "$5.99");
   assert.equal(priceLabel("monthly", "eur", "extra"), "€4.99");
   assert.equal(PRICES.usd.extra.yearly, 4900);
+  assert.equal(priceLabel("monthly", "aud"), "A$8.99");
+  assert.equal(priceLabel("yearly", "aud", "extra"), "A$69");
+  assert.equal(priceLabel("monthly", "cad"), "C$7.99");
+  assert.equal(priceLabel("yearly", "cad", "extra"), "C$59");
   assert.equal(lookupKey("extra", "monthly", "gbp"), "breachflag_protection_extra_monthly_gbp");
+});
+
+test("currency: a visitor's choice wins over their country", async () => {
+  const { visitorCurrency } = await import("../src/lib/billing");
+  assert.equal(visitorCurrency("GB", "aud"), "aud");
+  assert.equal(visitorCurrency("CA", null), "cad");
+  assert.equal(visitorCurrency("US", "nonsense"), "usd", "an unknown choice is ignored");
 });
 
 test("bundle: one subscription, first app plus extras", async () => {

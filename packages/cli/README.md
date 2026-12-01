@@ -36,7 +36,7 @@ npx breachflag --no-telemetry  # don't send anonymous usage counts (or set DO_NO
 | Public record and package vulnerability checks | | ✅ |
 | One prompt that fixes everything | | ✅ |
 | Daily monitoring and alerts | | ✅ |
-| Price | Free forever | First full scan free. Then £4.99 a month (£49 a year) for your first app, £3.99 (£39) for each extra one |
+| Price | Free forever | £4.99 a month (£49 a year) for your first app, £3.99 (£39) for each extra one |
 
 
 Automated checks, not legal advice. MIT licensed. Source: [github.com/thomaslrw/breachflag](https://github.com/thomaslrw/breachflag)
