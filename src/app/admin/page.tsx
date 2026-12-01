@@ -120,7 +120,7 @@ async function BusinessStats({ stats }: { stats: Stats }) {
         <Tile label="Accounts" value={n(totalUsers)} sub={`${n(b.scanningUsers)} have scanned`} />
         <Tile label="GitHub connections" value={n(installs.count ?? 0)} />
         <Tile label="Apps scanned (full)" value={n(b.apps)} />
-        <Tile label="Apps protected" value={n(paid.length)} sub={`${n(payingUsers)} paying customers`} />
+        <Tile label="Apps monitored" value={n(paid.length)} sub={`${n(payingUsers)} paying customers`} />
         <Tile label="Sign-up to paid" value={`${totalUsers ? Math.round((payingUsers / totalUsers) * 100) : 0}%`} sub="of all accounts" />
         <Tile
           label="Monthly revenue"

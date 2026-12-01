@@ -253,8 +253,8 @@ async function origin(): Promise<string> {
   return `${h.get("x-forwarded-proto") ?? "https"}://${h.get("x-forwarded-host") ?? h.get("host")}`;
 }
 
-// Starts Protection: Stripe Checkout for the first app. Users who already
-// have Protection add apps with addToProtection instead, on the same bill.
+// Starts Monitoring: Stripe Checkout for the first app. Users who already
+// have Monitoring add apps with addToProtection instead, on the same bill.
 export async function startCheckout(formData: FormData) {
   const supabase = await createClient();
   const {
@@ -287,7 +287,7 @@ export async function startCheckout(formData: FormData) {
       custom_text: {
         terms_of_service_acceptance: {
           message:
-            "I agree to the [Terms](https://breachflag.com/terms) and ask for Protection to start straight away. If I cancel within 14 days of first subscribing, I can ask for a full refund of that first payment.",
+            "I agree to the [Terms](https://breachflag.com/terms) and ask for Monitoring to start straight away. If I cancel within 14 days of first subscribing, I can ask for a full refund of that first payment.",
         },
       },
       success_url: `${base}/dashboard/buy/success?session_id={CHECKOUT_SESSION_ID}`,
@@ -300,7 +300,7 @@ export async function startCheckout(formData: FormData) {
   redirect(url ?? `/dashboard/buy?repo=${encodeURIComponent(repo)}&error=checkout`);
 }
 
-// Adds an app to the user's existing Protection. The lower extra-app price is
+// Adds an app to the user's existing Monitoring. The lower extra-app price is
 // prorated onto their next bill, so there's no second checkout.
 export async function addToProtection(formData: FormData) {
   const supabase = await createClient();
@@ -330,7 +330,7 @@ export async function addToProtection(formData: FormData) {
   redirect(`/dashboard/app/${repo}?billing=added`);
 }
 
-// Stops protecting one app.
+// Stops monitoring one app.
 export async function stopProtecting(formData: FormData) {
   const supabase = await createClient();
   const {

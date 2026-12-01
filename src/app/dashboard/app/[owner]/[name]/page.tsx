@@ -50,7 +50,7 @@ async function Overview({ params }: { params: AppParams }) {
   return (
     <section>
       {running && <AutoRefresh every={4000} />}
-      <Toast param="billing" messages={{ added: { text: "Protected. It's on your bill at the extra-app price, and scans automatically from now on." } }} />
+      <Toast param="billing" messages={{ added: { text: "Added to Monitoring. It's on your bill at the extra-app price, and scans automatically from now on." } }} />
       <PageHeader
         title={name}
         sub={
@@ -80,7 +80,7 @@ async function Overview({ params }: { params: AppParams }) {
         {watched ? "Watched: checked daily and on every code change" : "Only scanned when you ask"}
         {!watched && (
           <Link href={`/dashboard/buy?repo=${encodeURIComponent(repo)}`} className="text-zinc-200 underline decoration-red-600 underline-offset-2">
-            Turn on Protection
+            Turn on Monitoring
           </Link>
         )}
       </p>
@@ -244,7 +244,7 @@ function Setup({
     },
     { done: alerts, label: "Turn on alerts", href: "/dashboard/settings#alerts" },
     { done: agent, label: "Connect your coding agent", href: "/dashboard/settings#agents" },
-    ...(billingOn() ? [{ done: watched, label: "Keep it watched with Protection", href: `/dashboard/buy?repo=${encodeURIComponent(repo)}` }] : []),
+    ...(billingOn() ? [{ done: watched, label: "Keep it checked with Monitoring", href: `/dashboard/buy?repo=${encodeURIComponent(repo)}` }] : []),
   ];
   const left = steps.filter((s) => !s.done).length;
   return (

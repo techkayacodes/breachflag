@@ -77,7 +77,7 @@ const READ_ONLY = [
 const STEPS = [
   {
     title: "Connect GitHub",
-    text: "Sign in, choose the repository your app lives in and start Protection. Access is read-only, and you pick exactly which repositories we see.",
+    text: "Sign in, choose the repository your code lives in and start Monitoring. Access is read-only, and you pick exactly which repositories we see.",
   },
   {
     title: "We run every check",
@@ -228,7 +228,7 @@ export default function Home() {
                 Read-only. BreachFlag never changes your code or settings.
               </p>
               <p className="mt-2 text-sm text-zinc-400">
-                Full scans and Protection from{" "}
+                Full scans and Monitoring from{" "}
                 <Suspense fallback="£4.99">
                   <FromPrice />
                 </Suspense>{" "}
@@ -461,7 +461,7 @@ export default function Home() {
         <div className={`${CONTAINER} py-20 sm:py-28`}>
           <h2 className={`max-w-2xl ${H2}`}>Your app changes every day. So do the risks.</h2>
           <p className="mt-4 max-w-2xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
-            A one-off check only tells you about today. Protection checks again
+            A one-off check only tells you about today. Monitoring checks again
             every time something changes, and only tells you when there&rsquo;s
             something new to fix.
           </p>
@@ -480,7 +480,7 @@ export default function Home() {
         <div className={`${CONTAINER} py-20 sm:py-28`}>
           <h2 className={`max-w-2xl ${H2}`}>Pricing</h2>
           <p className="mt-4 max-w-2xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
-            Start with the free quick check. Protection runs every check on
+            Start with the free quick check. Monitoring runs every check on
             your apps and keeps watching them, on one subscription.
           </p>
           <Suspense fallback={<PricingCards initial="gbp" />}>

@@ -93,11 +93,11 @@ export function agentReport(o: {
           "1. One line with the totals, then the issues table above as a markdown table, exactly as shown. If it has more than 10 rows, show the high ones and say how many medium and low there are.",
           `2. A short "Do first" line.${first ? ` Suggested: ${first}` : ""}`,
           "3. An offer to fix the high issues now, one by one. Don't change any code until the user says yes. When fixing, use the details above, and list any keys the user must rotate.",
-          `4. One line saying ${o.left} more checks (Git history, the live site, an AI review of the privacy policy and terms) run in the full scan with BreachFlag Protection: ${o.url}`,
+          `4. One line saying ${o.left} more checks (Git history, the live site, an AI review of the privacy policy and terms) run in the full scan with BreachFlag Monitoring: ${o.url}`,
         ]
       : [
           "Please tell the user the quick checks found no issues, and that this only covered their code.",
-          `Mention that ${o.left} more checks (Git history, the live site, an AI review of the privacy policy and terms) run in the full scan with BreachFlag Protection: ${o.url}`,
+          `Mention that ${o.left} more checks (Git history, the live site, an AI review of the privacy policy and terms) run in the full scan with BreachFlag Monitoring: ${o.url}`,
         ]),
     "Keep the reply short. BreachFlag runs automated checks; it isn't legal advice.",
     "",

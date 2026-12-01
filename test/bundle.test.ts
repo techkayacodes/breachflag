@@ -1,4 +1,4 @@
-// Adding and removing apps on one Protection subscription, against a
+// Adding and removing apps on one Monitoring subscription, against a
 // stand-in Stripe and database.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -133,7 +133,7 @@ test("bundle: the confirmation email covers what, price, renewal, refund and can
   try {
     const bundle = (await protectionBundle(fakeDb([paid("o/a")]), "u1"))!;
     const mail = addedAppEmail({ repo: "o/b", bundle, appsAfter: 2, site: "https://breachflag.com" });
-    assert.match(mail.subject, /b is now protected/);
+    assert.match(mail.subject, /b is now monitored/);
     assert.match(mail.text, /£3\.99 a month for this app/);
     assert.match(mail.text, /now £8\.98 a month for 2 apps/);
     assert.match(mail.text, /within 14 days/);
