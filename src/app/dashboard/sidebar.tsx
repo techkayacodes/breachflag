@@ -117,6 +117,9 @@ function Nav({ apps, login, signOut, onNavigate }: Props & { onNavigate?: () => 
         <Link href="/dashboard" onClick={onNavigate} aria-current={path === "/dashboard" ? "page" : undefined} className={item(path === "/dashboard")}>
           All apps
         </Link>
+        <Link href="/dashboard/rules" onClick={onNavigate} aria-current={path.startsWith("/dashboard/rules") ? "page" : undefined} className={item(path.startsWith("/dashboard/rules"))}>
+          Rule changes
+        </Link>
         <Link href="/dashboard/settings" onClick={onNavigate} aria-current={path.startsWith("/dashboard/settings") ? "page" : undefined} className={item(path.startsWith("/dashboard/settings"))}>
           Settings
         </Link>

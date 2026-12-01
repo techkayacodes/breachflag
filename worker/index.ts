@@ -8,6 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { runScan, UserFacingError, type ScanRow } from "./run-scan";
 import { queueDailyScans } from "./watch";
 import { sendWeeklyEmails } from "./notify";
+import { runRegulationUpdates } from "./regulations";
 
 // Error tracking with Sentry. Only unexpected errors are sent,
 // tagged with the scan id, never repository contents.
@@ -87,6 +88,13 @@ async function main() {
         .catch((e) => {
           log("weekly email failed", { error: String(e) });
           report(e, "weekly-email");
+        });
+      // Runs at most once a day; the check lives in the database.
+      await runRegulationUpdates(db)
+        .then((n) => n && log("published rule changes", { count: n }))
+        .catch((e) => {
+          log("rule changes failed", { error: String(e) });
+          report(e, "rule-changes");
         });
     }
     if (Date.now() - lastStuckCheck > 60_000) {
