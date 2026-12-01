@@ -5,8 +5,10 @@ import { revalidatePath } from "next/cache";
 import { listInstallationRepos, uninstall } from "@/lib/github/app";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { queueScan } from "@/lib/scans";
+import { sendEmail } from "@/lib/email";
 import {
   addAppToBundle,
+  addedAppEmail,
   canScan,
   checkoutCurrency,
   customerFor,
@@ -306,16 +308,22 @@ export async function addToProtection(formData: FormData) {
   if (!user) redirect("/login");
   const repo = String(formData.get("repo") ?? "");
   if (!(await ownsRepo(repo))) redirect("/dashboard");
+  // The customer must ask for it to start straight away (the box isn't ticked for them).
+  if (formData.get("consent") !== "yes") redirect(`/dashboard/buy?repo=${encodeURIComponent(repo)}&error=consent`);
   const admin = createAdminClient();
   const bundle = await protectionBundle(admin, user.id).catch(() => null);
   if (!bundle) redirect(`/dashboard/buy?repo=${encodeURIComponent(repo)}`);
   let ok = true;
   try {
-    await addAppToBundle(admin, user.id, bundle, repo);
+    await addAppToBundle(admin, user.id, bundle, repo, new Date());
   } catch {
     ok = false;
   }
   if (!ok) redirect(`/dashboard/buy?repo=${encodeURIComponent(repo)}&error=add`);
+  if (user.email) {
+    const mail = addedAppEmail({ repo, bundle, appsAfter: bundle.repos.length + 1, site: await origin() });
+    await sendEmail(user.email, mail.subject, mail.text);
+  }
   revalidatePath("/dashboard", "layout");
   redirect(`/dashboard/app/${repo}?billing=added`);
 }

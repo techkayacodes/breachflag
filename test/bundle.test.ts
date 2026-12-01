@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type Stripe from "stripe";
-import { addAppToBundle, protectionBundle, removeApp, setStripeClient } from "../src/lib/billing";
+import { addAppToBundle, addedAppEmail, protectionBundle, removeApp, setStripeClient } from "../src/lib/billing";
 
 type Row = Record<string, unknown>;
 
@@ -55,9 +55,11 @@ function fakeStripe() {
     items: { data: [{ id: "si_first", quantity: 1, price: price("first"), current_period_end: 2_000_000_000 }] as Row[] },
   };
   const calls: string[] = [];
+  const charges: string[] = [];
   const s = {
     sub,
     calls,
+    charges,
     subscriptions: {
       retrieve: async () => sub,
       update: async (_id: string, p: Row) => {
@@ -69,10 +71,12 @@ function fakeStripe() {
     subscriptionItems: {
       create: async (p: Row) => {
         calls.push(`item.create qty=${p.quantity}`);
+        charges.push(`${p.proration_behavior}/${p.payment_behavior}`);
         sub.items.data.push({ id: "si_extra", quantity: p.quantity, price: price("extra"), current_period_end: 2_000_000_000 });
       },
       update: async (id: string, p: Row) => {
         calls.push(`item.update qty=${p.quantity}`);
+        if (p.payment_behavior) charges.push(`${p.proration_behavior}/${p.payment_behavior}`);
         sub.items.data.find((i) => i.id === id)!.quantity = p.quantity;
       },
       del: async (id: string) => {
@@ -95,14 +99,19 @@ test("bundle: adding apps grows the extra quantity, removing shrinks it, the las
     let bundle = await protectionBundle(db, "u1");
     assert.deepEqual(bundle?.repos, ["o/a"]);
 
-    await addAppToBundle(db, "u1", bundle!, "o/b");
+    const consent = new Date("2026-12-01T10:00:00Z");
+    await addAppToBundle(db, "u1", bundle!, "o/b", consent);
     assert.deepEqual(s.calls, ["item.create qty=1"], "second app adds one extra");
     bundle = await protectionBundle(db, "u1");
-    await addAppToBundle(db, "u1", bundle!, "o/c");
+    await addAppToBundle(db, "u1", bundle!, "o/c", consent);
     assert.equal(s.calls.at(-1), "item.update qty=2");
-    await addAppToBundle(db, "u1", (await protectionBundle(db, "u1"))!, "o/c");
+    await addAppToBundle(db, "u1", (await protectionBundle(db, "u1"))!, "o/c", consent);
     assert.equal(s.calls.length, 2, "adding the same app twice does nothing");
     assert.deepEqual(db.entitlements.map((r) => r.repo).sort(), ["o/a", "o/b", "o/c"]);
+    assert.deepEqual(s.charges, ["always_invoice/error_if_incomplete", "always_invoice/error_if_incomplete"], "charged now, or not at all");
+    const added = db.entitlements.find((r) => r.repo === "o/b");
+    assert.equal(added?.consent_at, consent.toISOString(), "consent is recorded");
+    assert.equal(added?.terms_version, "2026-11-30");
 
     assert.equal(await removeApp(db, "u1", "o/c"), "removed");
     assert.equal(s.calls.at(-1), "item.update qty=1");
@@ -113,6 +122,23 @@ test("bundle: adding apps grows the extra quantity, removing shrinks it, the las
     assert.deepEqual(db.entitlements.map((r) => r.repo), ["o/a"], "the last app stays protected until the period ends");
     assert.equal(await protectionBundle(db, "u1"), null, "an ending subscription can't take new apps");
     assert.equal(await removeApp(db, "u1", "o/zzz"), "none");
+  } finally {
+    setStripeClient(undefined);
+  }
+});
+
+test("bundle: the confirmation email covers what, price, renewal, refund and cancelling", async () => {
+  const s = fakeStripe();
+  setStripeClient(s as unknown as Stripe);
+  try {
+    const bundle = (await protectionBundle(fakeDb([paid("o/a")]), "u1"))!;
+    const mail = addedAppEmail({ repo: "o/b", bundle, appsAfter: 2, site: "https://breachflag.com" });
+    assert.match(mail.subject, /b is now protected/);
+    assert.match(mail.text, /£3\.99 a month for this app/);
+    assert.match(mail.text, /now £8\.98 a month for 2 apps/);
+    assert.match(mail.text, /within 14 days/);
+    assert.match(mail.text, /dashboard\/settings#billing/);
+    assert.match(mail.text, /breachflag\.com\/terms/);
   } finally {
     setStripeClient(undefined);
   }
