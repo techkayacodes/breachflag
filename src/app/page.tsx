@@ -12,6 +12,7 @@ import { HeroScan } from "@/components/landing/hero-scan";
 import { SlotText } from "@/components/landing/slot-text";
 import { AgentChat } from "@/components/landing/agent-chat";
 import { FromPrice, Pricing, PricingCards } from "@/components/landing/pricing";
+import { GitHubStar } from "@/components/github-star";
 
 // Black, white and greys, with red kept for high-severity issues and small accents.
 
@@ -171,6 +172,7 @@ export default function Home() {
               BreachFlag
             </Link>
             <div className="flex items-center gap-1">
+            <GitHubStar />
             <a
               href="#pricing"
               className="rounded-lg px-3 py-1.5 text-sm text-zinc-400 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
