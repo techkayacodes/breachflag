@@ -11,6 +11,7 @@ import { CATALOG, PILLARS } from "@/lib/catalog";
 import { HeroScan } from "@/components/landing/hero-scan";
 import { SlotText } from "@/components/landing/slot-text";
 import { AgentChat } from "@/components/landing/agent-chat";
+import { Pricing, PricingCards } from "@/components/landing/pricing";
 
 // Black, white and greys, with red kept for high-severity issues and small accents.
 
@@ -141,12 +142,20 @@ export default function Home() {
               <LogoMark height={16} />
               BreachFlag
             </Link>
+            <div className="flex items-center gap-1">
+            <a
+              href="#pricing"
+              className="rounded-lg px-3 py-1.5 text-sm text-zinc-400 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+            >
+              Pricing
+            </a>
             <Link
               href="/login"
               className="rounded-lg px-3 py-1.5 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 glass-button"
             >
               Sign in
             </Link>
+            </div>
           </nav>
         </div>
         <div className={`${CONTAINER} pb-8 sm:pb-12`}>
@@ -158,7 +167,7 @@ export default function Home() {
               </Suspense>
               <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-zinc-800 px-3 py-1 text-sm text-zinc-400">
                 <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-600" />
-                Beta: still being built
+                Your first full scan is free
               </p>
               <h1 className="text-[2.6rem] leading-[1.04] font-semibold min-[380px]:text-5xl tracking-tight sm:text-6xl lg:text-[2.6rem] lg:whitespace-nowrap xl:text-[2.95rem]">
                 Your software works.
@@ -395,10 +404,10 @@ export default function Home() {
             </p>
           </div>
           <div>
-            <h2 className={H2}>In beta, and still being built</h2>
+            <h2 className={H2}>New, and getting better every week</h2>
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
-              BreachFlag is new and changing every week. Checks are being added
-              and tuned, so some results may change between scans. If something
+              BreachFlag is new. Checks are added and tuned every week, so some
+              results may change between scans. If something
               looks wrong or you have an idea, email{" "}
               <a
                 href="mailto:contact@breachflag.com"
@@ -409,6 +418,26 @@ export default function Home() {
               . Every message gets read.
             </p>
           </div>
+        </div>
+      </section>
+
+      <section id="pricing" className="scroll-mt-8">
+        <div className={`${CONTAINER} py-20 sm:py-28`}>
+          <h2 className={`max-w-2xl ${H2}`}>Pricing</h2>
+          <p className="mt-4 max-w-2xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
+            Try it on one app for free. Keep it watching your apps with
+            Protection, on one subscription.
+          </p>
+          <Suspense fallback={<PricingCards currency="gbp" />}>
+            <Pricing />
+          </Suspense>
+          <p className="mt-6 text-sm text-zinc-500">
+            Prices include VAT where it applies. Full details are in the{" "}
+            <Link href="/terms" className="underline underline-offset-4 hover:text-zinc-300">
+              terms
+            </Link>
+            .
+          </p>
         </div>
       </section>
 
