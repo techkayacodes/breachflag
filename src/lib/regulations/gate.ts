@@ -85,3 +85,37 @@ export function affects(areas: string[], results: Record<string, string> | null 
   if (!areas.length) return false;
   return Object.entries(results).some(([id, r]) => r !== "na" && areas.includes(id.split("-")[0]));
 }
+
+export type DatedUpdate = RegulationUpdate & { days_until: number | null };
+
+const DAY = 86_400_000;
+const dayStart = (iso: string) => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
+
+/** Adds how many days until each change takes effect (null if no date or already in effect). */
+export function withCountdown(items: RegulationUpdate[], now: Date): DatedUpdate[] {
+  const today = dayStart(now.toISOString());
+  return items.map((i) => {
+    const d = i.effective_on ? Math.round((dayStart(i.effective_on) - today) / DAY) : null;
+    return { ...i, days_until: d !== null && d > 0 ? d : null };
+  });
+}
+
+/** Splits changes into ones still to take effect (soonest first) and the rest (newest first). */
+export function splitUpcoming(items: DatedUpdate[]): { upcoming: DatedUpdate[]; latest: DatedUpdate[] } {
+  const upcoming = items.filter((i) => i.days_until !== null).sort((a, b) => a.days_until! - b.days_until!);
+  const latest = items.filter((i) => i.days_until === null).sort((a, b) => b.published_on.localeCompare(a.published_on));
+  return { upcoming, latest };
+}
+
+/**
+ * The one change for the banner at the top of the site: something taking
+ * effect in the next 30 days (soonest first), otherwise anything published
+ * in the last 14 days, otherwise nothing.
+ */
+export function pickBanner(items: DatedUpdate[], now: Date): { kind: "upcoming" | "new"; item: DatedUpdate } | null {
+  const soon = items.filter((i) => i.days_until !== null && i.days_until <= 30).sort((a, b) => a.days_until! - b.days_until!)[0];
+  if (soon) return { kind: "upcoming", item: soon };
+  const cutoff = dayStart(now.toISOString()) - 14 * DAY;
+  const fresh = items.filter((i) => dayStart(i.published_on) >= cutoff).sort((a, b) => b.published_on.localeCompare(a.published_on))[0];
+  return fresh ? { kind: "new", item: fresh } : null;
+}

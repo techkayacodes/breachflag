@@ -1,9 +1,9 @@
-import type { RegulationUpdate } from "@/lib/regulations/gate";
-import { formatDay } from "@/lib/regulations/load";
+import type { DatedUpdate } from "@/lib/regulations/gate";
+import { countdown, formatDay } from "@/lib/regulations/load";
 import { areaOf } from "@/lib/areas";
 
 // One rule change: date, region, title, summary and its sources.
-export function RuleChange({ item, children }: { item: RegulationUpdate; children?: React.ReactNode }) {
+export function RuleChange({ item, children }: { item: DatedUpdate; children?: React.ReactNode }) {
   return (
     <article className="glass flex flex-col rounded-2xl p-6">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-500">
@@ -13,8 +13,13 @@ export function RuleChange({ item, children }: { item: RegulationUpdate; childre
         {item.effective_on && (
           <>
             <span aria-hidden="true">·</span>
-            <span>Takes effect {formatDay(item.effective_on)}</span>
+            <span>
+              {item.days_until ? "Takes effect" : "In effect from"} {formatDay(item.effective_on)}
+            </span>
           </>
+        )}
+        {item.days_until !== null && (
+          <span className="rounded-full border border-red-600/50 px-2 py-0.5 text-red-400">{countdown(item.days_until)}</span>
         )}
       </p>
       <h3 className="mt-3 font-semibold leading-snug">{item.title}</h3>

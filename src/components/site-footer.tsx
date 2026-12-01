@@ -19,6 +19,9 @@ export function SiteFooter() {
           <Link href="/guides" className="underline-offset-4 hover:underline">
             Guides
           </Link>
+          <Link href="/rule-changes" className="underline-offset-4 hover:underline">
+            Rule changes
+          </Link>
           <Link href="/privacy" className="underline-offset-4 hover:underline">
             Privacy
           </Link>
