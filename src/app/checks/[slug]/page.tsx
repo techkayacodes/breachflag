@@ -47,7 +47,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function CheckPage({ params }: { params: Promise<{ slug: string }> }) {
   const found = resolve((await params).slug);
-  if (!found) notFound();
+  if (!found) notFound(); // ID addresses of written-up checks redirect in next.config.ts
   const { item, guide } = found;
 
   return (

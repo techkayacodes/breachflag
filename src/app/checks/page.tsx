@@ -4,6 +4,7 @@ import { AREAS } from "@/lib/areas";
 import { CATALOG, PILLARS } from "@/lib/catalog";
 import { checkPath } from "@/lib/check-guides";
 import Link from "next/link";
+import { ScanCta } from "@/components/scan-cta";
 
 export const metadata: Metadata = {
   title: "Every check we run | BreachFlag",
@@ -69,6 +70,7 @@ export default function ChecksPage() {
           })}
         </section>
       ))}
+      <ScanCta />
     </LegalPage>
   );
 }

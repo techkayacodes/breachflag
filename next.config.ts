@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { CHECK_GUIDES } from "./src/lib/check-guides";
 
 // Content Security Policy: where the site may load scripts, styles, images
 // and connections from. Next.js and the theme use small inline scripts and
@@ -34,6 +35,13 @@ const SECURITY_HEADERS = [
 const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+  },
+  // Written-up checks live at a keyword address; their ID addresses
+  // (/checks/KEY-01 or /checks/key-01) forward there permanently.
+  async redirects() {
+    return CHECK_GUIDES.flatMap((g) =>
+      [g.id, g.id.toLowerCase()].map((id) => ({ source: `/checks/${id}`, destination: `/checks/${g.slug}`, permanent: true })),
+    );
   },
   async rewrites() {
     return [{ source: "/.well-known/security.txt", destination: "/api/security-txt" }];

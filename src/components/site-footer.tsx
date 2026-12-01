@@ -6,7 +6,13 @@ export function SiteFooter() {
   return (
     <footer className="py-8 text-sm text-zinc-500">
       <div className={`${CONTAINER} flex flex-col gap-3`}>
-        <nav aria-label="Legal" className="flex gap-4">
+        <nav aria-label="Site" className="flex flex-wrap gap-x-4 gap-y-2">
+          <Link href="/#pricing" className="underline-offset-4 hover:underline">
+            Pricing
+          </Link>
+          <Link href="/sample-report" className="underline-offset-4 hover:underline">
+            Sample report
+          </Link>
           <Link href="/checks" className="underline-offset-4 hover:underline">
             Every check
           </Link>
