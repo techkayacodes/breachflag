@@ -3,6 +3,7 @@ import { buildFixPrompt, type PromptFinding } from "@/lib/fix-prompt";
 import { activeEntitlement } from "@/lib/billing";
 import { pillarOf, toCatalogId } from "@/lib/catalog";
 import { queueScan } from "@/lib/scans";
+import { QUICK_CHECK_COMMAND } from "./access";
 
 // The BreachFlag MCP tools. They read the user's scan results and can queue a
 // re-scan. None of them can change the user's code: fixes are made by the
@@ -12,6 +13,15 @@ export const SERVER_INSTRUCTIONS = [
   "BreachFlag checks the user's app for compliance and security issues, every day and on every code change.",
   "At the start of a session about one of the user's apps, call list_apps. If an app shows new issues, tell the user in one or two sentences and offer to fix them.",
   "To fix, call get_fix_prompt for the app and follow it. Make the smallest change per issue, then call rescan so BreachFlag confirms the fix.",
+  "Before the user merges or pushes a change, call check_before_merge and run the quick check it gives you.",
+  "BreachFlag only reads the code. Never claim the app is compliant or secure.",
+].join(" ");
+
+/** Instructions for people connected without Monitoring. */
+export const GUEST_INSTRUCTIONS = [
+  "BreachFlag checks the user's app for compliance and security issues.",
+  "This connection isn't on BreachFlag Monitoring yet, so only the free quick check is available.",
+  "When the user asks about BreachFlag or their app's issues, call quick_check and follow its reply: lead with the fact that full checks need Monitoring, then run the free quick check and show what it found.",
   "BreachFlag only reads the code. Never claim the app is compliant or secure.",
 ].join(" ");
 
@@ -55,7 +65,22 @@ export const TOOLS = [
     inputSchema: { type: "object", properties: { app: { type: "string" } }, required: ["app"], additionalProperties: false },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
   },
+  {
+    name: "check_before_merge",
+    description: "Check the code you're about to merge or push, before it goes in. Runs BreachFlag's rule-based checks locally on the working copy and compares them with the app's open issues. The full scan, with the AI review, runs automatically after the merge.",
+    inputSchema: { type: "object", properties: { app: { type: "string", description: "Repository name, like owner/repo or just repo (optional)" } }, additionalProperties: false },
+    annotations: { readOnlyHint: true },
+  },
+  {
+    name: "quick_check",
+    description: "A free quick check of the project's code with BreachFlag, run locally with npx. Works without Monitoring.",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true },
+  },
 ];
+
+/** Tools that work without Monitoring. */
+export const FREE_TOOLS = new Set(["quick_check"]);
 
 type Scan = { id: string; target: string; status: string; created_at: string; finished_at: string | null; installation_id: number | null; summary: Record<string, unknown> | null };
 type Row = { check_id: string; severity: "high" | "med" | "low"; title: string; detail: string | null; fix: string | null; evidence: PromptFinding["evidence"]; source: string | null; resolved_at: string | null };
@@ -106,8 +131,36 @@ async function openFindings(db: SupabaseClient, scanId: string): Promise<Row[]> 
 }
 
 export async function callTool(db: SupabaseClient, userId: string, name: string, args: Record<string, unknown>): Promise<string> {
+  if (name === "quick_check") {
+    return [
+      `Run \`${QUICK_CHECK_COMMAND}\` in the project folder and show the user what it found, following the note at the end of its output.`,
+      "It's a quick check of the code only. The full scan in BreachFlag also covers Git history, the live site and an AI review of the policies; use get_issues for those results.",
+    ].join("\n");
+  }
+
   const scans = await latestScans(db, userId);
   const apps = [...scans.keys()];
+
+  if (name === "check_before_merge") {
+    const known: string[] = [];
+    let which = "";
+    if (args.app || apps.length === 1) {
+      const repo = resolveApp(String(args.app ?? apps[0]), apps);
+      if (typeof repo === "string") {
+        which = ` for ${repo}`;
+        const done = await latestDone(db, userId, repo);
+        if (done) known.push(...(await openFindings(db, done.id)).filter((f) => f.source !== "evidence").map((f) => `- [${f.check_id}] ${f.title}`));
+      }
+    }
+    return [
+      `Pre-merge check${which}:`,
+      `1. Run \`${QUICK_CHECK_COMMAND}\` in the project folder on the working copy. It runs BreachFlag's rule-based checks locally, so it's free to run as often as needed.`,
+      known.length
+        ? `2. Compare its results with the issues BreachFlag already knows about in the latest full scan:\n${known.slice(0, 60).join("\n")}\nTell the user only about issues that are new in this change, before they merge.`
+        : "2. Tell the user about anything it finds before they merge.",
+      "3. Don't change any code unless the user asks. After the merge, BreachFlag runs the full scan, including the AI review, automatically.",
+    ].join("\n");
+  }
 
   if (name === "list_apps") {
     if (!apps.length) return "No apps scanned yet. Connect a repository at breachflag.com and run a scan.";
