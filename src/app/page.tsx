@@ -13,6 +13,7 @@ import { SlotText } from "@/components/landing/slot-text";
 import { AgentChat } from "@/components/landing/agent-chat";
 import { FromPrice, Pricing, PricingCards } from "@/components/landing/pricing";
 import { GitHubStar } from "@/components/github-star";
+import { RecentRuleChanges } from "@/components/landing/rule-changes";
 
 // Black, white and greys, with red kept for high-severity issues and small accents.
 
@@ -477,6 +478,10 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      <Suspense fallback={null}>
+        <RecentRuleChanges />
+      </Suspense>
 
       <section id="pricing" className="scroll-mt-8">
         <div className={`${CONTAINER} py-20 sm:py-28`}>
