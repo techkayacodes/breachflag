@@ -305,31 +305,6 @@ export default function Home() {
       </section>
 
       <section>
-        <div className={`${CONTAINER} py-20 sm:py-28`}>
-          <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr] lg:items-baseline lg:gap-20">
-            <h2 className={H2}>Why this matters</h2>
-            <p className="max-w-2xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
-              AI builders add sign-ups, analytics and payments in seconds, but
-              not the privacy policy, cookie consent or database rules those
-              features need. The good news: most of what we find takes minutes
-              to fix once you know it&rsquo;s there.
-            </p>
-          </div>
-          <dl className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {RISKS.map((risk) => (
-              <div key={risk.name} className="glass flex flex-col rounded-2xl p-6 sm:p-7">
-                <dt className="mt-4 text-lg font-semibold">{risk.name}</dt>
-                <dd className="order-first text-4xl font-semibold tracking-tight text-red-500 tabular-nums">
-                  <SlotText text={risk.stat} />
-                </dd>
-                <dd className="mt-2 leading-relaxed text-zinc-400">{risk.text}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </section>
-
-      <section>
         <div className={`${CONTAINER} grid items-center gap-12 py-20 sm:py-28 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-16`}>
           <div>
             <h2 className={H2}>Your coding agent sees what we found</h2>
@@ -359,6 +334,31 @@ export default function Home() {
             <p className="mt-8 text-sm text-zinc-500">BreachFlag itself still never touches your code.</p>
           </div>
           <AgentChat />
+        </div>
+      </section>
+
+      <section>
+        <div className={`${CONTAINER} py-20 sm:py-28`}>
+          <div className="grid gap-6 lg:grid-cols-[1fr_1.2fr] lg:items-baseline lg:gap-20">
+            <h2 className={H2}>Why this matters</h2>
+            <p className="max-w-2xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
+              AI builders add sign-ups, analytics and payments in seconds, but
+              not the privacy policy, cookie consent or database rules those
+              features need. The good news: most of what we find takes minutes
+              to fix once you know it&rsquo;s there.
+            </p>
+          </div>
+          <dl className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {RISKS.map((risk) => (
+              <div key={risk.name} className="glass flex flex-col rounded-2xl p-6 sm:p-7">
+                <dt className="mt-4 text-lg font-semibold">{risk.name}</dt>
+                <dd className="order-first text-4xl font-semibold tracking-tight text-red-500 tabular-nums">
+                  <SlotText text={risk.stat} />
+                </dd>
+                <dd className="mt-2 leading-relaxed text-zinc-400">{risk.text}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </section>
 
