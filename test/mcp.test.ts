@@ -37,7 +37,7 @@ test("MCP: initialize, list tools, read issues and fix prompt", async () => {
   assert.match(init.result.instructions, /only reads/);
   assert.equal(await handle({ jsonrpc: "2.0", method: "notifications/initialized" }, "u", db), null);
   const list = (await handle({ jsonrpc: "2.0", id: 2, method: "tools/list" }, "u", db)) as { result: { tools: { name: string }[] } };
-  assert.deepEqual(list.result.tools.map((t) => t.name), ["list_apps", "get_issues", "get_fix_prompt", "what_changed", "rescan"]);
+  assert.deepEqual(list.result.tools.map((t) => t.name), ["list_apps", "get_issues", "get_fix_prompt", "what_changed", "rescan", "check_before_merge", "quick_check"]);
   const text = async (name: string, args: Record<string, unknown> = {}) =>
     ((await handle({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name, arguments: args } }, "u", db)) as { result: { content: { text: string }[] } }).result.content[0].text;
   assert.match(await text("list_apps"), /me\/my-app: 1 high, 0 medium, 0 low open, 1 new/);
@@ -50,4 +50,51 @@ test("MCP: initialize, list tools, read issues and fix prompt", async () => {
   assert.match(await text("get_issues", { app: "nope" }), /Your apps: me\/my-app/);
   const bad = (await handle({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "delete_everything" } }, "u", db)) as { error: { code: number } };
   assert.equal(bad.error.code, -32602);
+});
+
+test("MCP: no key leads with Monitoring, then hands over the free quick check", async () => {
+  const db = () => fakeDb({ scans: [scan], findings }) as never;
+  const init = (await handle({ jsonrpc: "2.0", id: 1, method: "initialize" }, null, db)) as { result: { instructions: string } };
+  assert.match(init.result.instructions, /isn't on BreachFlag Monitoring/);
+  const list = (await handle({ jsonrpc: "2.0", id: 2, method: "tools/list" }, null, db)) as { result: { tools: { name: string }[] } };
+  assert.ok(list.result.tools.some((t) => t.name === "quick_check"));
+  for (const name of ["get_issues", "quick_check", "list_apps"]) {
+    const r = (await handle({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name, arguments: { app: "my-app" } } }, null, db)) as { result: { content: { text: string }[]; isError: boolean } };
+    const text = r.result.content[0].text;
+    assert.equal(r.result.isError, false);
+    assert.match(text.split("\n")[0], /^BreachFlag Monitoring is needed/, "upgrade comes first");
+    assert.match(text, /npx breachflag --agent/);
+    assert.match(text, /not a full check/);
+    assert.doesNotMatch(text, /Stripe key in the code/, "no scan results leak to guests");
+  }
+});
+
+test("MCP: a key without Monitoring gets the same upgrade-first reply", async () => {
+  const before = { billing: process.env.BREACHFLAG_BILLING, stripe: process.env.STRIPE_SECRET_KEY };
+  process.env.BREACHFLAG_BILLING = "";
+  process.env.STRIPE_SECRET_KEY = "sk_test_x";
+  try {
+    const db = () => fakeDb({ scans: [scan], findings, entitlements: [] }) as never;
+    const r = (await handle({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "get_issues", arguments: { app: "my-app" } } }, "u", db)) as { result: { content: { text: string }[] } };
+    assert.match(r.result.content[0].text, /^BreachFlag Monitoring is needed/);
+    assert.match(r.result.content[0].text, /dashboard\/buy/);
+    const paid = () => fakeDb({ scans: [scan], findings, entitlements: [{ status: "active" }] }) as never;
+    const ok = (await handle({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "get_issues", arguments: { app: "my-app" } } }, "u", paid)) as { result: { content: { text: string }[] } };
+    assert.match(ok.result.content[0].text, /Stripe key in the code/);
+  } finally {
+    process.env.BREACHFLAG_BILLING = before.billing;
+    if (before.stripe === undefined) delete process.env.STRIPE_SECRET_KEY;
+    else process.env.STRIPE_SECRET_KEY = before.stripe;
+  }
+});
+
+test("MCP: pre-merge check runs locally and compares with known issues", async () => {
+  const db = () => fakeDb({ scans: [scan], findings, entitlements: [] }) as never;
+  const r = (await handle({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "check_before_merge", arguments: {} } }, "u", db)) as { result: { content: { text: string }[] } };
+  const text = r.result.content[0].text;
+  assert.match(text, /Pre-merge check for me\/my-app/);
+  assert.match(text, /npx breachflag --agent/);
+  assert.match(text, /\[KEY-01\] Stripe key in the code/);
+  assert.doesNotMatch(text, /breach plan/);
+  assert.match(text, /including the AI review, automatically/);
 });
