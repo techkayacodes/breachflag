@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isRecent, parseFeed } from "../src/lib/regulations/feed";
+import { isRecent, mainText, parseFeed } from "../src/lib/regulations/feed";
 import { affects, clean, crossCheck, judgeClaims, slugify, validAreas, type UpdateSource } from "../src/lib/regulations/gate";
 import { trustedHost } from "../src/lib/regulations/sources";
 
@@ -65,7 +65,7 @@ test("rule changes: the daily job publishes only what passes the cross-check", a
   const inserted: Record<string, unknown[]> = { regulation_updates: [], regulation_runs: [] };
   const chain = (rows: unknown[]) => {
     const q = {
-      select: () => q, order: () => q, limit: () => q, gte: () => q,
+      select: () => q, order: () => q, limit: () => q, gte: () => q, eq: () => q,
       maybeSingle: async () => ({ data: rows[0] ?? null }),
       then: (r: (v: { data: unknown[] }) => unknown) => Promise.resolve({ data: rows }).then(r),
     };
@@ -75,6 +75,7 @@ test("rule changes: the daily job publishes only what passes the cross-check", a
     from: (t: string) => ({
       ...chain([]),
       insert: async (row: unknown) => (inserted[t].push(row), { error: null }),
+      upsert: async (row: unknown) => (inserted[t].push(row), { error: null }),
     }),
   };
   const official = `<rss><channel><item><title>ICO publishes new cookie consent rules</title><link>https://www.gov.uk/government/news/cookies</link><pubDate>Mon, 30 Nov 2026 09:00:00 +0000</pubDate></item></channel></rss>`;
@@ -103,6 +104,7 @@ test("rule changes: the daily job publishes only what passes the cross-check", a
   assert.ok(!row.summary.includes("—"));
   assert.equal(row.sources.length, 2);
   assert.equal(inserted.regulation_runs.length, 1);
+  assert.ok((row as unknown as { check_notes: unknown }).check_notes, "checker notes are saved");
 });
 
 test("rule changes: countdowns, coming up vs latest, and the banner pick", async () => {
@@ -127,4 +129,16 @@ test("rule changes: countdowns, coming up vs latest, and the banner pick", async
   assert.equal(pickBanner(noSoon, now)?.item.slug, "fresh");
   assert.equal(pickBanner(noSoon, now)?.kind, "new");
   assert.equal(pickBanner(noSoon.filter((i) => i.slug !== "fresh"), now), null);
+});
+
+test("rule changes: uses the feed's full post and a page's main content", () => {
+  const rss = `<rss><channel><item><title>T</title><link>https://x.gov/a</link><description>Short</description><content:encoded><![CDATA[<p>${"Full post text. ".repeat(40)}</p>]]></content:encoded></item></channel></rss>`;
+  const [r] = parseFeed(rss);
+  assert.equal(r.snippet, "Short");
+  assert.ok(r.content.startsWith("Full post text.") && r.content.length > 400);
+  const page = `<html><body><nav>Menu Home About</nav><article><p>${"The rule applies from 2027. ".repeat(20)}</p></article><footer>Cookies</footer></body></html>`;
+  const text = mainText(page);
+  assert.ok(text.startsWith("The rule applies"));
+  assert.ok(!text.includes("Menu Home"));
+  assert.equal(mainText("<html><body><p>tiny</p></body></html>"), "tiny");
 });

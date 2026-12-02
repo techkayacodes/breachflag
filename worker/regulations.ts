@@ -12,11 +12,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { aiJson } from "@/ai/chat";
 import { AREAS } from "@/lib/areas";
 import { FEEDS, trustedHost, type FeedSource } from "@/lib/regulations/sources";
-import { htmlToText, isRecent, parseFeed, type FeedItem } from "@/lib/regulations/feed";
+import { isRecent, mainText, parseFeed, type FeedItem } from "@/lib/regulations/feed";
 import { clean, crossCheck, judgeClaims, slugify, validAreas, type UpdateSource } from "@/lib/regulations/gate";
 
 const RUN_EVERY_HOURS = 20;
-const LOOKBACK_DAYS = 14;
+const LOOKBACK_DAYS = 30;
 const MAX_CHANGES = 5;
 const MAX_SOURCES = 4;
 const UA = "BreachFlag rule-changes bot (+https://breachflag.com)";
@@ -65,12 +65,15 @@ export async function runRegulationUpdates(db: SupabaseClient, opts: Opts = {}):
   }
 
   const since = new Date(now.getTime() - 90 * 86_400_000).toISOString();
-  const { data: existing } = await db.from("regulation_updates").select("title, sources").gte("created_at", since);
-  const knownUrls = new Set((existing ?? []).flatMap((e) => ((e.sources as UpdateSource[]) ?? []).map((s) => s.url)));
-  const knownTitles = (existing ?? []).map((e) => e.title as string);
+  // Only published changes are skipped. Held ones get another go each day,
+  // so a second source that turns up later can still get them published.
+  const { data: existing } = await db.from("regulation_updates").select("title, sources, status").gte("created_at", since);
+  const published = (existing ?? []).filter((e) => e.status === "published");
+  const knownUrls = new Set(published.flatMap((e) => ((e.sources as UpdateSource[]) ?? []).map((s) => s.url)));
+  const knownTitles = published.map((e) => e.title as string);
 
   const items = (await readFeeds(f, now)).filter((i) => !knownUrls.has(i.url));
-  let published = 0;
+  let publishedCount = 0;
   let held = 0;
 
   if (items.some((i) => i.source.official)) {
@@ -82,6 +85,7 @@ export async function runRegulationUpdates(db: SupabaseClient, opts: Opts = {}):
         "You track changes to laws, regulations, regulator guidance and enforcement priorities, and app store rules, in the UK, EU and US.",
         "From a list of feed items, find changes that would require people who build software (websites, SaaS, mobile apps, AI features) to change their product, policies or practices. Think privacy and GDPR, cookies, consumer and subscription law, accessibility, AI rules, children's safety, online safety, security duties, payments and app store policy.",
         "Ignore anything not about software builders, such as mergers, prices in other industries, appointments or general business news.",
+        "Ignore enforcement, fines or orders aimed at one named company (for example a ruling against Meta) unless it sets or clarifies a rule that every software builder has to follow.",
         "Group items that report the same change. Include every item about that change, official and news.",
         "Skip changes already covered by the known titles.",
         UNTRUSTED,
@@ -103,11 +107,15 @@ export async function runRegulationUpdates(db: SupabaseClient, opts: Opts = {}):
       if (!sources.some((s) => s.official)) continue;
 
       const pre = crossCheck(sources, true);
+      // The fullest text we can get: the page's main content, otherwise the
+      // full post from the feed (pages built with JavaScript often come back
+      // nearly empty), otherwise the headline and snippet.
       const texts = await Promise.all(
         picked.map(async (i) => {
           const html = trustedHost(i.url) ? await getText(f, i.url, 20_000) : null;
-          const body = html ? htmlToText(html) : "";
-          return (body.length > 400 ? body : `${i.title}\n${i.snippet}`).slice(0, 12_000);
+          const page = html ? mainText(html) : "";
+          const best = [page, i.content].sort((a, b) => b.length - a.length)[0];
+          return (best.length >= 400 ? best : `${i.title}\n${i.snippet || i.content}`).slice(0, 12_000);
         }),
       );
       const docs = picked.map((i, n) => `<source n="${n + 1}" publisher="${i.source.publisher}" official="${i.source.official}">\n${i.title}\n${texts[n]}\n</source>`).join("\n\n");
@@ -147,8 +155,11 @@ export async function runRegulationUpdates(db: SupabaseClient, opts: Opts = {}):
 
       const verdict = pre.ok ? crossCheck(sources, judgeClaims(check, sources)) : pre;
       const date = now.toISOString().slice(0, 10);
-      const { error } = await db.from("regulation_updates").insert({
-        slug: slugify(title, date),
+      const slug = slugify(title, date);
+      const { data: same } = await db.from("regulation_updates").select("status").eq("slug", slug).maybeSingle();
+      if (same?.status === "published") continue;
+      const row = {
+        slug,
         title,
         summary,
         region: ["UK", "EU", "US", "Global"].includes(String(draft.region)) ? draft.region : picked[0].source.region,
@@ -158,13 +169,22 @@ export async function runRegulationUpdates(db: SupabaseClient, opts: Opts = {}):
         effective_on: effective,
         status: verdict.ok ? "published" : "held",
         held_reason: verdict.ok ? null : verdict.reason,
-      });
-      if (error) continue; // usually a duplicate slug
-      if (verdict.ok) published++;
+        // The fact checker's claim-by-claim notes, so a held item shows why.
+        check_notes: check ?? null,
+      };
+      let { error } = await db.from("regulation_updates").upsert(row, { onConflict: "slug" });
+      if (error && /check_notes/.test(error.message ?? "")) {
+        // Migration 0021 not run yet: save without the notes.
+        const { check_notes: _notes, ...rest } = row;
+        void _notes;
+        ({ error } = await db.from("regulation_updates").upsert(rest, { onConflict: "slug" }));
+      }
+      if (error) continue;
+      if (verdict.ok) publishedCount++;
       else held++;
     }
   }
 
-  await db.from("regulation_runs").insert({ ran_at: now.toISOString(), items_seen: items.length, published, held });
-  return published;
+  await db.from("regulation_runs").insert({ ran_at: now.toISOString(), items_seen: items.length, published: publishedCount, held });
+  return publishedCount;
 }
