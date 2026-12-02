@@ -34,8 +34,10 @@ const STEPS = [
 const ISSUES: { severity: Severity; title: string; area: Area; at: number }[] = [
   { severity: "High", title: "Profiles table open to anyone", area: "Security", at: 1350 },
   { severity: "High", title: "AI chat endpoint has no limit", area: "Security", at: 2050 },
+  { severity: "Medium", title: "Sign-up form has no rate limit", area: "Security", at: 2350 },
   { severity: "High", title: "Tracking runs before consent", area: "Compliance", at: 2950 },
   { severity: "High", title: "Users can\u2019t delete their account", area: "Compliance", at: 3600 },
+  { severity: "Medium", title: "Renewal terms not shown at checkout", area: "Compliance", at: 4200 },
   { severity: "Low", title: "Page language not set", area: "Compliance", at: 4950 },
   { severity: "Medium", title: "Stripe key in your Git history", area: "Security", at: 5950 },
 ];
@@ -43,6 +45,22 @@ const ISSUES: { severity: Severity; title: string; area: Area; at: number }[] = 
 const PILLARS: { name: Area; total: number; clear: number; from: number; to: number }[] = [
   { name: "Compliance", total: 292, clear: 241, from: 2500, to: 4500 },
   { name: "Security", total: 150, clear: 128, from: 900, to: 2500 },
+];
+
+// What the scan spots about the app as it reads the repository.
+const STACK: { name: string; at: number }[] = [
+  { name: "Next.js", at: 150 },
+  { name: "Supabase", at: 320 },
+  { name: "Stripe", at: 480 },
+  { name: "OpenAI", at: 640 },
+  { name: "Google Analytics", at: 800 },
+];
+
+// Counters along the bottom: what the scan has covered so far.
+const COVERAGE: { label: string; total: number; from: number; to: number }[] = [
+  { label: "Files read", total: 184, from: 0, to: 900 },
+  { label: "Live site pages", total: 12, from: 4500, to: 5400 },
+  { label: "Commits searched", total: 214, from: 5400, to: SCAN_END },
 ];
 
 const FIX_PROMPT =
@@ -87,7 +105,7 @@ export function HeroScan() {
   const typed = Math.floor(clamp((t - SCAN_END - 900) / 2600) * FIX_PROMPT.length);
 
   return (
-    <figure className="glass overflow-hidden rounded-2xl" aria-label="Example BreachFlag scan">
+    <figure className="glass flex h-full flex-col overflow-hidden rounded-2xl" aria-label="Example BreachFlag scan">
       <figcaption className="relative flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-white/10 px-5 py-3.5">
         <span className="flex items-center gap-2 font-semibold">
           <LogoMark height={11} />
@@ -136,7 +154,20 @@ export function HeroScan() {
         })}
       </div>
 
-      <div className="grid border-t border-white/10 md:h-[23.5rem] md:grid-cols-2 md:divide-x md:divide-white/10">
+      <div className="flex flex-wrap items-center gap-1.5 border-t border-white/10 px-5 py-3 text-xs">
+        <span className="mr-1 text-zinc-500">Built with</span>
+        {STACK.map((tech) => (
+          <span
+            key={tech.name}
+            className="rounded-full border border-white/10 px-2 py-0.5 text-zinc-300 transition-opacity duration-500"
+            style={{ opacity: t >= tech.at ? 1 : 0 }}
+          >
+            {tech.name}
+          </span>
+        ))}
+      </div>
+
+      <div className="grid flex-1 border-t border-white/10 md:min-h-[23.5rem] md:grid-cols-2 md:divide-x md:divide-white/10">
         <ul className="border-b border-white/10 md:border-b-0">
           {ISSUES.map((issue, i) => {
             const shown = t >= issue.at;
@@ -217,7 +248,22 @@ export function HeroScan() {
           </div>
         </div>
       </div>
-      <p className="border-t border-white/10 px-5 py-2 text-right text-[11px] text-zinc-600">Example report</p>
+      <dl className="grid grid-cols-3 divide-x divide-white/10 border-t border-white/10">
+        {COVERAGE.map((c) => (
+          <div key={c.label} className="px-5 py-3">
+            <dt className="text-[11px] text-zinc-500">{c.label}</dt>
+            <dd className="mt-0.5 text-sm font-semibold tabular-nums text-zinc-200">
+              {Math.round(clamp((t - c.from) / (c.to - c.from)) * c.total)}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="flex items-center justify-between gap-3 border-t border-white/10 px-5 py-2 text-[11px] text-zinc-600">
+        <span className="transition-opacity duration-500" style={{ opacity: done ? 1 : 0 }}>
+          Monitoring: next scan on your next push
+        </span>
+        <span>Example report</span>
+      </p>
     </figure>
   );
 }

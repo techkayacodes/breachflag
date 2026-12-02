@@ -24,29 +24,14 @@ const RISKS = [
     text: "UK and EU privacy law applies from your first user, whatever your size. Since February 2026, UK fines for cookie and marketing breaches can reach \u00a317.5 million or 4% of turnover.",
   },
   {
-    stat: "3,000+",
-    name: "Claims and lawsuits",
-    text: "Accessibility and tracking claims are now routine in the US. Over 3,000 website accessibility lawsuits were filed in federal courts in 2025, and small apps are not exempt.",
-  },
-  {
     stat: "Same day",
     name: "Removal from the app stores",
     text: "Apple and Google pull apps that have no privacy policy or no way to delete an account. Store rules are not law, but a takedown stops your revenue the same day.",
   },
   {
-    stat: "72 hours",
-    name: "Data breaches",
-    text: "An open database or a leaked key is a security problem and a legal one. Once personal data leaks, you have 72 hours to report it under UK and EU law.",
-  },
-  {
     stat: "No cap",
     name: "Surprise bills",
     text: "An AI endpoint with no limit, or a sign-up form bots can hammer, lets strangers spend your OpenAI, hosting and SMS credit. Missing limits are the most common flaw in AI-built apps.",
-  },
-  {
-    stat: "1 report",
-    name: "Lost trust",
-    text: "Customers, investors and buyers ask how you handle data. A clear record of what you checked and fixed makes those conversations short.",
   },
 ];
 
@@ -98,24 +83,12 @@ const WHY_ONGOING = [
     text: "AI builders rewrite whole files at a time. A database rule or key you fixed last week can quietly come back in the next change.",
   },
   {
-    title: "New features bring new rules",
-    text: "Add sign-ups, payments or analytics and you take on privacy, cookie and consumer law duties the day it ships.",
-  },
-  {
-    title: "Packages get new flaws",
-    text: "Security flaws are found in popular packages every week. Code that was safe on Monday can be vulnerable by Friday.",
-  },
-  {
-    title: "Your live site drifts",
-    text: "A tag manager can add trackers without any code change, and certificates and settings expire. We check your live site every day.",
-  },
-  {
     title: "Laws and store rules change",
     text: "Privacy law, AI rules and app store policies are updated through the year. We add checks as they change, and they run on your app automatically.",
   },
   {
-    title: "Proof when someone asks",
-    text: "Customers, investors and app reviewers ask how you handle data. A dated record of what was checked and fixed answers them.",
+    title: "Packages get new flaws",
+    text: "Security flaws are found in popular packages every week. Code that was safe on Monday can be vulnerable by Friday.",
   },
 ];
 
@@ -141,25 +114,6 @@ const MCP_STEPS = [
   { title: "Unlock everything with Monitoring", text: "Add your key from Settings for full scans, fix prompts and a check before every merge. Your agent fixes an issue only when you tell it to." },
 ];
 
-const ALERTS = [
-  { title: "Phone and browser", text: "Push notifications, on by default when your app is watched." },
-  { title: "Slack or Discord", text: "Straight into the channel your team already watches." },
-  { title: "Weekly email", text: "A short summary, if you want one. Off unless you turn it on." },
-];
-
-function AlertIcon({ i }: { i: number }) {
-  const paths = [
-    <path key="0" d="M7 3h10a1 1 0 011 1v16a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1zm4 15h2" />,
-    <path key="1" d="M5 5h14v10H9l-4 4V5z" />,
-    <path key="2" d="M4 6h16v12H4zM4 7l8 6 8-6" />,
-  ];
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" className="text-red-500">
-      {paths[i]}
-    </svg>
-  );
-}
-
 const H2 = "text-3xl leading-tight font-semibold tracking-tight sm:text-4xl";
 
 export default function Home() {
@@ -169,16 +123,19 @@ export default function Home() {
         <SiteNav />
         <div className={`${CONTAINER} pb-8 sm:pb-12`}>
 
-          <div className="mt-12 grid grid-cols-1 items-center gap-14 lg:mt-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] lg:gap-16 xl:gap-20">
-            <div>
-              <Suspense fallback={null}>
-                <CliWelcome />
-              </Suspense>
-              <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-zinc-800 px-3 py-1 text-sm text-zinc-400">
-                <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-600" />
-                Free quick check, no sign-up
-              </p>
-              <h1 className="text-[2.6rem] leading-[1.04] font-semibold min-[380px]:text-5xl tracking-tight sm:text-6xl lg:text-[2.6rem] lg:whitespace-nowrap xl:text-[2.95rem]">
+          <div className="mt-12 lg:mt-20">
+            <Suspense fallback={null}>
+              <CliWelcome />
+            </Suspense>
+            <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-zinc-800 px-3 py-1 text-sm text-zinc-400">
+              <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-600" />
+              Free quick check, no sign-up
+            </p>
+          </div>
+          {/* The graphic runs from the top of the headline's capital letters to the bottom of the quick check card. */}
+          <div className="grid grid-cols-1 gap-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] lg:items-stretch lg:gap-16 xl:gap-20">
+            <div className="min-w-0">
+              <h1 className="text-[2.6rem] leading-[1.04] font-semibold min-[380px]:text-5xl tracking-tight [text-box:trim-start_cap_alphabetic] sm:text-6xl lg:text-[2.6rem] lg:whitespace-nowrap xl:text-[2.95rem]">
                 Your software works.
                 <span className="block text-zinc-400 dark:text-zinc-500">
                   Now check it&rsquo;s
@@ -218,7 +175,9 @@ export default function Home() {
               <TermsNote className="mt-2" />
               <QuickCheck />
             </div>
-            <HeroScan />
+            <div className="min-w-0">
+              <HeroScan />
+            </div>
           </div>
         </div>
       </section>
@@ -282,9 +241,35 @@ export default function Home() {
       </section>
 
       <section>
-        <div className={`${CONTAINER} grid items-center gap-12 py-20 sm:py-28 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-16`}>
+        <div className={`${CONTAINER} py-20 sm:py-28`}>
+          <h2 className={H2}>How it works</h2>
+          <ol className="mt-12 grid gap-10 md:grid-cols-3">
+            {STEPS.map((step, i) => (
+              <li key={step.title}>
+                <span
+                  aria-hidden="true"
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-red-600/70 text-lg font-semibold text-red-500"
+                >
+                  {i + 1}
+                </span>
+                <h3 className="mt-5 text-xl font-semibold">{step.title}</h3>
+                <p className="mt-2 leading-relaxed text-zinc-600 dark:text-zinc-400">{step.text}</p>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-12 max-w-2xl text-zinc-500">
+            Built your app in Lovable or Base44? Link it to GitHub from inside
+            your builder first. It takes a couple of minutes, and we show you how.
+          </p>
+        </div>
+      </section>
+
+      <section>
+        <div className={`${CONTAINER} py-20 sm:py-28`}>
+        {/* The chat runs from the top of the heading to the end of step 3. */}
+        <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:items-stretch lg:gap-16">
           <div className="min-w-0">
-            <h2 className={H2}>Your coding agent sees what we found</h2>
+            <h2 className={`${H2} [text-box:trim-start_cap_alphabetic]`}>Your coding agent sees what we found</h2>
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
               MCP is a standard way for AI coding agents to use other tools.
               Connect BreachFlag once, and Claude, Cursor and other agents can
@@ -307,10 +292,15 @@ export default function Home() {
                 </li>
               ))}
             </ol>
-            <McpSetup />
-            <p className="mt-8 text-sm text-zinc-500">BreachFlag itself still never touches your code.</p>
           </div>
-          <AgentChat />
+          {/* On wide screens the chat fills the height of the text beside it, never more. */}
+          <div className="relative min-w-0 lg:min-h-0">
+            <div className="h-full lg:absolute lg:inset-0">
+              <AgentChat />
+            </div>
+          </div>
+        </div>
+        <McpSetup />
         </div>
       </section>
 
@@ -340,29 +330,6 @@ export default function Home() {
       </section>
 
       <section>
-        <div className={`${CONTAINER} py-16 sm:py-20`}>
-          <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16">
-            <div>
-              <h2 className="text-2xl leading-tight font-semibold tracking-tight sm:text-3xl">Alerts, not inbox clutter</h2>
-              <p className="mt-3 leading-relaxed text-zinc-400">
-                We only tell you when something new appears or gets worse.
-                Nothing changed? You won&rsquo;t hear from us.
-              </p>
-            </div>
-            <ul className="grid gap-4 sm:grid-cols-3">
-              {ALERTS.map((a, i) => (
-                <li key={a.title} className="glass rounded-2xl p-6">
-                  <AlertIcon i={i} />
-                  <h3 className="mt-4 font-semibold">{a.title}</h3>
-                  <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">{a.text}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      <section>
         <div className={`${CONTAINER} grid gap-10 py-20 sm:py-28 lg:grid-cols-[1fr_1.2fr] lg:gap-20`}>
           <div>
             <h2 className={H2}>We only ever read</h2>
@@ -382,60 +349,6 @@ export default function Home() {
               </li>
             ))}
           </ul>
-        </div>
-      </section>
-
-      <section>
-        <div className={`${CONTAINER} py-20 sm:py-28`}>
-          <h2 className={H2}>How it works</h2>
-          <ol className="mt-12 grid gap-10 md:grid-cols-3">
-            {STEPS.map((step, i) => (
-              <li key={step.title}>
-                <span
-                  aria-hidden="true"
-                  className="flex h-10 w-10 items-center justify-center rounded-full border border-red-600/70 text-lg font-semibold text-red-500"
-                >
-                  {i + 1}
-                </span>
-                <h3 className="mt-5 text-xl font-semibold">{step.title}</h3>
-                <p className="mt-2 leading-relaxed text-zinc-600 dark:text-zinc-400">{step.text}</p>
-              </li>
-            ))}
-          </ol>
-          <p className="mt-12 max-w-2xl text-zinc-500">
-            Built your app in Lovable or Base44? Link it to GitHub from inside
-            your builder first. It takes a couple of minutes, and we show you how.
-          </p>
-        </div>
-      </section>
-
-      <section>
-        <div className={`${CONTAINER} grid gap-14 py-20 sm:py-28 lg:grid-cols-2`}>
-          <div>
-            <h2 className={H2}>Straight answers, no false comfort</h2>
-            <p className="mt-5 max-w-xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
-              We never tell you your app is &ldquo;compliant&rdquo; or
-              &ldquo;secure&rdquo;. We tell you what we found, why it matters and
-              how to fix it. BreachFlag runs automated checks. It isn&rsquo;t
-              legal advice or a penetration test, so for full assurance, speak to
-              a solicitor or a security firm.
-            </p>
-          </div>
-          <div>
-            <h2 className={H2}>New, and getting better every week</h2>
-            <p className="mt-5 max-w-xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
-              BreachFlag is new. Checks are added and tuned every week, so some
-              results may change between scans. If something
-              looks wrong or you have an idea, email{" "}
-              <a
-                href="mailto:contact@breachflag.com"
-                className="underline decoration-red-600 decoration-2 underline-offset-4 hover:decoration-zinc-900 dark:hover:decoration-white"
-              >
-                contact@breachflag.com
-              </a>
-              . Every message gets read.
-            </p>
-          </div>
         </div>
       </section>
 

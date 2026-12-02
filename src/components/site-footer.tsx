@@ -46,7 +46,11 @@ export function SiteFooter() {
           ) : null}{" "}
           ICO registration {BUSINESS.icoNumber}.
         </p>
-        <p>BreachFlag runs automated checks. It is not legal advice.</p>
+        <p className="max-w-3xl">
+          Straight answers, no false comfort: BreachFlag never says your app is &ldquo;compliant&rdquo; or
+          &ldquo;secure&rdquo;. It runs automated checks and tells you what it found. It isn&rsquo;t legal advice or a
+          penetration test, so for full assurance speak to a solicitor or a security firm.
+        </p>
       </div>
     </footer>
   );

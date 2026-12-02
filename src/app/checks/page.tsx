@@ -49,10 +49,24 @@ export default function ChecksPage() {
             const items = CATALOG.filter((c) => c.id.startsWith(`${area.prefix}-`));
             if (!items.length) return null;
             return (
-              <details key={area.prefix} className="mt-4 rounded-lg glass">
-                <summary className="flex cursor-pointer items-baseline justify-between gap-4 px-4 py-3 font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600">
+              <details key={area.prefix} className="group mt-4 rounded-lg glass">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-lg px-4 py-3 font-medium hover:bg-white/[0.03] focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 [&::-webkit-details-marker]:hidden">
                   {area.name}
-                  <span className="text-sm font-normal text-zinc-500">{items.length}</span>
+                  <span className="flex items-center gap-3">
+                    <span className="text-sm font-normal text-zinc-500 tabular-nums">{items.length}</span>
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 16 16"
+                      width="16"
+                      height="16"
+                      className="text-zinc-400 transition-transform duration-200 group-open:rotate-180"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                    >
+                      <path d="M4 6l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </span>
                 </summary>
                 <ul className="space-y-3 px-4 pb-4">
                   {items.map((c) => (
