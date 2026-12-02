@@ -10,6 +10,7 @@ import { ScanSteps, type Step } from "./scan-steps";
 import { decodeResults, tallyPillar, type AppProfile } from "@/coverage";
 import { PILLARS, pillarOf, toCatalogId, type Pillar } from "@/lib/catalog";
 import { FixPanel } from "./fix-panel";
+import { Changes, type Change } from "@/app/dashboard/_parts/changes";
 import { buildFixPrompt } from "@/lib/fix-prompt";
 import { createClient } from "@/lib/supabase/server";
 import { appPath } from "@/lib/dashboard-data";
@@ -468,38 +469,3 @@ function Coverage({ counts }: { counts: ReturnType<typeof tallyPillar>; pillar: 
   );
 }
 
-type Change = { checkId: string; title: string; severity: Severity };
-
-const TRIGGER: Record<string, string> = { push: "your latest code change", daily: "today's daily check", manual: "this scan" };
-
-function Changes({ changes, trigger }: { changes: { new: Change[]; resolved: Change[]; worse: Change[] }; trigger?: string }) {
-  const { new: fresh, resolved, worse } = changes;
-  if (!fresh.length && !resolved.length && !worse.length) {
-    return <p className="mt-4 text-sm text-zinc-400">No change since the last scan.</p>;
-  }
-  const group = (label: string, list: Change[], tone: string) =>
-    list.length ? (
-      <div>
-        <p className={`text-sm font-medium ${tone}`}>
-          {label} ({list.length})
-        </p>
-        <ul className="mt-1 space-y-0.5 text-sm text-zinc-300">
-          {list.slice(0, 6).map((c) => (
-            <li key={`${c.checkId}${c.title}`}>{c.title}</li>
-          ))}
-          {list.length > 6 && <li className="text-zinc-500">and {list.length - 6} more</li>}
-        </ul>
-      </div>
-    ) : null;
-  return (
-    <div className="glass mt-6 rounded-xl p-5">
-      <p className="font-medium">Since the last scan</p>
-      <p className="mt-0.5 text-sm text-zinc-500">Found by {TRIGGER[trigger ?? "manual"] ?? "this scan"}.</p>
-      <div className="mt-4 grid gap-4 sm:grid-cols-3">
-        {group("New", fresh, "text-red-500")}
-        {group("Got worse", worse, "text-red-400")}
-        {group("Fixed", resolved, "text-zinc-200")}
-      </div>
-    </div>
-  );
-}
