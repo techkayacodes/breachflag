@@ -3,7 +3,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { Toast } from "@/components/toast";
-import { activeEntitlement, billingOn } from "@/lib/billing";
+import { activeEntitlement, billingOn, isFreeAccount } from "@/lib/billing";
+import { inCustomerView } from "@/lib/customer-view";
 import { appPath, appScans, latestIssues, SEVERITY_ORDER, timeAgo, type Issue, type ScanRow } from "@/lib/dashboard-data";
 import { buildFixPrompt } from "@/lib/fix-prompt";
 import { FixPanel } from "@/app/dashboard/scans/[id]/fix-panel";
@@ -26,6 +27,7 @@ async function Overview({ params }: { params: AppParams }) {
   const { supabase, user, app, repo } = await loadApp(params);
   const [owner, name] = repo.split("/");
 
+  const test = await inCustomerView(user);
   const scans = await appScans(supabase, repo);
   const running = scans.find((s) => s.status === "queued" || s.status === "running");
   const done = scans.filter((s) => s.status === "done");
@@ -36,7 +38,7 @@ async function Overview({ params }: { params: AppParams }) {
     supabase.from("sites").select("url, verified_at").eq("repo", repo).maybeSingle(),
     supabase.from("notification_channels").select("id", { count: "exact", head: true }),
     supabase.from("api_tokens").select("id", { count: "exact", head: true }),
-    activeEntitlement(supabase, user.id, repo),
+    activeEntitlement(supabase, user.id, repo, test),
   ]);
 
   const open = issues.filter((i) => !i.resolved_at && !i.dismissed);
@@ -44,7 +46,7 @@ async function Overview({ params }: { params: AppParams }) {
   for (const i of open) counts[i.severity]++;
   const fixed = issues.filter((i) => i.resolved_at && !i.dismissed).length;
   const dismissed = issues.filter((i) => i.dismissed).length;
-  const watched = !billingOn() || plan?.plan === "monthly";
+  const watched = (!test && (!billingOn() || isFreeAccount(user))) || plan?.plan === "monthly";
   const newSince = latest?.summary?.newIssues ?? latest?.summary?.changes?.new?.length ?? 0;
 
   return (

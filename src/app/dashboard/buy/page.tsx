@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { cookies, headers } from "next/headers";
 import { SubmitButton } from "@/components/submit-button";
+import { inCustomerView } from "@/lib/customer-view";
 import { billingOn, checkoutCurrency, CURRENCIES, CURRENCY_COOKIE, PLANS, priceLabel, protectionBundle } from "@/lib/billing";
 import { CURRENCY_NAMES } from "@/lib/prices";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -26,8 +27,6 @@ const FEATURES = [
 ];
 
 export default function BuyPage({ searchParams }: { searchParams: BuySearchParams }) {
-  // Nothing to buy when billing is off.
-  if (!billingOn()) redirect("/dashboard");
   return (
     <div className="max-w-5xl">
       <Link href="/dashboard" className="text-sm text-zinc-400 hover:text-white">
@@ -48,13 +47,16 @@ async function Plans({ searchParams }: { searchParams: BuySearchParams }) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
+  const test = await inCustomerView(user);
+  // Nothing to buy when billing is off (except in the owner's customer view).
+  if (!billingOn() && !test) redirect("/dashboard");
   const name = repo.split("/")[1];
   const admin = createAdminClient();
-  const bundle = await protectionBundle(admin, user.id).catch(() => null);
+  const bundle = await protectionBundle(admin, user.id, test).catch(() => null);
   if (bundle?.repos.includes(repo)) redirect(`/dashboard/app/${repo}`);
   const chosen = picked ?? (await cookies()).get(CURRENCY_COOKIE)?.value;
   const currency =
-    bundle?.currency ?? (await checkoutCurrency(admin, user.id, (await headers()).get("x-vercel-ip-country"), chosen));
+    bundle?.currency ?? (await checkoutCurrency(admin, user.id, (await headers()).get("x-vercel-ip-country"), chosen, test));
 
   return (
     <section className="mt-8">

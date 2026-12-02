@@ -40,13 +40,25 @@ import { PLANS, PRICES, visitorCurrency, type PlanId, type Currency, type Seat }
 export type EntitlementPlan = "pass" | "monthly";
 
 let client: Stripe | undefined;
+let testClient: Stripe | undefined;
+let stub: Stripe | undefined;
 /** Tests only: use a stand-in Stripe client. */
 export function setStripeClient(c: Stripe | undefined): void {
-  client = c;
+  stub = c;
 }
 
-export function stripe(): Stripe {
-  if (client) return client;
+/**
+ * The Stripe client. `test` uses Stripe's test mode (STRIPE_TEST_SECRET_KEY),
+ * for the owner's customer view: test cards, no real money.
+ */
+export function stripe(test = false): Stripe {
+  if (stub) return stub;
+  if (test) {
+    const key = process.env.STRIPE_TEST_SECRET_KEY;
+    if (!key) throw new Error("STRIPE_TEST_SECRET_KEY is not set");
+    testClient ??= new Stripe(key);
+    return testClient;
+  }
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) throw new Error("STRIPE_SECRET_KEY is not set");
   client ??= new Stripe(key);
@@ -61,14 +73,15 @@ export function lookupKey(seat: Seat, plan: PlanId, currency: Currency): string 
 
 const priceIds = new Map<string, string>();
 /** The Stripe price ID for a seat, plan and currency, created the first time it's needed. */
-export async function stripePrice(seat: Seat, plan: PlanId, currency: Currency): Promise<string> {
+export async function stripePrice(seat: Seat, plan: PlanId, currency: Currency, test = false): Promise<string> {
   const key = lookupKey(seat, plan, currency);
-  const cached = priceIds.get(key);
+  const cacheKey = `${test ? "test" : "live"}:${key}`;
+  const cached = priceIds.get(cacheKey);
   if (cached) return cached;
-  const found = await stripe().prices.list({ lookup_keys: [key], active: true, limit: 1 });
+  const found = await stripe(test).prices.list({ lookup_keys: [key], active: true, limit: 1 });
   const price =
     found.data[0] ??
-    (await stripe().prices.create({
+    (await stripe(test).prices.create({
       currency,
       unit_amount: PRICES[currency][seat][plan],
       recurring: { interval: PLANS[plan].interval },
@@ -77,7 +90,7 @@ export async function stripePrice(seat: Seat, plan: PlanId, currency: Currency):
       lookup_key: key,
       product_data: { name: seat === "first" ? "BreachFlag Monitoring" : "BreachFlag Monitoring: extra app" },
     }));
-  priceIds.set(key, price.id);
+  priceIds.set(cacheKey, price.id);
   return price.id;
 }
 
@@ -96,11 +109,12 @@ export async function checkoutCurrency(
   userId: string,
   country: string | null,
   chosen?: string | null,
+  test = false,
 ): Promise<Currency> {
-  const { data } = await admin.from("billing_customers").select("stripe_customer_id").eq("user_id", userId).maybeSingle();
-  if (data?.stripe_customer_id) {
+  const id = await savedCustomerId(admin, userId, test);
+  if (id) {
     try {
-      const customer = await stripe().customers.retrieve(data.stripe_customer_id as string);
+      const customer = await stripe(test).customers.retrieve(id);
       const existing = !customer.deleted ? customer.currency : null;
       if (existing && existing in PRICES) return existing as Currency;
     } catch {
@@ -119,38 +133,53 @@ export function isFreeAccount(user: User): boolean {
 
 export type Entitlement = { plan: EntitlementPlan; paid_until: string; status: string };
 
-/** The best current entitlement for an app, if any. */
-export async function activeEntitlement(db: SupabaseClient, userId: string, repo: string): Promise<Entitlement | null> {
+/**
+ * The best current entitlement for an app, if any. `test` (customer view)
+ * only counts test-mode purchases; otherwise any purchase counts (only the
+ * owner ever has test ones).
+ */
+export async function activeEntitlement(db: SupabaseClient, userId: string, repo: string, test = false): Promise<Entitlement | null> {
   // Billing off: every app is treated as on the monthly plan.
-  if (!billingOn()) return { plan: "monthly", paid_until: "9999-12-31T00:00:00.000Z", status: "active" };
-  const { data } = await db
+  if (!billingOn() && !test) return { plan: "monthly", paid_until: "9999-12-31T00:00:00.000Z", status: "active" };
+  let query = db
     .from("entitlements")
     .select("plan, paid_until, status")
     .eq("user_id", userId)
     .eq("repo", repo)
-    .gt("paid_until", new Date().toISOString())
-    .order("paid_until", { ascending: false });
+    .gt("paid_until", new Date().toISOString());
+  if (test) query = query.eq("livemode", false);
+  const { data } = await query.order("paid_until", { ascending: false });
   const list = (data ?? []) as Entitlement[];
   return list.find((e) => e.plan === "monthly" && e.status !== "canceled") ?? list.find((e) => e.status !== "canceled") ?? null;
 }
 
-export async function canScan(db: SupabaseClient, user: User, repo: string): Promise<boolean> {
-  return (
-    !billingOn() ||
-    isFreeAccount(user) ||
-    (await activeEntitlement(db, user.id, repo)) !== null
-  );
+/** In customer view the owner's free access is switched off, so they're treated like anyone else. */
+export async function canScan(db: SupabaseClient, user: User, repo: string, test = false): Promise<boolean> {
+  if (test) return (await activeEntitlement(db, user.id, repo, true)) !== null;
+  return !billingOn() || isFreeAccount(user) || (await activeEntitlement(db, user.id, repo)) !== null;
 }
 
-/** Finds or creates the user's Stripe customer. */
-export async function customerFor(admin: SupabaseClient, user: User): Promise<string> {
-  const { data } = await admin.from("billing_customers").select("stripe_customer_id").eq("user_id", user.id).maybeSingle();
-  if (data?.stripe_customer_id) return data.stripe_customer_id as string;
-  const customer = await stripe().customers.create({
+async function savedCustomerId(admin: SupabaseClient, userId: string, test: boolean): Promise<string | null> {
+  const { data } = await admin.from("billing_customers").select(test ? "stripe_test_customer_id" : "stripe_customer_id").eq("user_id", userId).maybeSingle();
+  const row = data as Record<string, string | null> | null;
+  return (test ? row?.stripe_test_customer_id : row?.stripe_customer_id) ?? null;
+}
+
+/** Finds or creates the user's Stripe customer (a separate one in test mode). */
+export async function customerFor(admin: SupabaseClient, user: User, test = false): Promise<string> {
+  const saved = await savedCustomerId(admin, user.id, test);
+  if (saved) return saved;
+  const customer = await stripe(test).customers.create({
     email: user.email ?? undefined,
     metadata: { user_id: user.id, github: githubLogin(user) ?? "" },
   });
-  await admin.from("billing_customers").upsert({ user_id: user.id, stripe_customer_id: customer.id });
+  if (test) {
+    const { data } = await admin.from("billing_customers").select("user_id").eq("user_id", user.id).maybeSingle();
+    if (data) await admin.from("billing_customers").update({ stripe_test_customer_id: customer.id }).eq("user_id", user.id);
+    else await admin.from("billing_customers").insert({ user_id: user.id, stripe_test_customer_id: customer.id });
+  } else {
+    await admin.from("billing_customers").upsert({ user_id: user.id, stripe_customer_id: customer.id }, { onConflict: "user_id" });
+  }
   return customer.id;
 }
 
@@ -167,12 +196,14 @@ export async function grantFromSession(admin: SupabaseClient, session: Stripe.Ch
   const plan = session.metadata?.plan;
   if (!userId || !repo || !plan || session.status !== "complete") return;
 
+  const test = session.livemode === false;
   if (session.mode === "payment") {
     if (session.payment_status !== "paid") return;
     await admin.from("entitlements").upsert(
       {
         user_id: userId,
         repo,
+        livemode: !test,
         plan: "pass",
         status: "active",
         paid_until: new Date(Date.now() + PASS_DAYS * 24 * 3600 * 1000).toISOString(),
@@ -185,11 +216,12 @@ export async function grantFromSession(admin: SupabaseClient, session: Stripe.Ch
 
   const subId = typeof session.subscription === "string" ? session.subscription : session.subscription?.id;
   if (!subId) return;
-  const sub = await stripe().subscriptions.retrieve(subId);
+  const sub = await stripe(test).subscriptions.retrieve(subId);
   await admin.from("entitlements").upsert(
     {
       user_id: userId,
       repo,
+      livemode: !test,
       plan: "monthly",
       status: sub.status,
       paid_until: periodEnd(sub).toISOString(),
@@ -226,6 +258,8 @@ export type Bundle = {
   currency: Currency;
   /** The apps it covers. */
   repos: string[];
+  /** A Stripe test-mode subscription (customer view). */
+  test?: boolean;
   extraItem?: Stripe.SubscriptionItem;
 };
 
@@ -248,19 +282,20 @@ export function asBundle(sub: Stripe.Subscription, repos: string[]): Bundle | nu
 }
 
 /** The user's live Monitoring subscription, if they have one. */
-export async function protectionBundle(admin: SupabaseClient, userId: string): Promise<Bundle | null> {
+export async function protectionBundle(admin: SupabaseClient, userId: string, test = false): Promise<Bundle | null> {
   const { data } = await admin
     .from("entitlements")
     .select("repo, stripe_subscription_id")
     .eq("user_id", userId)
+    .eq("livemode", !test)
     .not("stripe_subscription_id", "is", null)
     .gt("paid_until", new Date().toISOString());
   const bySub = new Map<string, string[]>();
   for (const r of data ?? []) bySub.set(r.stripe_subscription_id as string, [...(bySub.get(r.stripe_subscription_id as string) ?? []), r.repo as string]);
   for (const [id, repos] of bySub) {
-    const sub = await stripe().subscriptions.retrieve(id).catch(() => null);
+    const sub = await stripe(test).subscriptions.retrieve(id).catch(() => null);
     const bundle = sub && asBundle(sub, repos);
-    if (bundle) return bundle;
+    if (bundle) return { ...bundle, test };
   }
   return null;
 }
@@ -280,21 +315,23 @@ export async function addAppToBundle(admin: SupabaseClient, userId: string, bund
   if (bundle.repos.includes(repo)) return;
   const quantity = extraQuantity(bundle.repos.length + 1);
   const charge = { proration_behavior: "always_invoice" as const, payment_behavior: "error_if_incomplete" as const };
+  const test = Boolean(bundle.test);
   if (bundle.extraItem) {
-    await stripe().subscriptionItems.update(bundle.extraItem.id, { quantity, ...charge });
+    await stripe(test).subscriptionItems.update(bundle.extraItem.id, { quantity, ...charge });
   } else {
-    await stripe().subscriptionItems.create({
+    await stripe(test).subscriptionItems.create({
       subscription: bundle.sub.id,
-      price: await stripePrice("extra", bundle.plan, bundle.currency),
+      price: await stripePrice("extra", bundle.plan, bundle.currency, test),
       quantity,
       ...charge,
     });
   }
-  const sub = await stripe().subscriptions.retrieve(bundle.sub.id);
+  const sub = await stripe(test).subscriptions.retrieve(bundle.sub.id);
   await admin.from("entitlements").upsert(
     {
       user_id: userId,
       repo,
+      livemode: !test,
       plan: "monthly",
       status: sub.status,
       paid_until: periodEnd(sub).toISOString(),
@@ -338,12 +375,13 @@ export function addedAppEmail(o: { repo: string; bundle: Bundle; appsAfter: numb
  * straight away, with a credit for unused time. The last app (or an older
  * per-app subscription) stays protected until the end of the paid period.
  */
-export async function removeApp(admin: SupabaseClient, userId: string, repo: string): Promise<"removed" | "ends-later" | "none"> {
+export async function removeApp(admin: SupabaseClient, userId: string, repo: string, test = false): Promise<"removed" | "ends-later" | "none"> {
   const { data: row } = await admin
     .from("entitlements")
     .select("stripe_subscription_id")
     .eq("user_id", userId)
     .eq("repo", repo)
+    .eq("livemode", !test)
     .not("stripe_subscription_id", "is", null)
     .gt("paid_until", new Date().toISOString())
     .limit(1)
@@ -351,18 +389,18 @@ export async function removeApp(admin: SupabaseClient, userId: string, repo: str
   const subId = row?.stripe_subscription_id as string | undefined;
   if (!subId) return "none";
   const { data: siblings } = await admin.from("entitlements").select("repo").eq("stripe_subscription_id", subId);
-  const sub = await stripe().subscriptions.retrieve(subId);
+  const sub = await stripe(test).subscriptions.retrieve(subId);
   const bundle = asBundle(sub, (siblings ?? []).map((r) => r.repo as string));
 
   if (bundle && bundle.repos.length > 1) {
     const quantity = extraQuantity(bundle.repos.length - 1);
     if (bundle.extraItem) {
-      if (quantity === 0) await stripe().subscriptionItems.del(bundle.extraItem.id, { proration_behavior: "create_prorations" });
-      else await stripe().subscriptionItems.update(bundle.extraItem.id, { quantity, proration_behavior: "create_prorations" });
+      if (quantity === 0) await stripe(test).subscriptionItems.del(bundle.extraItem.id, { proration_behavior: "create_prorations" });
+      else await stripe(test).subscriptionItems.update(bundle.extraItem.id, { quantity, proration_behavior: "create_prorations" });
     }
     await admin.from("entitlements").delete().eq("stripe_subscription_id", subId).eq("repo", repo);
     return "removed";
   }
-  await stripe().subscriptions.update(subId, { cancel_at_period_end: true });
+  await stripe(test).subscriptions.update(subId, { cancel_at_period_end: true });
   return "ends-later";
 }
