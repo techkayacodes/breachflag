@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { canScan } from "@/lib/billing";
+import { inCustomerView } from "@/lib/customer-view";
 import { listInstallationRepos } from "@/lib/github/app";
 import { queueScan } from "@/lib/scans";
 
@@ -20,7 +21,7 @@ export async function startWantedScan(
     const repos = await listInstallationRepos(installationId).catch(() => []);
     const match = repos.find((r) => r.full_name.toLowerCase() === repo.toLowerCase());
     if (!match) continue;
-    if (!(await canScan(admin, user, match.full_name))) return `/dashboard/buy?repo=${encodeURIComponent(match.full_name)}`;
+    if (!(await canScan(admin, user, match.full_name, await inCustomerView(user)))) return `/dashboard/buy?repo=${encodeURIComponent(match.full_name)}`;
     const scanId = await queueScan(admin, { userId: user.id, installationId, repo: match.full_name });
     return scanId ? `/dashboard/scans/${scanId}` : null;
   }

@@ -107,7 +107,7 @@ async function BusinessStats({ stats }: { stats: Stats }) {
   const [users, installs, ents] = await Promise.all([
     db.auth.admin.listUsers({ page: 1, perPage: 1 }),
     db.from("github_installations").select("id", { count: "exact", head: true }),
-    db.from("entitlements").select("user_id, repo, plan").gt("paid_until", new Date().toISOString()),
+    db.from("entitlements").select("user_id, repo, plan").eq("livemode", true).gt("paid_until", new Date().toISOString()),
   ]);
   const totalUsers = (users.data as { total?: number } | null)?.total ?? users.data?.users.length ?? 0;
   const paid = (ents.data ?? []).filter((e) => e.plan === "monthly");

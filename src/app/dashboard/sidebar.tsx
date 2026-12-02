@@ -7,7 +7,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LogoMark } from "@/components/logo";
 
-type Props = { apps: string[]; login: string | null; signOut: () => void };
+type Props = { apps: string[]; login: string | null; signOut: () => void; monitoring: boolean };
 
 const APP_PAGES = [
   { page: "", label: "Overview" },
@@ -29,7 +29,28 @@ const item = (active: boolean) =>
     active ? "bg-zinc-900 text-white" : "text-zinc-400 hover:bg-zinc-950 hover:text-white"
   }`;
 
-function Nav({ apps, login, signOut, onNavigate }: Props & { onNavigate?: () => void }) {
+// The logo, with "Monitoring" and a pulsing red dot under it when the account has Monitoring.
+function Brand({ monitoring, onNavigate, className = "" }: { monitoring: boolean; onNavigate?: () => void; className?: string }) {
+  return (
+    <Link href="/dashboard" onClick={onNavigate} className={`flex flex-col gap-1 font-semibold tracking-tight ${className}`}>
+      <span className="flex items-center gap-2">
+        <LogoMark height={13} />
+        BreachFlag
+      </span>
+      {monitoring && (
+        <span className="flex items-center gap-1.5 pl-0.5 text-[11px] font-medium tracking-normal text-red-500">
+          <span aria-hidden="true" className="relative flex h-1.5 w-1.5">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75 motion-reduce:hidden" />
+            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-red-600" />
+          </span>
+          Monitoring
+        </span>
+      )}
+    </Link>
+  );
+}
+
+function Nav({ apps, login, signOut, monitoring, onNavigate }: Props & { onNavigate?: () => void }) {
   const path = usePathname();
   const current = useCurrentApp(apps);
   const [switching, setSwitching] = useState(false);
@@ -38,10 +59,7 @@ function Nav({ apps, login, signOut, onNavigate }: Props & { onNavigate?: () => 
 
   return (
     <div className="flex h-full flex-col gap-6 p-4">
-      <Link href="/dashboard" onClick={onNavigate} className="flex items-center gap-2 px-2 pt-1 font-semibold tracking-tight">
-        <LogoMark height={13} />
-        BreachFlag
-      </Link>
+      <Brand monitoring={monitoring} onNavigate={onNavigate} className="px-2 pt-1" />
 
       {apps.length > 0 && (
         <div className="relative">
@@ -159,10 +177,7 @@ export function Sidebar(props: Props) {
       </aside>
 
       <div className="glass-bar sticky top-0 z-40 flex items-center justify-between px-4 py-3 lg:hidden">
-        <Link href="/dashboard" className="flex items-center gap-2 font-semibold tracking-tight">
-          <LogoMark height={13} />
-          BreachFlag
-        </Link>
+        <Brand monitoring={props.monitoring} />
         <button
           type="button"
           onClick={() => setOpen(true)}

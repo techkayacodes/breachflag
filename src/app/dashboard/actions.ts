@@ -14,6 +14,7 @@ import {
   checkoutCurrency,
   customerFor,
   grantFromSession,
+  isFreeAccount,
   PLANS,
   protectionBundle,
   removeApp,
@@ -27,6 +28,7 @@ import { hostIsPublic, normaliseSiteUrl } from "@/lib/url-safety";
 import { randomBytes } from "node:crypto";
 import { createClient } from "@/lib/supabase/server";
 import { DISMISS_REASONS } from "@/lib/dismiss-reasons";
+import { CUSTOMER_VIEW_COOKIE, customerViewReady, inCustomerView } from "@/lib/customer-view";
 
 // Queues a scan of one repository. The scan server on Railway picks it up.
 export async function startScan(formData: FormData) {
@@ -52,7 +54,7 @@ export async function startScan(formData: FormData) {
   if (!repos.some((r) => r.full_name === repo)) redirect("/dashboard?scan=error");
 
   const admin = createAdminClient();
-  if (!(await canScan(admin, user, repo))) redirect(`/dashboard/buy?repo=${encodeURIComponent(repo)}`);
+  if (!(await canScan(admin, user, repo, await inCustomerView(user)))) redirect(`/dashboard/buy?repo=${encodeURIComponent(repo)}`);
   const scanId = await queueScan(admin, {
     userId: user.id,
     installationId,
@@ -150,12 +152,12 @@ export async function deleteAccount(formData: FormData) {
 
   const { data: subs } = await admin
     .from("entitlements")
-    .select("stripe_subscription_id")
+    .select("stripe_subscription_id, livemode")
     .eq("user_id", user.id)
     .not("stripe_subscription_id", "is", null);
-  for (const id of new Set((subs ?? []).map((s) => s.stripe_subscription_id as string))) {
-    await stripe()
-      .subscriptions.cancel(id)
+  for (const s of subs ?? []) {
+    await stripe(s.livemode === false)
+      .subscriptions.cancel(s.stripe_subscription_id as string)
       .catch(() => undefined);
   }
 
@@ -266,19 +268,20 @@ export async function startCheckout(formData: FormData) {
   if (!(plan in PLANS) || !(await ownsRepo(repo))) redirect("/dashboard");
 
   const admin = createAdminClient();
-  if (await protectionBundle(admin, user.id)) redirect(`/dashboard/buy?repo=${encodeURIComponent(repo)}`);
+  const test = await inCustomerView(user);
+  if (await protectionBundle(admin, user.id, test)) redirect(`/dashboard/buy?repo=${encodeURIComponent(repo)}`);
   const base = await origin();
   const chosen = String(formData.get("currency") ?? "") || (await cookies()).get(CURRENCY_COOKIE)?.value;
-  const currency = await checkoutCurrency(admin, user.id, (await headers()).get("x-vercel-ip-country"), chosen);
+  const currency = await checkoutCurrency(admin, user.id, (await headers()).get("x-vercel-ip-country"), chosen, test);
   let url: string | null = null;
   try {
-    const customer = await customerFor(admin, user);
+    const customer = await customerFor(admin, user, test);
     const meta = { user_id: user.id, repo, plan, kind: "bundle" };
-    const session = await stripe().checkout.sessions.create({
+    const session = await stripe(test).checkout.sessions.create({
       mode: PLANS[plan].mode,
       customer,
       client_reference_id: user.id,
-      line_items: [{ price: await stripePrice("first", plan, currency), quantity: 1 }],
+      line_items: [{ price: await stripePrice("first", plan, currency, test), quantity: 1 }],
       metadata: meta,
       subscription_data: { metadata: meta },
       automatic_tax: { enabled: process.env.STRIPE_AUTOMATIC_TAX === "true" },
@@ -313,7 +316,7 @@ export async function addToProtection(formData: FormData) {
   // The customer must ask for it to start straight away (the box isn't ticked for them).
   if (formData.get("consent") !== "yes") redirect(`/dashboard/buy?repo=${encodeURIComponent(repo)}&error=consent`);
   const admin = createAdminClient();
-  const bundle = await protectionBundle(admin, user.id).catch(() => null);
+  const bundle = await protectionBundle(admin, user.id, await inCustomerView(user)).catch(() => null);
   if (!bundle) redirect(`/dashboard/buy?repo=${encodeURIComponent(repo)}`);
   let ok = true;
   try {
@@ -340,7 +343,7 @@ export async function stopProtecting(formData: FormData) {
   const repo = String(formData.get("repo") ?? "");
   let result: Awaited<ReturnType<typeof removeApp>> | "error" = "error";
   try {
-    result = await removeApp(createAdminClient(), user.id, repo);
+    result = await removeApp(createAdminClient(), user.id, repo, await inCustomerView(user));
   } catch {
     result = "error";
   }
@@ -357,8 +360,9 @@ export async function openBillingPortal() {
   if (!user) redirect("/login");
   let url: string | null = null;
   try {
-    const session = await stripe().billingPortal.sessions.create({
-      customer: await customerFor(createAdminClient(), user),
+    const test = await inCustomerView(user);
+    const session = await stripe(test).billingPortal.sessions.create({
+      customer: await customerFor(createAdminClient(), user, test),
       return_url: `${await origin()}/dashboard/settings`,
     });
     url = session.url;
@@ -375,7 +379,8 @@ export async function finishCheckout(sessionId: string): Promise<string> {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return "/login";
-  const session = await stripe().checkout.sessions.retrieve(sessionId);
+  const test = await inCustomerView(user);
+  const session = await stripe(test).checkout.sessions.retrieve(sessionId);
   if (session.client_reference_id !== user.id || !session.metadata?.repo) return "/dashboard";
   const admin = createAdminClient();
   await grantFromSession(admin, session);
@@ -383,10 +388,27 @@ export async function finishCheckout(sessionId: string): Promise<string> {
   const { data: installations } = await supabase.from("github_installations").select("id").is("suspended_at", null);
   for (const i of installations ?? []) {
     const repos = await listInstallationRepos(i.id as number).catch(() => []);
-    if (repos.some((r) => r.full_name === repo) && (await canScan(admin, user, repo))) {
+    if (repos.some((r) => r.full_name === repo) && (await canScan(admin, user, repo, test))) {
       const scanId = await queueScan(admin, { userId: user.id, installationId: i.id as number, repo });
       if (scanId) return `/dashboard/scans/${scanId}`;
     }
   }
   return "/dashboard";
+}
+
+// Customer view on or off. Only the owner's free accounts can use it, and only
+// once Stripe test keys are set.
+export async function setCustomerView(formData: FormData) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+  if (!isFreeAccount(user) || !customerViewReady()) redirect("/dashboard/settings");
+  const on = formData.get("on") === "1";
+  const jar = await cookies();
+  if (on) jar.set(CUSTOMER_VIEW_COOKIE, "1", { path: "/", httpOnly: true, secure: true, sameSite: "lax", maxAge: 60 * 60 * 24 * 30 });
+  else jar.delete(CUSTOMER_VIEW_COOKIE);
+  revalidatePath("/dashboard", "layout");
+  redirect(on ? "/dashboard" : "/dashboard/settings#customer-view");
 }

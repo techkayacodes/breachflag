@@ -4,9 +4,11 @@ import { Suspense } from "react";
 import { SubmitButton } from "@/components/submit-button";
 import { Toast, type ToastMessages } from "@/components/toast";
 import { billingOn } from "@/lib/billing-mode";
+import { isFreeAccount } from "@/lib/billing";
+import { customerViewReady, inCustomerView } from "@/lib/customer-view";
 import { githubLogin } from "@/lib/github/identity";
 import { createClient } from "@/lib/supabase/server";
-import { deleteAccount, openBillingPortal, stopProtecting } from "../actions";
+import { deleteAccount, openBillingPortal, setCustomerView, stopProtecting } from "../actions";
 import { addWebhook, removeChannel, revokeAgentKey, setWeeklyEmail, testChannel } from "./alert-actions";
 import { AgentConnect } from "./agent-connect";
 import { PushToggle } from "./push-toggle";
@@ -62,12 +64,16 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
     supabase.from("api_tokens").select("id, name, prefix, created_at, last_used_at").order("created_at"),
   ]);
 
+  const test = await inCustomerView(user);
+  const owner = isFreeAccount(user);
   const { data: plans } = await supabase
     .from("entitlements")
     .select("repo, plan, status, paid_until, stripe_subscription_id")
+    .eq("livemode", !test)
     .gt("paid_until", new Date().toISOString())
     .order("paid_until", { ascending: false });
-  const { data: customer } = await supabase.from("billing_customers").select("user_id").maybeSingle();
+  const { data: customerRow } = await supabase.from("billing_customers").select("stripe_customer_id, stripe_test_customer_id").maybeSingle();
+  const customer = test ? customerRow?.stripe_test_customer_id : customerRow?.stripe_customer_id;
 
   const { data: installations } = await supabase
     .from("github_installations")
@@ -237,9 +243,13 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
       <section id="billing" className="mt-10 min-w-0 scroll-mt-8 border-t border-zinc-800 pt-6">
         <h2 className="text-lg font-semibold">Plans and billing</h2>
         <Toast param="billing" messages={BILLING_MESSAGES} />
-        {!billingOn() ? (
+        {!billingOn() && !test ? (
           <p className="mt-3 text-sm text-zinc-400">
             Billing is off. Every connected app gets full scans, daily checks and alerts.
+          </p>
+        ) : owner && !test ? (
+          <p className="mt-3 text-sm text-zinc-400">
+            Your account has free access to everything. Turn on customer view below to try billing the way customers do.
           </p>
         ) : plans && plans.length > 0 ? (
           <ul className="mt-3 divide-y divide-zinc-800 rounded-lg text-sm glass">
@@ -280,6 +290,39 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
           </form>
         )}
       </section>
+
+      {owner && (
+        <section id="customer-view" className="mt-10 min-w-0 scroll-mt-8 border-t border-zinc-800 pt-6">
+          <h2 className="text-lg font-semibold">Customer view</h2>
+          <p className="mt-2 text-sm text-zinc-400">
+            Only you can see this. Customer view switches off your free access, so you see and use BreachFlag exactly as a
+            paying customer does: the buy page, checkout, adding and removing apps, and cancelling. Payments use Stripe&rsquo;s
+            test mode, so nothing is really charged. Use card <span className="font-mono text-zinc-200">4242 4242 4242 4242</span>{" "}
+            with any future date and any CVC.
+          </p>
+          {customerViewReady() ? (
+            <form action={setCustomerView} className="mt-4">
+              <input type="hidden" name="on" value={test ? "0" : "1"} />
+              <SubmitButton
+                pending="Switching…"
+                className="rounded-lg px-3 py-1.5 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 glass-button"
+              >
+                {test ? "Turn off customer view" : "Turn on customer view"}
+              </SubmitButton>
+            </form>
+          ) : (
+            <div className="mt-4 rounded-lg p-4 text-sm text-zinc-300 glass">
+              <p className="font-medium">To turn it on, add your Stripe test keys:</p>
+              <ol className="mt-2 list-decimal space-y-1 pl-5 text-zinc-400">
+                <li>In Stripe, switch to Test mode and copy the secret key (sk_test_…).</li>
+                <li>Add it to Vercel and Railway as STRIPE_TEST_SECRET_KEY.</li>
+                <li>Still in Test mode, add a webhook to https://breachflag.com/api/stripe/webhook with the same events as the live one, and add its signing secret to Vercel as STRIPE_TEST_WEBHOOK_SECRET.</li>
+                <li>Redeploy, then come back here.</li>
+              </ol>
+            </div>
+          )}
+        </section>
+      )}
 
       <section className="mt-10 min-w-0 border-t border-zinc-800 pt-6">
         <h2 className="text-lg font-semibold">Delete account</h2>

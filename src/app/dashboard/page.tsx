@@ -6,6 +6,8 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { billingOn } from "@/lib/billing-mode";
+import { isFreeAccount } from "@/lib/billing";
+import { inCustomerView } from "@/lib/customer-view";
 import { listInstallationRepos, type Repo } from "@/lib/github/app";
 import { createClient } from "@/lib/supabase/server";
 import { appPath } from "@/lib/dashboard-data";
@@ -95,6 +97,8 @@ async function Apps({ searchParams }: { searchParams: DashboardSearchParams }) {
   const { github, scan } = await searchParams;
   const message = github ? MESSAGES[github] : scan === "error" ? MESSAGES.scanerror : undefined;
 
+  const test = await inCustomerView(user);
+  const exempt = !test && (!billingOn() || isFreeAccount(user));
   const [{ data: installations }, { data: scans }, { data: sites }, { data: plans }] = await Promise.all([
     supabase
       .from("github_installations")
@@ -111,6 +115,7 @@ async function Apps({ searchParams }: { searchParams: DashboardSearchParams }) {
     supabase
       .from("entitlements")
       .select("repo, plan, paid_until, status")
+      .eq("livemode", !test)
       .gt("paid_until", new Date().toISOString())
       .returns<PlanRow[]>(),
   ]);
@@ -138,6 +143,7 @@ async function Apps({ searchParams }: { searchParams: DashboardSearchParams }) {
               scans={scans ?? []}
               sites={sites ?? []}
               plans={plans ?? []}
+              exempt={exempt}
             />
           </Suspense>
         ))
@@ -191,11 +197,13 @@ async function AppList({
   scans,
   sites,
   plans,
+  exempt,
 }: {
   installation: InstallationRow;
   scans: ScanRow[];
   sites: SiteRow[];
   plans: PlanRow[];
+  exempt: boolean;
 }) {
   let repos: Repo[] | null = null;
   try {
@@ -252,6 +260,7 @@ async function AppList({
               scan={latest.get(repo.full_name)}
               site={sites.find((x) => x.repo === repo.full_name)}
               plan={plans.filter((p) => p.repo === repo.full_name && p.status !== "canceled").sort((a, b) => (a.plan === "monthly" ? 0 : 1) - (b.plan === "monthly" ? 0 : 1))[0]}
+              exempt={exempt}
             />
           ))}
         </ul>
@@ -266,12 +275,14 @@ function AppCard({
   scan,
   site,
   plan,
+  exempt,
 }: {
   repo: Repo;
   installationId: number;
   scan?: ScanRow;
   site?: SiteRow;
   plan?: PlanRow;
+  exempt: boolean;
 }) {
   const [owner, name] = repo.full_name.split("/");
   const busy = scan && (scan.status === "queued" || scan.status === "running");
@@ -287,7 +298,7 @@ function AppCard({
         <p className="truncate text-sm text-zinc-500">
           {owner}
           {repo.private ? ", private" : ", public"}
-          {!billingOn()
+          {exempt
             ? ", watched daily"
             : plan
             ? plan.plan === "monthly"

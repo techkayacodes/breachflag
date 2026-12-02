@@ -89,7 +89,8 @@ function fakeStripe() {
   return s;
 }
 
-const paid = (repo: string) => ({ user_id: "u1", repo, plan: "monthly", status: "active", paid_until: "2033-01-01T00:00:00.000Z", stripe_subscription_id: "sub_1" });
+// livemode defaults to true in the database.
+const paid = (repo: string, livemode = true) => ({ user_id: "u1", repo, plan: "monthly", status: "active", paid_until: "2033-01-01T00:00:00.000Z", stripe_subscription_id: "sub_1", livemode });
 
 test("bundle: adding apps grows the extra quantity, removing shrinks it, the last one ends at period end", async () => {
   const s = fakeStripe();
@@ -139,6 +140,26 @@ test("bundle: the confirmation email covers what, price, renewal, refund and can
     assert.match(mail.text, /within 14 days/);
     assert.match(mail.text, /dashboard\/settings#billing/);
     assert.match(mail.text, /breachflag\.com\/terms/);
+  } finally {
+    setStripeClient(undefined);
+  }
+});
+
+test("customer view: test-mode purchases only count in test mode, and new rows record the mode", async () => {
+  const s = fakeStripe();
+  setStripeClient(s as unknown as Stripe);
+  try {
+    const live = fakeDb([paid("o/a", false)]);
+    assert.equal(await protectionBundle(live, "u1"), null, "a test purchase never counts as a live one");
+    const bundle = await protectionBundle(live, "u1", true);
+    assert.deepEqual(bundle?.repos, ["o/a"]);
+    assert.equal(bundle?.test, true);
+    await addAppToBundle(live, "u1", bundle!, "o/b", new Date());
+    assert.equal(live.entitlements.find((r) => r.repo === "o/b")?.livemode, false);
+    const liveDb = fakeDb([paid("o/a")]);
+    const liveBundle = await protectionBundle(liveDb, "u1");
+    await addAppToBundle(liveDb, "u1", liveBundle!, "o/b", new Date());
+    assert.equal(liveDb.entitlements.find((r) => r.repo === "o/b")?.livemode, true);
   } finally {
     setStripeClient(undefined);
   }
