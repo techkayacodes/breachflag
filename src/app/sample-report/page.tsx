@@ -52,13 +52,14 @@ export default function SampleReportPage() {
     .sort((a, b) => Math.min(...a[1].map((f) => ORDER[f.severity])) - Math.min(...b[1].map((f) => ORDER[f.severity])) || areaOrder(a[0]) - areaOrder(b[0]));
 
   return (
-    <LegalPage title="Sample report" dated={false}>
-      <p>
+    <LegalPage title="Sample report" dated={false} wide>
+      <p className="max-w-3xl">
         This is a real BreachFlag report from scanning <strong>{sample.app}</strong>, a small demo app with the kinds
         of mistakes AI builders often make. The keys in it are fake. Your report looks the same, with your own code,
         files and line numbers.
       </p>
 
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
       <div className="rounded-xl p-5 glass">
         <p className="text-sm text-zinc-400">
           {sample.checksRun} checks on {sample.filesScanned} files. Services found: {sample.vendors.join(", ")}.
@@ -73,7 +74,10 @@ export default function SampleReportPage() {
         </dl>
       </div>
 
-      <FixPanel count={findings.length} prompt={prompt} />
+      <div className="min-w-0 [&>*:first-child]:mt-0 [&>*:first-child]:h-full">
+        <FixPanel count={findings.length} prompt={prompt} />
+      </div>
+      </div>
 
       {PILLARS.map((pillar) => {
         const pillarGroups = sorted.filter(([, list]) => pillarOf(list[0].checkId) === pillar.id);
@@ -87,9 +91,9 @@ export default function SampleReportPage() {
                   {area}
                   <span className="ml-2 text-sm font-normal text-zinc-500">{list.length}</span>
                 </h3>
-                <ol className="mt-3 space-y-3">
+                <ol className="mt-3 grid gap-3 xl:grid-cols-2">
                   {list.map((f, i) => (
-                    <li key={`${f.checkId}-${i}`} className="rounded-xl border border-zinc-800 p-5">
+                    <li key={`${f.checkId}-${i}`} className="min-w-0 rounded-xl border border-zinc-800 p-5 [overflow-wrap:anywhere]">
                       <p className="text-sm">
                         <span className={`font-semibold ${SEVERITY[f.severity].className}`}>{SEVERITY[f.severity].label}</span>
                         <span className="px-2 text-zinc-600" aria-hidden="true">/</span>
@@ -121,7 +125,7 @@ export default function SampleReportPage() {
         );
       })}
 
-      <p className="text-sm text-zinc-500">
+      <p className="max-w-3xl text-sm text-zinc-500">
         This sample is the free code check. The full scan also checks your Git history, visits your live site like a
         real visitor, reviews your privacy policy and terms, and can watch your app every day.
       </p>

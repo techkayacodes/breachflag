@@ -76,7 +76,7 @@ function Group({ title, empty, items, latest }: { title: string; empty: string; 
       {items.length === 0 ? (
         <p className="mt-2 text-sm text-zinc-500">{empty}</p>
       ) : (
-        <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <div className="mt-4 grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {items.map((item) => {
             const hits = [...latest.entries()].filter(([, r]) => affects(item.areas, r)).map(([app]) => app);
             return (

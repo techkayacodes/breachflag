@@ -164,7 +164,7 @@ function ConnectGitHub() {
       <ReadOnlyNote className="mt-4" />
 
       <h2 className="mt-14 text-lg font-semibold tracking-tight">Your code isn&apos;t on GitHub yet?</h2>
-      <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+      <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {BUILDER_GUIDES.map((guide) => (
           <li key={guide.name} className="rounded-lg p-4 glass">
             <p className="font-medium">{guide.name}</p>
@@ -243,7 +243,7 @@ async function AppList({
           </a>
         </div>
       ) : (
-        <ul className="mt-6 grid gap-4 md:grid-cols-2">
+        <ul className="mt-6 grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {repos.map((repo) => (
             <AppCard
               key={repo.id}

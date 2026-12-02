@@ -15,14 +15,14 @@ const SEVERITY = { high: "High", med: "Medium", low: "Low" } as const;
 
 export default function ChecksPage() {
   return (
-    <LegalPage title={`Every check we run (${CATALOG.length})`}>
-      <p>
+    <LegalPage title={`Every check we run (${CATALOG.length})`} wide>
+      <p className="max-w-3xl">
         Every scan runs each check that applies to your app, and gives each one a
         result: issue found, no evidence found, no issue found, or doesn&apos;t
         apply, with the reason. BreachFlag only ever reads your code and visits
         your live site. It never changes anything.
       </p>
-      <p>
+      <p className="max-w-3xl">
         Jump to{" "}
         {PILLARS.map((p, i) => (
           <span key={p.id}>
@@ -38,8 +38,9 @@ export default function ChecksPage() {
         </Link>
         .
       </p>
+      <div className="grid gap-x-12 gap-y-4 lg:grid-cols-2">
       {PILLARS.map((pillar) => (
-        <section key={pillar.id} id={pillar.id} className="scroll-mt-8">
+        <section key={pillar.id} id={pillar.id} className="min-w-0 scroll-mt-8">
           <H2>
             {pillar.name}: {pillar.count} checks
           </H2>
@@ -70,6 +71,7 @@ export default function ChecksPage() {
           })}
         </section>
       ))}
+      </div>
       <ScanCta />
     </LegalPage>
   );

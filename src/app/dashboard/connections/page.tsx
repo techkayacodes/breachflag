@@ -52,22 +52,23 @@ async function Connections({ searchParams }: { searchParams: Params }) {
   const name = repo.split("/")[1] ?? repo;
 
   return (
-    <div className="max-w-2xl">
+    <div>
       <Link href="/dashboard" className="text-sm text-zinc-400 hover:text-white">
         Back to your apps
       </Link>
       <h1 className="mt-6 text-2xl font-semibold tracking-tight">Read-only connections for {name}</h1>
-      <p className="mt-2 text-zinc-400">
+      <p className="mt-2 max-w-3xl text-zinc-400">
         Optional. Some settings live in the services your app runs on, not in the code: spending limits, backups,
         leaked-password protection, tax. Connecting them turns &quot;No evidence found&quot; into real answers.
       </p>
-      <p className="mt-3 text-sm text-zinc-400">
+      <p className="mt-3 max-w-3xl text-sm text-zinc-400">
         We only accept keys that can&apos;t change anything, encrypt them before storing them, never show them again,
         and only ever read. Remove a connection here, or delete the key in the service, at any time.
       </p>
       <Toast param="done" messages={MESSAGES} />
 
-      <section className="mt-8 rounded-xl p-5 glass">
+      <div className="mt-8 grid items-start gap-6 lg:grid-cols-2">
+      <section className="min-w-0 rounded-xl p-5 glass">
         <h2 className="font-semibold">Supabase</h2>
         <p className="mt-1 text-sm text-zinc-400">Checks security advisors, sign-up and password settings, network and SSL rules, and backups.</p>
         <Status repo={repo} p="supabase" c={conn("supabase")} />
@@ -95,7 +96,7 @@ async function Connections({ searchParams }: { searchParams: Params }) {
         </form>
       </section>
 
-      <section className="mt-6 rounded-xl p-5 glass">
+      <section className="min-w-0 rounded-xl p-5 glass">
         <h2 className="font-semibold">Stripe</h2>
         <p className="mt-1 text-sm text-zinc-400">Checks Stripe Tax, cancellation in the customer portal, webhook events and your support details.</p>
         <Status repo={repo} p="stripe" c={conn("stripe")} />
@@ -118,8 +119,9 @@ async function Connections({ searchParams }: { searchParams: Params }) {
           </div>
         </form>
       </section>
+      </div>
 
-      <p className="mt-6 text-sm text-zinc-500">
+      <p className="mt-6 max-w-3xl text-sm text-zinc-500">
         Vercel and OpenAI aren&apos;t here yet: neither offers a key that can read these settings without also being able
         to change things, and we only use read-only access.
       </p>

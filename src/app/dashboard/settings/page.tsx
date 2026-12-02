@@ -75,10 +75,11 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
     .order("created_at");
 
   return (
-    <div className="max-w-2xl">
+    <div>
       <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+      <div className="grid gap-x-12 xl:grid-cols-2">
 
-      <section className="mt-10 border-t border-zinc-800 pt-6">
+      <section className="mt-10 min-w-0 border-t border-zinc-800 pt-6">
         <h2 className="text-lg font-semibold">Account</h2>
         <dl className="mt-3 grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
           <dt className="text-zinc-500">GitHub user</dt>
@@ -88,7 +89,7 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
         </dl>
       </section>
 
-      <section className="mt-10 border-t border-zinc-800 pt-6">
+      <section className="mt-10 min-w-0 border-t border-zinc-800 pt-6">
         <h2 className="text-lg font-semibold">GitHub connection</h2>
         {installations && installations.length > 0 ? (
           <ul className="mt-3 space-y-3">
@@ -117,7 +118,7 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
         )}
       </section>
 
-      <section id="alerts" className="mt-10 scroll-mt-8 border-t border-zinc-800 pt-6">
+      <section id="alerts" className="mt-10 min-w-0 scroll-mt-8 border-t border-zinc-800 pt-6">
         <h2 className="text-lg font-semibold">Alerts</h2>
         <p className="mt-2 text-sm text-zinc-400">
           Apps with Monitoring are checked every day and on every code change. We only alert you when something new
@@ -202,7 +203,7 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
         </div>
       </section>
 
-      <section id="agents" className="mt-10 scroll-mt-8 border-t border-zinc-800 pt-6">
+      <section id="agents" className="mt-10 min-w-0 scroll-mt-8 border-t border-zinc-800 pt-6">
         <h2 className="text-lg font-semibold">Your coding agent</h2>
         <p className="mt-2 text-sm text-zinc-400">
           Connect Claude, Cursor or another agent to BreachFlag. It can then list your issues, read the fix prompt and
@@ -233,7 +234,7 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
         )}
       </section>
 
-      <section id="billing" className="mt-10 scroll-mt-8 border-t border-zinc-800 pt-6">
+      <section id="billing" className="mt-10 min-w-0 scroll-mt-8 border-t border-zinc-800 pt-6">
         <h2 className="text-lg font-semibold">Plans and billing</h2>
         <Toast param="billing" messages={BILLING_MESSAGES} />
         {!billingOn() ? (
@@ -280,7 +281,7 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
         )}
       </section>
 
-      <section className="mt-10 border-t border-zinc-800 pt-6">
+      <section className="mt-10 min-w-0 border-t border-zinc-800 pt-6">
         <h2 className="text-lg font-semibold">Delete account</h2>
         <p className="mt-2 text-sm text-zinc-400">
           This cancels any subscriptions, removes BreachFlag from your GitHub account and permanently
@@ -311,6 +312,7 @@ async function Settings({ searchParams }: { searchParams: SettingsSearchParams }
           </SubmitButton>
         </form>
       </section>
+      </div>
     </div>
   );
 }

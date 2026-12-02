@@ -84,7 +84,7 @@ export default function ScanPage({
   searchParams: ScanSearchParams;
 }) {
   return (
-    <div className="max-w-3xl">
+    <div>
       <Suspense fallback={<p className="mt-8 text-sm text-zinc-500">Loading report…</p>}>
         <Report params={params} searchParams={searchParams} />
       </Suspense>
@@ -225,6 +225,8 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
         <ScanAgain scan={scan} />
       </div>
 
+      <div className="grid gap-x-10 xl:grid-cols-2 xl:items-start">
+      <div className="min-w-0">
       <dl className="mt-8 grid grid-cols-3 gap-4 border-y border-zinc-800 py-5">
         {(["high", "med", "low"] as const).map((s) => (
           <div key={s}>
@@ -257,7 +259,10 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
         </div>
       )}
 
+      </div>
+
       {open.length > 0 && (
+        <div className="min-w-0 xl:mt-2">
         <FixPanel
           count={open.length}
           prompt={buildFixPrompt({
@@ -268,7 +273,9 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
           })}
           scanAgain={<ScanAgain scan={scan} />}
         />
+        </div>
       )}
+      </div>
 
       <ScopeNote scan={scan} />
 
@@ -311,7 +318,7 @@ async function Report({ params, searchParams }: { params: Promise<{ id: string }
                       {list.filter((f) => !f.resolved_at).length} open
                     </span>
                   </h3>
-                  <ol className="mt-4 space-y-4">
+                  <ol className="mt-4 grid gap-4 xl:grid-cols-2">
                     {list.map((f) => (
                       <FindingCard key={f.id} finding={f} scanId={scan.id} />
                     ))}
@@ -385,7 +392,7 @@ function ScopeNote({ scan }: { scan: Scan }) {
 function FindingCard({ finding: f, scanId }: { finding: Finding; scanId: string }) {
   const done = Boolean(f.resolved_at);
   return (
-    <li className={`rounded-xl border border-zinc-800 p-5 ${done ? "opacity-50" : ""}`}>
+    <li className={`min-w-0 rounded-xl border border-zinc-800 p-5 [overflow-wrap:anywhere] ${done ? "opacity-50" : ""}`}>
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="text-sm">

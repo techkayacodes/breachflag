@@ -12,7 +12,7 @@ export async function RuleBanner() {
     <div className="border-b border-zinc-900 bg-zinc-950">
       <Link
         href={`/rule-changes#${item.slug}`}
-        className="mx-auto flex max-w-6xl items-center justify-center gap-2 px-4 py-2 text-center text-xs text-zinc-300 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 sm:text-sm"
+        className="mx-auto flex max-w-[90rem] items-center justify-center gap-2 px-4 py-2 text-center text-xs text-zinc-300 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 sm:text-sm"
       >
         <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-600" />
         <span className="min-w-0 truncate">

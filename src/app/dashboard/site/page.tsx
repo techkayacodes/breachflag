@@ -29,7 +29,7 @@ const BUTTON =
 
 export default function SitePage({ searchParams }: { searchParams: SiteSearchParams }) {
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-3xl">
       <Link href="/dashboard" className="text-sm text-zinc-400 hover:text-white">
         Back to your apps
       </Link>
