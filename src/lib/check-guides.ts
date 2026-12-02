@@ -67,6 +67,21 @@ export const CHECK_GUIDES: CheckGuide[] = [
     prompt: "Find every environment variable with a public prefix (NEXT_PUBLIC_, VITE_, PUBLIC_, EXPO_PUBLIC_) that holds a secret. Rename it to a server-only variable and move the code that uses it to the server.",
   },
   {
+    id: "KEY-05",
+    slug: "default-or-guessable-secrets",
+    title: "Default or guessable secrets in your app",
+    description: "Weak or placeholder secrets like 'secret' or 'changeme' let anyone forge sessions or tokens. How to replace them safely.",
+    what: "A signing secret, session key, webhook secret or API password is set to a common placeholder or fallback value like 'secret', 'changeme', 'dev-secret' or '123456' in your code or config.",
+    why: "Attackers try well-known default secrets automatically. If a JWT or session signing secret can be guessed, anyone can forge valid login tokens and sign in as any user, including admins.",
+    fix: [
+      "Generate a random secret of at least 32 bytes for each key, for example with openssl rand -base64 32.",
+      "Store the secret in an environment variable instead of hardcoding it or keeping a fallback string in code.",
+      "Fail at startup if the required environment variable is missing rather than falling back to a default value.",
+      "Rotate the old secret and invalidate existing sessions or tokens signed with it.",
+    ],
+    prompt: "Find any hardcoded, placeholder or fallback signing secrets, session keys or passwords (such as 'secret', 'changeme' or default fallback strings) in this codebase. Read them from required environment variables instead, throw a clear startup error if they are missing, and list which secrets need to be rotated.",
+  },
+  {
     id: "KEY-06",
     slug: "supabase-service-role-key-in-browser",
     title: "Supabase service role key used in the browser",
