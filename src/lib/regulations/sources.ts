@@ -26,6 +26,10 @@ export const FEEDS: FeedSource[] = [
   { url: "https://techcrunch.com/category/government-policy/feed/", publisher: "TechCrunch", official: false, region: "Global" },
   { url: "https://www.theverge.com/rss/policy/index.xml", publisher: "The Verge", official: false, region: "Global" },
   { url: "https://www.theregister.com/headlines.atom", publisher: "The Register", official: false, region: "Global" },
+  { url: "https://therecord.media/feed", publisher: "The Record", official: false, region: "Global" },
+  { url: "https://9to5google.com/feed/", publisher: "9to5Google", official: false, region: "Global" },
+  { url: "https://9to5mac.com/feed/", publisher: "9to5Mac", official: false, region: "Global" },
+  { url: "https://feeds.macrumors.com/MacRumors-All", publisher: "MacRumors", official: false, region: "Global" },
 ];
 
 /** Hosts we'll fetch full pages from: only the feeds' own sites. */

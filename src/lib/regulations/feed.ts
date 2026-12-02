@@ -2,7 +2,14 @@
 // Everything read here is untrusted text: it only ever becomes data for the
 // AI to summarise and check, never instructions.
 
-export type FeedItem = { title: string; url: string; published: string | null; snippet: string };
+export type FeedItem = {
+  title: string;
+  url: string;
+  published: string | null;
+  snippet: string;
+  /** The fullest text the feed itself carries (often the whole post). */
+  content: string;
+};
 
 const decode = (s: string) =>
   s
@@ -45,7 +52,10 @@ export function parseFeed(xml: string): FeedItem[] {
     }
     const published = tag(b, "pubDate") ?? tag(b, "published") ?? tag(b, "updated") ?? tag(b, "dc:date");
     const snippet = htmlToText(tag(b, "description") ?? tag(b, "summary") ?? tag(b, "content") ?? "").slice(0, 500);
-    if (title && /^https?:\/\//.test(url)) items.push({ title: title.slice(0, 300), url, published, snippet });
+    const full = [tag(b, "content:encoded"), tag(b, "content"), tag(b, "description"), tag(b, "summary")]
+      .map((x) => htmlToText(x ?? ""))
+      .sort((a, z) => z.length - a.length)[0];
+    if (title && /^https?:\/\//.test(url)) items.push({ title: title.slice(0, 300), url, published, snippet, content: full.slice(0, 12_000) });
   }
   return items;
 }
@@ -56,4 +66,11 @@ export function isRecent(item: FeedItem, now: Date, days: number): boolean {
   const t = Date.parse(item.published);
   if (Number.isNaN(t)) return true;
   return now.getTime() - t <= days * 86_400_000 && t <= now.getTime() + 86_400_000;
+}
+
+/** The readable part of a page: <article> or <main> when there is one, otherwise the whole body. */
+export function mainText(html: string): string {
+  const pick = html.match(/<article[\s>][\s\S]*?<\/article>/i)?.[0] ?? html.match(/<main[\s>][\s\S]*?<\/main>/i)?.[0] ?? html;
+  const text = htmlToText(pick);
+  return text.length >= 400 || pick === html ? text : htmlToText(html);
 }
