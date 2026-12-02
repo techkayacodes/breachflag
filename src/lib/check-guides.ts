@@ -502,6 +502,21 @@ export const CHECK_GUIDES: CheckGuide[] = [
     ],
     prompt: "Give every form field in this app a proper visible label linked to its input, and make sure error messages are linked to their fields and announced to screen readers.",
   },
+  // Abuse and email spoofing
+  {
+    id: "ABU-07",
+    slug: "missing-email-authentication-spf-dkim-dmarc",
+    title: "Your domain can be spoofed in email (missing SPF, DKIM or DMARC)",
+    description: "Without SPF, DKIM and DMARC records, anyone can send fake emails that look like they came from your domain. How to add them in DNS.",
+    what: "Your domain is missing SPF, DKIM or DMARC DNS records, or its DMARC policy is left unset. Email providers have no way to check whether a message claiming to be from your domain actually came from you.",
+    why: "Phishing attackers can send fake password resets, invoices or login warnings that appear to come from your brand. Legitimate emails from your app are also much more likely to land in spam folders.",
+    fix: [
+      "Add an SPF TXT record in your DNS listing the mail services allowed to send for your domain (such as Resend, Postmark or Google Workspace).",
+      "Turn on DKIM signing in your email provider and publish the CNAME or TXT records it gives you.",
+      "Add a _dmarc TXT record starting with v=DMARC1; p=none; rua=mailto:dmarc@yourdomain.com, then tighten the policy to p=quarantine or p=reject once reports look clean.",
+    ],
+    prompt: "List every email service this app uses to send mail from our domain, then write the exact SPF, DKIM and DMARC DNS records we need to publish and a short checklist to verify them.",
+  },
 ];
 
 const BY_ID = new Map(CHECK_GUIDES.map((g) => [g.id, g]));
