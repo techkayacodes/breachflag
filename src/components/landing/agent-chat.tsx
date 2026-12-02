@@ -12,6 +12,8 @@ type Item =
   | { kind: "reply"; node: ReactNode }
   | { kind: "pause"; ms: number };
 
+const TOOLS = ["get_issues", "get_fix_prompt", "check_before_merge", "what_changed", "rescan"];
+
 const TYPE_MS = 22; // per character
 const LINE_MS = 130; // between reply lines
 
@@ -78,16 +80,22 @@ export function AgentChat() {
   return (
     <figure
       ref={ref}
-      className="glass overflow-hidden rounded-2xl font-mono text-[13px] leading-relaxed"
+      className="glass flex h-full flex-col overflow-hidden rounded-2xl font-mono text-[13px] leading-relaxed"
       aria-label="Example: a coding agent using BreachFlag"
     >
-      <figcaption className="border-b border-white/10 px-5 py-3 font-sans text-[13px] text-zinc-500">Your coding agent</figcaption>
-      <div className="p-5">
+      <figcaption className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-3 font-sans text-[13px] text-zinc-500">
+        Your coding agent
+        <span className="flex items-center gap-1.5 text-xs">
+          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-zinc-300" />
+          BreachFlag connected, read-only
+        </span>
+      </figcaption>
+      <div className="min-h-0 flex-1 overflow-hidden px-5 py-4">
         {TIMED.map(({ item, start, len }, i) => {
           if (item.kind === "pause") return null;
           const begun = t >= start;
           const finished = t >= start + len;
-          const gap = i > 0 && (item.kind === "you" || item.kind === "tool" || (item.kind === "reply" && SCRIPT[i - 1].kind === "tool")) ? "mt-4" : "";
+          const gap = i > 0 && (item.kind === "you" || item.kind === "tool" || (item.kind === "reply" && SCRIPT[i - 1].kind === "tool")) ? "mt-3" : "";
 
           if (item.kind === "you") {
             const n = Math.floor(Math.min(1, Math.max(0, (t - start) / len)) * item.text.length);
@@ -122,6 +130,16 @@ export function AgentChat() {
             </div>
           );
         })}
+      </div>
+      <div className="border-t border-white/10 px-5 py-3 font-sans text-xs text-zinc-500">
+        <p>Tools your agent can use</p>
+        <p className="mt-1.5 flex flex-wrap gap-1.5 font-mono text-[11px]">
+          {TOOLS.map((tool) => (
+            <span key={tool} className="rounded border border-white/10 px-1.5 py-0.5 text-zinc-400">
+              {tool}
+            </span>
+          ))}
+        </p>
       </div>
     </figure>
   );

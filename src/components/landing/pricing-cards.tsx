@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { CopyButton } from "@/components/copy-button";
 import { CurrencyPicker } from "@/components/currency-picker";
 import { CURRENCY_COOKIE, priceLabel, type Currency } from "@/lib/prices";
 
@@ -56,8 +57,8 @@ export function PricingCards({ initial }: { initial: Currency }) {
       <div className="mt-8">
         <CurrencyPicker value={currency} onChange={choose} />
       </div>
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[1fr_1.25fr]">
-        <div className="glass rounded-2xl p-6 sm:p-8">
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <div className="glass flex flex-col rounded-2xl p-6 sm:p-8">
           <h3 className="text-2xl font-semibold">Quick check</h3>
           <p className="mt-4 flex items-baseline gap-2">
             <span className="text-5xl font-semibold tracking-tight">Free</span>
@@ -67,8 +68,18 @@ export function PricingCards({ initial }: { initial: Currency }) {
             app&rsquo;s folder.
           </p>
           <List items={FREE} />
+          <div className="mt-8 rounded-lg border border-zinc-800 bg-black p-4">
+            <p className="text-sm text-zinc-400">Or paste this into Claude, Cursor or any coding agent:</p>
+            <div className="mt-2 flex items-center justify-between gap-3">
+              <code className="text-[13px] text-zinc-100">Run npx breachflag on my app and fix everything high</code>
+              <CopyButton text="Run npx breachflag on my app and fix everything high" />
+            </div>
+          </div>
+          <p className="mt-auto pt-6 text-sm text-zinc-500">
+            Want every check, your live site and alerts? That&rsquo;s Monitoring.
+          </p>
         </div>
-        <div className="glass rounded-2xl p-6 ring-1 ring-red-600/60 sm:p-8">
+        <div className="glass flex flex-col rounded-2xl p-6 ring-1 ring-red-600/60 sm:p-8">
           <h3 className="text-2xl font-semibold">Monitoring</h3>
           <p className="mt-4 flex items-baseline gap-2">
             <span className="text-5xl font-semibold tracking-tight">{priceLabel("monthly", currency)}</span>
@@ -79,7 +90,7 @@ export function PricingCards({ initial }: { initial: Currency }) {
             {priceLabel("monthly", currency, "extra")} a month ({priceLabel("yearly", currency, "extra")} a year).
           </p>
           <List items={MONITORING} />
-          <p className="mt-6 text-sm text-zinc-500">
+          <p className="mt-auto pt-6 text-sm text-zinc-500">
             Cancel any time from Settings. Cancel within 14 days and we&rsquo;ll refund your first payment in full.
           </p>
         </div>
