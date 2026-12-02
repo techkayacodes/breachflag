@@ -152,6 +152,20 @@ export const CHECK_GUIDES: CheckGuide[] = [
     prompt: "Find every API route and server function that loads a record by an ID from the request. Add a check that the signed-in user owns or is allowed to see that record, and return 404 if not.",
   },
   {
+    id: "DAT-12",
+    slug: "api-returns-more-data-than-page-shows",
+    title: "API returns more data than the page shows",
+    description: "Returning full database rows sends hidden fields like emails, tokens or password hashes to every browser. How to select only what the screen needs.",
+    what: "An API endpoint or server loader returns an entire database record (for example with select('*') or returning a full user object), even though the page only displays one or two fields like a display name.",
+    why: "Anything in the JSON response is visible in browser developer tools, even if the page never renders it. Extra columns often include email addresses, phone numbers, internal flags, reset tokens or password hashes, turning a normal page view into a personal data leak.",
+    fix: [
+      "Select only the exact columns each screen needs in your database query instead of using select('*').",
+      "Map records through an explicit response serializer or allowlist before sending JSON to the browser.",
+      "Inspect your API responses in the browser network tab to confirm no private or internal fields appear.",
+    ],
+    prompt: "Find every API route, server action and database query that returns whole user or account records (such as select('*') or raw ORM objects) to the client. Restrict each query and JSON response to an explicit allowlist of only the fields the UI actually displays.",
+  },
+  {
     id: "DAT-10",
     slug: "permissions-checked-only-in-browser",
     title: "Permissions checked only in the browser",
