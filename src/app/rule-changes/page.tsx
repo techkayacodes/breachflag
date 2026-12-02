@@ -13,14 +13,15 @@ export const metadata: Metadata = {
 export default async function RuleChangesPage() {
   const { upcoming, latest } = await publicRuleChanges();
   return (
-    <LegalPage title="Rule changes" dated={false}>
-      <p>
+    <LegalPage title="Rule changes" dated={false} wide>
+      <p className="max-w-3xl">
         Law, regulator and app store changes that matter to people building software. We check official
         sources every day and only publish a change once two independent sources confirm it. With
         Monitoring, your dashboard shows which ones affect your software.
       </p>
 
-      <section id="coming-up" className="scroll-mt-8">
+      <div className="grid gap-x-12 gap-y-4 lg:grid-cols-2">
+      <section id="coming-up" className="min-w-0 scroll-mt-8">
         <H2>Coming up</H2>
         {upcoming.length ? (
           <div className="mt-2 grid gap-4">
@@ -35,7 +36,7 @@ export default async function RuleChangesPage() {
         )}
       </section>
 
-      <section id="latest" className="scroll-mt-8">
+      <section id="latest" className="min-w-0 scroll-mt-8">
         <H2>Latest</H2>
         {latest.length ? (
           <div className="mt-2 grid gap-4">
@@ -49,8 +50,9 @@ export default async function RuleChangesPage() {
           <p className="text-zinc-400">No new changes right now. We check every day.</p>
         )}
       </section>
+      </div>
 
-      <p className="text-sm text-zinc-500">{RULE_NOTE}</p>
+      <p className="max-w-3xl text-sm text-zinc-500">{RULE_NOTE}</p>
       <ScanCta />
     </LegalPage>
   );

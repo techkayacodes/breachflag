@@ -51,7 +51,16 @@ export default async function CheckPage({ params }: { params: Promise<{ slug: st
   const { item, guide } = found;
 
   return (
-    <LegalPage title={guide?.title ?? item.check} dated={false}>
+    <LegalPage
+      title={guide?.title ?? item.check}
+      dated={false}
+      aside={
+        <>
+          <ScanCta className="" />
+          <p className="mt-4 text-xs text-zinc-500">BreachFlag runs automated checks. It is not legal advice.</p>
+        </>
+      }
+    >
       <p className="text-sm text-zinc-500">
         <Link href="/checks" className="underline underline-offset-4">
           Every check
@@ -85,8 +94,6 @@ export default async function CheckPage({ params }: { params: Promise<{ slug: st
         </>
       )}
 
-      <ScanCta />
-      <p className="text-xs text-zinc-500">BreachFlag runs automated checks. It is not legal advice.</p>
     </LegalPage>
   );
 }

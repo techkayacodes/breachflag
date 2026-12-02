@@ -1,9 +1,9 @@
 import Link from "next/link";
 
 // The call to action at the end of every check and guide page.
-export function ScanCta() {
+export function ScanCta({ className = "mt-8 max-w-3xl" }: { className?: string }) {
   return (
-    <div className="mt-8 rounded-xl border border-zinc-800 bg-zinc-950/60 p-5">
+    <div className={`${className} rounded-xl border border-zinc-800 bg-zinc-950/60 p-5`}>
       <p className="font-medium text-zinc-100">Check your app for this and hundreds more</p>
       <p className="mt-2 text-sm text-zinc-400">
         Run the free check in your app&apos;s folder, or ask your AI coding assistant to &ldquo;run npx breachflag on

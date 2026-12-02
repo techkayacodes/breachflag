@@ -26,15 +26,15 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
   if (!topic) notFound();
 
   return (
-    <LegalPage title={topic.title} dated={false}>
+    <LegalPage title={topic.title} dated={false} wide>
       {topic.intro.map((p) => (
-        <p key={p}>{p}</p>
+        <p key={p} className="max-w-3xl">{p}</p>
       ))}
       {topic.sections.map((s) => (
         <section key={s.heading}>
           <H2>{s.heading}</H2>
-          <p className="mt-2">{s.body}</p>
-          <ul className="mt-3 space-y-2">
+          <p className="mt-2 max-w-3xl">{s.body}</p>
+          <ul className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {s.checks.map((id) => {
               const item = catalogItem(id);
               if (!item) return null;

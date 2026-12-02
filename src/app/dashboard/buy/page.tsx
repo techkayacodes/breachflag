@@ -29,7 +29,7 @@ export default function BuyPage({ searchParams }: { searchParams: BuySearchParam
   // Nothing to buy when billing is off.
   if (!billingOn()) redirect("/dashboard");
   return (
-    <div className="max-w-3xl">
+    <div className="max-w-5xl">
       <Link href="/dashboard" className="text-sm text-zinc-400 hover:text-white">
         Back to your apps
       </Link>

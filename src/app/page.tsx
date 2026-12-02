@@ -283,7 +283,7 @@ export default function Home() {
 
       <section>
         <div className={`${CONTAINER} grid items-center gap-12 py-20 sm:py-28 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-16`}>
-          <div>
+          <div className="min-w-0">
             <h2 className={H2}>Your coding agent sees what we found</h2>
             <p className="mt-5 max-w-xl text-lg leading-relaxed text-zinc-600 dark:text-zinc-400">
               MCP is a standard way for AI coding agents to use other tools.

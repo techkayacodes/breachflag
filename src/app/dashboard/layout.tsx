@@ -14,7 +14,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <SidebarData />
       </Suspense>
       <main className="min-w-0 flex-1 px-4 py-8 sm:px-8 sm:py-10 lg:px-12">
-        <div className="mx-auto max-w-5xl">
+        <div className="mx-auto max-w-[90rem]">
           {children}
           <ReadOnlyNote className="mt-16 border-t border-zinc-900 pt-6" />
         </div>
