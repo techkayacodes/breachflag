@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { LogoMark } from "@/components/logo";
 import { CONTAINER } from "@/components/container";
 import { scanMyApp } from "./login/actions";
 import { TermsNote } from "@/components/terms-note";
@@ -12,7 +11,7 @@ import { HeroScan } from "@/components/landing/hero-scan";
 import { SlotText } from "@/components/landing/slot-text";
 import { AgentChat } from "@/components/landing/agent-chat";
 import { FromPrice, Pricing, PricingCards } from "@/components/landing/pricing";
-import { GitHubStar } from "@/components/github-star";
+import { SiteNav } from "@/components/site-nav";
 import { RecentRuleChanges } from "@/components/landing/rule-changes";
 import { McpSetup } from "@/components/landing/mcp-setup";
 
@@ -167,29 +166,7 @@ export default function Home() {
   return (
     <main className="flex-1 font-sans">
       <section>
-        <div>
-          <nav className={`${CONTAINER} flex items-center justify-between pt-6`} aria-label="Main">
-            <Link href="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-              <LogoMark height={16} />
-              BreachFlag
-            </Link>
-            <div className="flex items-center gap-1">
-            <GitHubStar />
-            <a
-              href="#pricing"
-              className="rounded-lg px-3 py-1.5 text-sm text-zinc-400 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
-            >
-              Pricing
-            </a>
-            <Link
-              href="/login"
-              className="rounded-lg px-3 py-1.5 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 glass-button"
-            >
-              Sign in
-            </Link>
-            </div>
-          </nav>
-        </div>
+        <SiteNav />
         <div className={`${CONTAINER} pb-8 sm:pb-12`}>
 
           <div className="mt-12 grid grid-cols-1 items-center gap-14 lg:mt-20 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] lg:gap-16 xl:gap-20">

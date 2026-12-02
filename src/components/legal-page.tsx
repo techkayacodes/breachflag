@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { LogoMark } from "@/components/logo";
+import { SiteNav } from "@/components/site-nav";
 import type { ReactNode } from "react";
 import { BUSINESS } from "@/lib/business";
 
@@ -14,12 +13,10 @@ export function LegalPage({
   dated?: boolean;
 }) {
   return (
+    <>
+    <SiteNav />
     <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-12">
-      <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold tracking-tight">
-        <LogoMark height={12} />
-        BreachFlag
-      </Link>
-      <h1 className="mt-6 text-3xl font-semibold tracking-tight">{title}</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
       {dated && (
         <p className="mt-2 text-sm text-zinc-500">
           Last updated {BUSINESS.legalUpdated}
@@ -29,6 +26,7 @@ export function LegalPage({
         {children}
       </div>
     </main>
+    </>
   );
 }
 

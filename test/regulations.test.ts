@@ -104,3 +104,27 @@ test("rule changes: the daily job publishes only what passes the cross-check", a
   assert.equal(row.sources.length, 2);
   assert.equal(inserted.regulation_runs.length, 1);
 });
+
+test("rule changes: countdowns, coming up vs latest, and the banner pick", async () => {
+  const { withCountdown, splitUpcoming, pickBanner } = await import("../src/lib/regulations/gate");
+  const base = { summary: "s", region: "UK", areas: [], sources: [] };
+  const now = new Date("2026-12-01T15:00:00Z");
+  const items = withCountdown(
+    [
+      { ...base, slug: "old", title: "Old", published_on: "2026-10-01", effective_on: null },
+      { ...base, slug: "fresh", title: "Fresh", published_on: "2026-11-28", effective_on: "2026-11-01" },
+      { ...base, slug: "far", title: "Far", published_on: "2026-09-01", effective_on: "2027-08-02" },
+      { ...base, slug: "soon", title: "Soon", published_on: "2026-09-02", effective_on: "2026-12-11" },
+    ],
+    now,
+  );
+  assert.deepEqual(items.map((i) => i.days_until), [null, null, 244, 10]);
+  const { upcoming, latest } = splitUpcoming(items);
+  assert.deepEqual(upcoming.map((i) => i.slug), ["soon", "far"]);
+  assert.deepEqual(latest.map((i) => i.slug), ["fresh", "old"]);
+  assert.deepEqual(pickBanner(items, now), { kind: "upcoming", item: items[3] });
+  const noSoon = items.filter((i) => i.slug !== "soon");
+  assert.equal(pickBanner(noSoon, now)?.item.slug, "fresh");
+  assert.equal(pickBanner(noSoon, now)?.kind, "new");
+  assert.equal(pickBanner(noSoon.filter((i) => i.slug !== "fresh"), now), null);
+});

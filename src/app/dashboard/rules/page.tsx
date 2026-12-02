@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { RULE_NOTE, RuleChange } from "@/components/rule-change";
 import { decodeResults } from "@/coverage";
 import { appPath } from "@/lib/dashboard-data";
-import { affects } from "@/lib/regulations/gate";
+import { affects, splitUpcoming, type DatedUpdate } from "@/lib/regulations/gate";
 import { allRuleChanges } from "@/lib/regulations/load";
 import { createClient } from "@/lib/supabase/server";
 
@@ -46,6 +46,8 @@ async function Rules() {
     if (!latest.has(s.target) && s.summary?.results) latest.set(s.target, decodeResults(s.summary.results));
   }
 
+  const { upcoming, latest: past } = splitUpcoming(items);
+
   return (
     <div>
       <h1 className="text-2xl font-semibold tracking-tight">Rule changes</h1>
@@ -57,7 +59,24 @@ async function Rules() {
       {items.length === 0 ? (
         <p className="mt-10 text-sm text-zinc-500">Nothing yet. New changes appear here as they&rsquo;re published.</p>
       ) : (
-        <div className="mt-8 grid gap-4 md:grid-cols-2">
+        <>
+          <Group title="Coming up" empty="Nothing scheduled right now." items={upcoming} latest={latest} />
+          <Group title="Latest" empty="No other changes yet." items={past} latest={latest} />
+        </>
+      )}
+      <p className="mt-8 text-xs text-zinc-500">{RULE_NOTE}</p>
+    </div>
+  );
+}
+
+function Group({ title, empty, items, latest }: { title: string; empty: string; items: DatedUpdate[]; latest: Map<string, Record<string, string>> }) {
+  return (
+    <section className="mt-10">
+      <h2 className="text-lg font-semibold">{title}</h2>
+      {items.length === 0 ? (
+        <p className="mt-2 text-sm text-zinc-500">{empty}</p>
+      ) : (
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
           {items.map((item) => {
             const hits = [...latest.entries()].filter(([, r]) => affects(item.areas, r)).map(([app]) => app);
             return (
@@ -86,7 +105,6 @@ async function Rules() {
           })}
         </div>
       )}
-      <p className="mt-8 text-xs text-zinc-500">{RULE_NOTE}</p>
-    </div>
+    </section>
   );
 }

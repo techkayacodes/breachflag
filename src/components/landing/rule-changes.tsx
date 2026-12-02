@@ -1,11 +1,12 @@
 import { CONTAINER } from "@/components/container";
 import { RULE_NOTE, RuleChange } from "@/components/rule-change";
-import { latestRuleChanges } from "@/lib/regulations/load";
+import Link from "next/link";
+import { publicRuleChanges } from "@/lib/regulations/load";
 
 // The three newest rule changes. When a new one is published, the oldest
 // drops off. Always shown: with nothing published yet, it says we're watching.
 export async function RecentRuleChanges() {
-  const items = await latestRuleChanges(3);
+  const items = (await publicRuleChanges()).all.slice(0, 3);
   return (
     <section>
       <div className={`${CONTAINER} py-20 sm:py-28`}>
@@ -32,7 +33,15 @@ export async function RecentRuleChanges() {
             </p>
           </div>
         )}
-        <p className="mt-6 text-sm text-zinc-500">{RULE_NOTE}</p>
+        <p className="mt-8">
+          <Link
+            href="/rule-changes"
+            className="text-base font-medium underline decoration-red-600 decoration-2 underline-offset-[6px] hover:decoration-white focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+          >
+            See all rule changes, including what&rsquo;s coming up
+          </Link>
+        </p>
+        <p className="mt-4 text-sm text-zinc-500">{RULE_NOTE}</p>
       </div>
     </section>
   );
