@@ -15,7 +15,7 @@ import { startScan } from "./actions";
 
 export const metadata: Metadata = { title: "Your apps | BreachFlag" };
 
-type DashboardSearchParams = Promise<{ github?: string; scan?: string }>;
+type DashboardSearchParams = Promise<{ github?: string; scan?: string; sort?: string }>;
 
 type InstallationRow = { id: number; account_login: string; suspended_at: string | null };
 
@@ -94,7 +94,7 @@ async function Apps({ searchParams }: { searchParams: DashboardSearchParams }) {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { github, scan } = await searchParams;
+  const { github, scan, sort } = await searchParams;
   const message = github ? MESSAGES[github] : scan === "error" ? MESSAGES.scanerror : undefined;
 
   const test = await inCustomerView(user);
@@ -144,6 +144,7 @@ async function Apps({ searchParams }: { searchParams: DashboardSearchParams }) {
               sites={sites ?? []}
               plans={plans ?? []}
               exempt={exempt}
+              sort={sort === "name" || sort === "scanned" ? sort : "issues"}
             />
           </Suspense>
         ))
@@ -198,12 +199,14 @@ async function AppList({
   sites,
   plans,
   exempt,
+  sort,
 }: {
   installation: InstallationRow;
   scans: ScanRow[];
   sites: SiteRow[];
   plans: PlanRow[];
   exempt: boolean;
+  sort: "issues" | "name" | "scanned";
 }) {
   let repos: Repo[] | null = null;
   try {
@@ -251,7 +254,16 @@ async function AppList({
           </a>
         </div>
       ) : (
-        <ul className="mt-6 grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+        <>
+        {repos.length > 1 && (
+          <AppTable
+            repos={repos}
+            scans={scans}
+            sort={sort}
+            watched={(full) => exempt || plans.some((p) => p.repo === full && p.plan === "monthly" && p.status !== "canceled")}
+          />
+        )}
+        <ul className={`mt-6 grid gap-4 md:grid-cols-2 2xl:grid-cols-3 ${repos.length > 1 ? "lg:hidden" : ""}`}>
           {repos.map((repo) => (
             <AppCard
               key={repo.id}
@@ -264,8 +276,132 @@ async function AppList({
             />
           ))}
         </ul>
+        </>
       )}
     </section>
+  );
+}
+
+const countsOf = (s?: ScanRow) => (s?.status === "done" ? s.summary?.counts : undefined);
+const totalOf = (c?: { high: number; med: number; low: number }) => (c ? c.high + c.med + c.low : 0);
+
+/** Issues found across an app's recent scans, as a small line. */
+function Sparkline({ values }: { values: number[] }) {
+  if (values.length < 2) return <span className="text-xs text-zinc-600">Not enough scans</span>;
+  const max = Math.max(1, ...values);
+  const w = 72;
+  const h = 20;
+  const pts = values.map((v, i) => `${(i / (values.length - 1)) * w},${h - (v / max) * (h - 2) - 1}`).join(" ");
+  const last = values[values.length - 1];
+  const prev = values[values.length - 2];
+  return (
+    <span className="flex items-center gap-2">
+      <svg viewBox={`0 0 ${w} ${h}`} width={w} height={h} aria-hidden="true">
+        <polyline points={pts} fill="none" stroke="currentColor" strokeWidth="1.5" className="text-zinc-500" />
+      </svg>
+      <span className={`text-xs ${last > prev ? "text-red-500" : "text-zinc-500"}`}>{last > prev ? "up" : last < prev ? "down" : "same"}</span>
+    </span>
+  );
+}
+
+/** Every app in one sortable table, for people with more than one (wide screens). */
+function AppTable({
+  repos,
+  scans,
+  sort,
+  watched,
+}: {
+  repos: Repo[];
+  scans: ScanRow[];
+  sort: "issues" | "name" | "scanned";
+  watched: (fullName: string) => boolean;
+}) {
+  const rows = repos.map((r) => {
+    const mine = scans.filter((s) => s.target === r.full_name);
+    const latest = mine[0];
+    const lastDone = mine.find((s) => s.status === "done");
+    const trend = mine.filter((s) => s.status === "done").slice(0, 8).reverse().map((s) => totalOf(s.summary?.counts));
+    return { repo: r, latest, lastDone, counts: countsOf(lastDone), trend, watched: watched(r.full_name) };
+  });
+  rows.sort((a, b) =>
+    sort === "name"
+      ? a.repo.full_name.split("/")[1].localeCompare(b.repo.full_name.split("/")[1])
+      : sort === "scanned"
+        ? (b.lastDone?.finished_at ?? "").localeCompare(a.lastDone?.finished_at ?? "")
+        : (b.counts?.high ?? -1) - (a.counts?.high ?? -1) || totalOf(b.counts) - totalOf(a.counts),
+  );
+  const head = (id: "issues" | "name" | "scanned", label: string, align = "text-left") => (
+    <th scope="col" className={`px-4 py-2.5 font-normal ${align}`}>
+      <Link
+        href={id === "issues" ? "/dashboard" : `/dashboard?sort=${id}`}
+        aria-current={sort === id ? "true" : undefined}
+        className={sort === id ? "text-white" : "hover:text-white"}
+      >
+        {label}
+        {sort === id && <span aria-hidden="true"> ↓</span>}
+      </Link>
+    </th>
+  );
+  return (
+    <div className="mt-6 hidden overflow-hidden rounded-xl glass lg:block">
+      <table className="w-full text-sm">
+        <thead className="border-b border-zinc-900 text-xs text-zinc-500">
+          <tr>
+            {head("name", "App")}
+            <th scope="col" className="px-4 py-2.5 text-left font-normal">Monitoring</th>
+            {head("issues", "High", "text-right")}
+            <th scope="col" className="px-4 py-2.5 text-right font-normal">Medium</th>
+            <th scope="col" className="px-4 py-2.5 text-right font-normal">Low</th>
+            <th scope="col" className="px-4 py-2.5 text-left font-normal">Trend</th>
+            {head("scanned", "Last scan")}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-zinc-900">
+          {rows.map(({ repo, latest, lastDone, counts, trend, watched: on }) => {
+            const busy = latest && (latest.status === "queued" || latest.status === "running");
+            return (
+              <tr key={repo.id} className="hover:bg-white/[0.02]">
+                <td className="px-4 py-3">
+                  <Link href={appPath(repo.full_name)} className="font-medium text-zinc-100 underline-offset-4 hover:underline decoration-red-600">
+                    {repo.full_name.split("/")[1]}
+                  </Link>
+                  <span className="ml-2 text-xs text-zinc-500">{repo.full_name.split("/")[0]}</span>
+                </td>
+                <td className="px-4 py-3">
+                  {on ? (
+                    <span className="flex items-center gap-1.5 text-xs text-red-500">
+                      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-red-600" />
+                      On
+                    </span>
+                  ) : (
+                    <Link href={`/dashboard/buy?repo=${encodeURIComponent(repo.full_name)}`} className="text-xs text-zinc-400 underline underline-offset-4 hover:text-white">
+                      Off
+                    </Link>
+                  )}
+                </td>
+                <td className={`px-4 py-3 text-right tabular-nums ${counts?.high ? "font-semibold text-red-500" : "text-zinc-500"}`}>{counts ? counts.high : "–"}</td>
+                <td className="px-4 py-3 text-right tabular-nums text-zinc-200">{counts ? counts.med : "–"}</td>
+                <td className="px-4 py-3 text-right tabular-nums text-zinc-400">{counts ? counts.low : "–"}</td>
+                <td className="px-4 py-3">
+                  <Sparkline values={trend} />
+                </td>
+                <td className="px-4 py-3 text-zinc-400">
+                  {busy ? (
+                    <Link href={`/dashboard/scans/${latest.id}`} className="text-zinc-200 underline underline-offset-4">
+                      Scanning now
+                    </Link>
+                  ) : lastDone?.finished_at ? (
+                    timeAgo(lastDone.finished_at)
+                  ) : (
+                    "Not scanned yet"
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

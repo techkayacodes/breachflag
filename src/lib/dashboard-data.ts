@@ -16,6 +16,8 @@ export type ScanSummary = {
   branch?: string;
   live?: { url?: string } | null;
   changes?: { new: unknown[]; resolved: unknown[]; worse: unknown[] } | null;
+  /** Every check's result, encoded (see decodeResults). */
+  results?: Record<string, string>;
 };
 
 export type ScanRow = {
